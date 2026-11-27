@@ -1,5 +1,5 @@
 # Valfritt: om du hellre vill publicera Workern från terminalen med `npx wrangler deploy`
-name = "olles-lista"
+name = "olleslista"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 

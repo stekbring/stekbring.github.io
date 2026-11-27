@@ -18,6 +18,7 @@ const SETTINGS = {
   ALLOWED_ORIGINS: ['https://stekbring.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765'],
 };
 
+const WORKER_VERSION = 2; // höjs när appen behöver en ny worker
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const PAGE_HEADERS = {
   'user-agent': UA,
@@ -39,6 +40,7 @@ export default {
     try {
       if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request, cfg);
       if (path.startsWith('/api/')) {
+        if (path === '/api/version') return cors(json({ v: WORKER_VERSION }), request, cfg);
         if (path === '/api/img') return await imgProxy(url.searchParams.get('u'), request, cfg);
         const origin = request.headers.get('origin');
         if (origin && !cfg.origins.includes(origin)) return json({ error: 'Otillåten adress' }, 403);
@@ -47,7 +49,7 @@ export default {
         else if (path === '/api/check') out = await apiCheck(url.searchParams.get('url'));
         else if (path === '/api/import') out = await apiImport(url.searchParams.get('url'));
         else return cors(json({ error: 'Finns inte' }, 404), request, cfg);
-        return cors(json(out), request, cfg);
+        return cors(json({ ...out, v: WORKER_VERSION }), request, cfg);
       }
       let m;
       if ((m = path.match(/^\/i\/([A-Za-z0-9_-]+)$/))) return await firestoreImage(m[1], cfg, ctx);
@@ -327,7 +329,7 @@ const GOWISH_Q = `query($id: ID!, $input: PaginationInput) { wishlist(id: $id) {
 async function gowishImport(u, html, finalUrl) {
   const pick = (x) => (String(x || '').match(/\/wishlists?\/([A-Za-z0-9_-]{6,})/) || [])[1];
   const id = pick(finalUrl) || pick(u.href) || pick(metaMap(html || '')['og:url']) || pick(html);
-  if (!id) return null;
+  if (!id) throw new Error('Hittade ingen GoWish-lista bakom länken');
   const items = [];
   let cursor = 0, title = '';
   for (let page = 0; page < 20 && cursor != null && items.length < 300; page++) {
@@ -336,9 +338,10 @@ async function gowishImport(u, html, finalUrl) {
       headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA, origin: 'https://gowish.com', referer: 'https://gowish.com/' },
       body: JSON.stringify({ query: GOWISH_Q, variables: { id, input: { cursor, limit: 24 } } }),
     });
-    if (!r.ok) break;
-    const wl = (await r.json().catch(() => null))?.data?.wishlist;
-    if (!wl) break;
+    if (!r.ok) { if (items.length) break; throw new Error(`GoWish svarade ${r.status}`); }
+    const body = await r.json().catch(() => null);
+    const wl = body?.data?.wishlist;
+    if (!wl) { if (items.length) break; throw new Error(body?.errors?.[0]?.message ? 'GoWish: ' + body.errors[0].message : 'Listan är privat eller finns inte'); }
     title ||= clean(wl.title);
     for (const w of wl.wishes?.data || []) {
       const t = clean(w.title);
@@ -358,7 +361,8 @@ async function gowishImport(u, html, finalUrl) {
     const total = Number(wl.wishes?.totalCount) || 0;
     cursor = Number.isFinite(next) && next > cursor && (!total || items.length < total) ? next : null;
   }
-  return items.length ? { items, title, source: 'gowish' } : null;
+  if (!items.length) throw new Error('Listan är tom');
+  return { items, title, source: 'gowish' };
 }
 
 // GoWish m.fl.: leta efter önskningar i sidans inbäddade data
@@ -369,8 +373,8 @@ async function apiImport(raw) {
   const html = page?.html || '';
   const finalUrl = page?.finalUrl || u.href;
   if (/(^|\.)(gowish|onskeskyen|ønskeskyen)\./i.test(u.hostname) || /(^|\.)(gowish|onskeskyen)\./i.test(host(finalUrl))) {
-    const g = await gowishImport(u, html, finalUrl).catch(() => null);
-    if (g) return { ...g, title: clean((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || g.title };
+    const g = await gowishImport(u, html, finalUrl);
+    return { ...g, title: clean((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || g.title };
   }
   if (!html) throw new Error('Sidan gick inte att läsa');
   const items = [];
