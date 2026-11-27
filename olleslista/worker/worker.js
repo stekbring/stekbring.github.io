@@ -321,10 +321,57 @@ async function apiCheck(raw) {
   return { ok: true, status: res.status, price: p.price ?? null, currency: p.currency || null, availability: p.availability || null };
 }
 
+// GoWish: sidan innehåller inga önskningar – de hämtas från GoWish GraphQL-API
+// (samma anrop som gowish.com själv gör, fungerar utan inloggning för delade listor)
+const GOWISH_Q = `query($id: ID!, $input: PaginationInput) { wishlist(id: $id) { id title wishes(input: $input) { totalCount nextCursor data { id title price currency quantity description photos url } } } }`;
+async function gowishImport(u, html, finalUrl) {
+  const pick = (x) => (String(x || '').match(/\/wishlists?\/([A-Za-z0-9_-]{6,})/) || [])[1];
+  const id = pick(finalUrl) || pick(u.href) || pick(metaMap(html || '')['og:url']) || pick(html);
+  if (!id) return null;
+  const items = [];
+  let cursor = 0, title = '';
+  for (let page = 0; page < 20 && cursor != null && items.length < 300; page++) {
+    const r = await fetch('https://api.gowish.com/graphql', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': UA, origin: 'https://gowish.com', referer: 'https://gowish.com/' },
+      body: JSON.stringify({ query: GOWISH_Q, variables: { id, input: { cursor, limit: 24 } } }),
+    });
+    if (!r.ok) break;
+    const wl = (await r.json().catch(() => null))?.data?.wishlist;
+    if (!wl) break;
+    title ||= clean(wl.title);
+    for (const w of wl.wishes?.data || []) {
+      const t = clean(w.title);
+      if (!t) continue;
+      items.push({
+        title: t.slice(0, 200),
+        url: /^https?:/.test(w.url || '') ? w.url : null,
+        image: (w.photos || []).find((x) => /^https?:/.test(x)) || null,
+        price: parsePrice(w.price),
+        currency: w.currency ? String(w.currency).toUpperCase().slice(0, 3) : null,
+        qty: Math.max(1, Math.min(99, +w.quantity || 1)),
+        note: clean(w.description || '').slice(0, 300),
+      });
+    }
+    // sista sidan svarar med nextCursor 0, så sluta när den inte går framåt
+    const next = Number(wl.wishes?.nextCursor);
+    const total = Number(wl.wishes?.totalCount) || 0;
+    cursor = Number.isFinite(next) && next > cursor && (!total || items.length < total) ? next : null;
+  }
+  return items.length ? { items, title, source: 'gowish' } : null;
+}
+
 // GoWish m.fl.: leta efter önskningar i sidans inbäddade data
 async function apiImport(raw) {
   const u = safeUrl(raw);
-  const { html, finalUrl } = await getPage(u);
+  let page = null;
+  try { page = await getPage(u); } catch {}
+  const html = page?.html || '';
+  const finalUrl = page?.finalUrl || u.href;
+  if (/(^|\.)(gowish|onskeskyen|ønskeskyen)\./i.test(u.hostname) || /(^|\.)(gowish|onskeskyen)\./i.test(host(finalUrl))) {
+    const g = await gowishImport(u, html, finalUrl).catch(() => null);
+    if (g) return { ...g, title: clean((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || g.title };
+  }
   if (!html) throw new Error('Sidan gick inte att läsa');
   const items = [];
   const seen = new Set();

@@ -354,27 +354,38 @@ export async function settingsPage(el, _m, _p, { setTheme }) {
 }
 
 // ── hjälp: hemskärm och genvägar ──
+// Läser produkten direkt på sidan man står på. Koden körs i din egen webbläsare,
+// så butikens robotskydd stoppar den inte (samma sätt som GoWish-knappen fungerar).
+function grabberCode(add, forShortcut) {
+  return `(function(){var d=document,L=location.href,q=function(s){return d.querySelector(s)},m=function(n){var e=q('meta[property="'+n+'"],meta[name="'+n+'"],meta[itemprop="'+n+'"]');return e?e.getAttribute('content')||'':''},t='',i='',p='',c='';function w(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(w);return}var ty=[].concat(x['@type']||[]).join(' ');if(/Product/.test(ty)&&!t){t=x.name||'';var im=[].concat(x.image||[])[0];i=typeof im==='string'?im:im&&(im.url||im.contentUrl)||'';var o=[].concat(x.offers||[])[0]||{};if(o.offers)o=[].concat(o.offers)[0]||o;p=o.price||o.lowPrice||'';c=o.priceCurrency||''}if(x['@graph'])w(x['@graph']);if(x.mainEntity)w(x.mainEntity)}d.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){try{w(JSON.parse(s.textContent))}catch(e){}});var h=q('h1');t=t||m('og:title')||m('twitter:title')||(h?h.innerText:'')||d.title;i=i||m('og:image:secure_url')||m('og:image')||m('twitter:image');if(!i){var b=0;d.querySelectorAll('img').forEach(function(g){var r=g.getBoundingClientRect(),a=r.width*r.height;if(a>b&&r.width>150&&r.height>150){b=a;i=g.currentSrc||g.src}})}p=p||m('product:price:amount')||m('og:price:amount')||m('price');c=c||m('product:price:currency')||m('og:price:currency')||m('priceCurrency');try{i=i&&!/^data:/.test(i)?new URL(i,L).href:''}catch(e){i=''}var u='${add}'+new URLSearchParams({url:L,t:String(t).replace(/\\s+/g,' ').trim().slice(0,200),img:i,p:String(p),c:String(c)});${forShortcut ? 'completion(u)' : "if(!window.open(u,'_blank'))location.href=u"}})()`;
+}
 export async function helpPage(el) {
-  const add = api.appBase() + '#/add?url=';
-  const bookmarklet = `javascript:location.href='${add}'+encodeURIComponent(location.href)`;
+  const add = api.appBase() + '#/add?';
+  const bookmarklet = 'javascript:' + encodeURIComponent(grabberCode(add, false));
+  const shortcutJs = grabberCode(add, true);
   el.innerHTML = `${top('Appen och genvägar')}
     <div class="pad help" style="max-width:720px">
       <h3>Lägg appen på hemskärmen</h3>
       <p><b>iPhone:</b> öppna sidan i Safari → tryck på Dela-knappen → <i>Lägg till på hemskärmen</i>.</p>
       <p><b>Android:</b> öppna sidan i Chrome → menyn ⋮ → <i>Installera app</i>. Sedan kan du dela produktlänkar direkt till Olles lista från andra appar.</p>
+      <h3>Spara från datorn</h3>
+      <p>Dra den här knappen till bokmärkesfältet. Klicka på den när du är på en produktsida, så läses namn, bild och pris direkt från sidan – det fungerar även hos butiker som annars blockerar länkläsning:</p>
+      <p><a class="btn" href="${esc(bookmarklet)}" onclick="return false" draggable="true">${icon('gift', 18)} + Önska</a></p>
+      <p class="small muted">Syns inte bokmärkesfältet? Tryck Ctrl+Shift+B (⌘+Shift+B på Mac).</p>
       <h3>Spara från Safari på iPhone</h3>
-      <p>Webbappar kan inte ligga i iPhones delningsmeny, men en Genväg kan:</p>
+      <p>Webbappar kan inte ligga i iPhones delningsmeny, men en Genväg kan – och den kan läsa produkten direkt på sidan:</p>
       <ol>
         <li>Öppna appen <b>Genvägar</b> → tryck <b>+</b> → döp den till <i>Önska</i>.</li>
-        <li>Tryck på <b>i</b> (info) → slå på <b>Visa i delningsblad</b>, och välj att den tar emot <b>URL:er</b> och <b>Safari-webbsidor</b>.</li>
-        <li>Lägg till åtgärden <b>Koda URL</b> (URL-encode) med <i>Genvägsindata</i>.</li>
-        <li>Lägg till <b>Text</b> med: <code>${esc(add)}</code> och sätt in <i>Kodad URL</i> direkt efter.</li>
-        <li>Lägg till <b>Öppna URL:er</b> med texten från förra steget.</li>
-        <li>Klart! Från en produktsida: Dela → <i>Önska</i>.</li>
+        <li>Tryck på <b>i</b> (info) → slå på <b>Visa i delningsblad</b>, och välj att den tar emot <b>Safari-webbsidor</b>.</li>
+        <li>Lägg till åtgärden <b>Kör JavaScript på webbsida</b> och ersätt koden i den med koden nedan.
+          <div class="row wrap" style="margin-top:8px"><button type="button" class="btn sm" data-copyjs>${icon('copy', 15)} Kopiera koden</button></div></li>
+        <li>Lägg till <b>Öppna URL:er</b> och välj <i>Resultat av JavaScript</i>.</li>
+        <li>Klart! Från en produktsida i Safari: Dela → <i>Önska</i>. Första gången frågar iPhone om genvägen får läsa sidan – välj <i>Tillåt alltid</i>.</li>
       </ol>
-      <h3>Spara från datorn</h3>
-      <p>Dra den här knappen till bokmärkesfältet. Klicka på den när du är på en produktsida:</p>
-      <p><a class="btn" href="${esc(bookmarklet)}" onclick="return false">${icon('gift', 18)} + Önska</a></p>
+      <p class="small muted">Går det inte att köra skript: öppna Inställningar → (Appar →) Genvägar → Avancerat och slå på att skript får köras.</p>
+      <h3>Klistra in en bild</h3>
+      <p>Kopiera en produktbild på en webbsida (högerklicka → <i>Kopiera bild</i>, eller håll fingret på bilden → <i>Kopiera</i> på mobilen) och tryck på <b>Klistra in</b> i rutan för ny önskning. På datorn går det också att trycka Ctrl+V eller dra in bilden.</p>
     </div>`;
+  $('[data-copyjs]', el).onclick = () => copyText(shortcutJs, 'Koden är kopierad');
   bindBack(el, '#/profil');
 }

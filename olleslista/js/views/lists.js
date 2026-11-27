@@ -479,6 +479,8 @@ export function noteHtml(items, c, anim = '') {
 // ── lägg till via delningslänk (#/add?url=…) ──
 export async function addRoute(el, m, params) {
   const url = params.get('url') || (params.get('text') || '').match(/https?:\/\/\S+/)?.[0] || '';
+  // från +Önska-knappen / iPhone-genvägen: det som lästes direkt på butikens sida
+  const prefill = { title: params.get('t') || '', image: params.get('img') || '', price: params.get('p') || '', currency: params.get('c') || '' };
   el.innerHTML = `<header class="top">${brand()}</header>${loading()}`;
   if (!(await requireLogin('Logga in för att spara önskningen.'))) { go('#/'); return; }
   const lists = await waitLists();
@@ -487,7 +489,7 @@ export async function addRoute(el, m, params) {
   if (!lists.length) { const id = await newListSheet(); list = id ? (await api.getList(id)) : null; }
   if (!list) { go('#/'); return; }
   go('#/l/' + list.id);
-  setTimeout(() => openEditor({ list, url }), 350);
+  setTimeout(() => openEditor({ list, url, prefill }), 350);
 }
 function waitLists() {
   return new Promise((resolve) => {

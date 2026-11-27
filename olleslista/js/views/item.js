@@ -183,8 +183,95 @@ function partSheet(list, it, r, allRes, closeParent) {
   });
 }
 
+// ── klistra in och dra in bilder ──
+const IMG_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)(\?|#|$)/i;
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
+
+// Plocka ut det som går att använda ur urklipp eller ur något man drar in
+function readTransfer(dt) {
+  if (!dt) return null;
+  let file = [...(dt.files || [])].find((f) => /^image\//.test(f.type)) || null;
+  if (!file) for (const i of dt.items || []) if (i.kind === 'file' && /^image\//.test(i.type)) { file = i.getAsFile(); if (file) break; }
+  const html = dt.getData('text/html') || '';
+  const uri = (dt.getData('text/uri-list') || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) || '';
+  const text = dt.getData('text/plain') || '';
+  return file || html || uri || text ? { file, html, uri, text } : null;
+}
+function bestSrc(im) {
+  const ss = im.getAttribute('srcset') || im.getAttribute('data-srcset') || '';
+  const best = ss.split(/,\s+/).map((x) => x.trim().split(/\s+/)).map(([u, w]) => ({ u, w: parseFloat(w) || 1 })).filter((x) => /^https?:/.test(x.u)).sort((a, b) => b.w - a.w)[0];
+  if (best) return best.u;
+  const src = (im.getAttribute('src') || im.getAttribute('data-src') || '').trim();
+  if (src.startsWith('//')) return 'https:' + src;
+  return /^(https?:|blob:|data:image\/)/.test(src) ? src : '';
+}
+function parseClipHtml(html) {
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const img = [...doc.images].map((i) => ({ src: bestSrc(i), alt: (i.getAttribute('alt') || i.getAttribute('title') || '').trim() })).find((x) => x.src) || null;
+    const href = [...doc.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).find((h) => /^https?:/.test(h) && !IMG_EXT.test(h)) || null;
+    return { img, href, text: (doc.body?.textContent || '').replace(/\s+/g, ' ').trim() };
+  } catch { return { img: null, href: null, text: '' }; }
+}
+const goodTitle = (x) => {
+  x = String(x || '').replace(/\s+/g, ' ').trim();
+  return x.length >= 3 && x.length <= 140 && !/^(image|bild|photo|foto|picture|product image|produktbild|img|logo)\b/i.test(x) && !/\.(jpe?g|png|webp|gif)$/i.test(x) ? x : '';
+};
+// Hämtar bilden och gör en egen komprimerad kopia, så att den finns kvar även om butiken byter bild
+async function urlToData(src) {
+  const tries = /^(data|blob):/.test(src) ? [src] : [api.cfg.workerUrl ? api.proxied(src) : null, src].filter(Boolean);
+  for (const t of tries) {
+    try {
+      const r = await fetch(t, { referrerPolicy: 'no-referrer' });
+      if (!r.ok) continue;
+      const b = await r.blob();
+      if (!/^image\//.test(b.type)) continue;
+      return await compressImage(b, { max: 1200 });
+    } catch {}
+  }
+  return null;
+}
+function probeImage(src, ms = 5000) {
+  return new Promise((resolve) => {
+    const i = new Image();
+    const t = setTimeout(() => resolve(false), ms);
+    i.onload = () => { clearTimeout(t); resolve(i.naturalWidth > 0); };
+    i.onerror = () => { clearTimeout(t); resolve(false); };
+    i.referrerPolicy = 'no-referrer';
+    i.src = src;
+  });
+}
+// Om webbläsaren inte låter appen läsa urklipp direkt: en ruta att klistra in i
+function pasteCatcher(onData) {
+  openSheet({
+    title: 'Klistra in bild', cls: 'small',
+    html: `<p class="muted" style="margin-top:0">${TOUCH ? 'Håll fingret i rutan och välj <b>Klistra in</b>.' : `Tryck <b>${MOD}+V</b>.`}</p>
+      <div class="paste-box" contenteditable="true" data-pbox data-ph="${TOUCH ? 'Håll inne här' : 'Klistra in här'}" aria-label="Klistra in här"></div>`,
+    onMount(box, close) {
+      const pb = $('[data-pbox]', box);
+      setTimeout(() => pb.focus(), 350);
+      let done = false;
+      const finish = (data) => { if (done) return; done = true; close(); onData(data); };
+      pb.addEventListener('paste', (e) => { const t = readTransfer(e.clipboardData); if (t) { e.preventDefault(); finish(t); } });
+      pb.addEventListener('input', () => {
+        const im = pb.querySelector('img');
+        if (im?.src) { const html = `<img src="${esc(im.src)}" alt="${esc(im.alt || '')}">`; pb.innerHTML = ''; finish({ html, text: '' }); }
+        else if (pb.textContent.trim()) { const text = pb.textContent; pb.innerHTML = ''; finish({ text }); }
+      });
+    },
+  });
+}
+
 // ── redigeraren ──
-export function openEditor({ list, item = null, url = '', tab = null }) {
+export function openEditor({ list, item = null, url = '', tab = null, prefill = null }) {
+  // prefill: namn, bild och pris som +Önska-knappen läst direkt på butikens sida
+  if (prefill) {
+    const img = /^https?:\/\//.test(prefill.image || '') ? prefill.image : null;
+    prefill = { title: String(prefill.title || '').replace(/\s+/g, ' ').trim().slice(0, 200), image: img, images: img ? [img] : [], price: parsePrice(prefill.price || null), currency: String(prefill.currency || '').toUpperCase().slice(0, 3) || null, options: [] };
+    if (!prefill.title && !prefill.image) prefill = null;
+  }
+  let cleanup = () => {};
   const editing = !!item;
   const d = item ? JSON.parse(JSON.stringify(item)) : api.blankItem();
   d.links ||= []; d.fields ||= []; d.images ||= [];
@@ -202,15 +289,17 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
   openSheet({
     title: editing ? 'Redigera önskning' : 'Ny önskning',
     wide: true,
+    onClose() { cleanup(); },
     html: `${tabs}
       <div data-pane="link" class="stack" style="margin-top:14px">
         <form class="input-group" data-fetch><input name="url" type="url" inputmode="url" placeholder="Klistra in länk till produkten" value="${esc(url)}" aria-label="Länk" ${!editing ? 'autofocus' : ''}><button class="btn sm primary">Hämta</button></form>
-        ${navigator.clipboard?.readText ? `<button type="button" class="btn ghost sm" data-paste style="align-self:flex-start">${icon('copy', 15)} Klistra in från urklipp</button>` : ''}
+        <button type="button" class="btn ghost sm" data-paste style="align-self:flex-start">${icon('copy', 15)} Klistra in länk eller bild</button>
+        <p class="tiny muted" style="margin:0">Har du kopierat en bild på en webbsida kan du klistra in den direkt${TOUCH ? '' : `, med ${MOD}+V eller genom att dra in den hit`}.</p>
         <div data-found></div>
       </div>
       <div data-pane="photo" class="stack" style="margin-top:14px">
-        <p class="muted" style="margin:0">Ta en bild eller välj en skärmdump. Sedan fyller du i namn, pris och det som behövs.</p>
-        <div class="row wrap"><button type="button" class="btn" data-photo>${icon('image', 18)} Välj bild</button><button type="button" class="btn" data-cam>${icon('camera', 18)} Ta foto</button></div>
+        <p class="muted" style="margin:0">Ta en bild, välj en skärmdump eller klistra in en bild du kopierat på en webbsida${TOUCH ? '' : ' (eller dra in den hit)'}. Sedan fyller du i namn, pris och det som behövs.</p>
+        <div class="row wrap"><button type="button" class="btn" data-photo>${icon('image', 18)} Välj bild</button><button type="button" class="btn" data-cam>${icon('camera', 18)} Ta foto</button><button type="button" class="btn" data-pastebtn>${icon('copy', 18)} Klistra in bild</button></div>
       </div>
       <div data-pane="bulk" class="stack" style="margin-top:14px">
         <p class="muted" style="margin:0">Klistra in flera länkar – en per rad. Varje länk blir en önskning.</p>
@@ -225,7 +314,8 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
       </div>
       <form data-pane="form" class="stack" style="margin-top:16px" data-form>
         <div class="field"><span>Bild</span><div class="img-pick" data-imgs></div>
-          <div class="seg" style="margin-top:6px"><button type="button" data-fit="contain" aria-pressed="${d.imgFit !== 'cover'}">Hela bilden</button><button type="button" data-fit="cover" aria-pressed="${d.imgFit === 'cover'}">Fyll rutan</button></div></div>
+          <div class="seg" style="margin-top:6px"><button type="button" data-fit="contain" aria-pressed="${d.imgFit !== 'cover'}">Hela bilden</button><button type="button" data-fit="cover" aria-pressed="${d.imgFit === 'cover'}">Fyll rutan</button></div>
+          <div class="tiny muted img-hint">${TOUCH ? 'Tips: håll fingret på en bild på webbsidan → <i>Kopiera</i>, och tryck sedan på <i>Klistra in</i> här.' : `Tips: högerklicka på en bild på webbsidan → <i>Kopiera bild</i> och tryck ${MOD}+V här – eller dra in bilden.`}</div></div>
         <label class="field"><span>Namn</span><input class="input" name="title" value="${esc(d.title)}" required placeholder="Vad önskar du dig?"></label>
         <div class="row">
           <label class="field grow"><span>Pris</span><input class="input" name="price" inputmode="decimal" value="${d.price ?? ''}" placeholder="t.ex. 499"></label>
@@ -263,10 +353,12 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
       const renderImgs = () => {
         const sel = d.image;
         $('[data-imgs]', el).innerHTML = candidates.map((src, i) => `<button type="button" data-ci="${i}" aria-pressed="${src === sel}" aria-label="Välj bild ${i + 1}">${src.startsWith('data:') ? `<img src="${src}" alt="">` : imgTag(src, { alt: '' })}</button>`).join('') +
-          `<button type="button" class="add-img" data-upload>${icon('image', 22)}<span>Egen bild</span></button>`;
+          `<button type="button" class="add-img" data-upload>${icon('image', 22)}<span>Egen bild</span></button>` +
+          `<button type="button" class="add-img" data-pastetile>${icon('copy', 22)}<span>Klistra in</span></button>`;
         hydrate(el);
         $$('[data-ci]', el).forEach((b) => (b.onclick = () => { d.image = candidates[+b.dataset.ci]; renderImgs(); }));
         $('[data-upload]', el).onclick = () => addPhoto();
+        $('[data-pastetile]', el).onclick = () => pasteAny();
       };
       const addPhoto = async (capture) => {
         let file;
@@ -284,6 +376,112 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
       };
       $('[data-photo]', el).onclick = () => addPhoto(false);
       $('[data-cam]', el).onclick = () => addPhoto(true);
+      $('[data-pastebtn]', el).onclick = () => pasteAny();
+
+      // ── klistra in / dra in bilder och länkar ──
+      const showForm = () => { formOpen = true; show(current === 'link' ? 'link' : current === 'form' ? 'form' : 'photo'); };
+      const useImage = async ({ blob, src, alt, href, text }) => {
+        showForm();
+        $('[data-imgs]', el).insertAdjacentHTML('afterbegin', '<div class="skeleton" data-imgload></div>');
+        let img = null;
+        try { img = blob ? await compressImage(blob, { max: 1200 }) : src ? (await urlToData(src)) || (/^https?:/.test(src) ? src : null) : null; } catch {}
+        $('[data-imgload]', el)?.remove();
+        if (!img) { toast('Kunde inte läsa bilden'); return false; }
+        candidates = [img, ...candidates.filter((c) => c !== img)];
+        d.image = img;
+        renderImgs();
+        const titleEl = $('[name=title]', form);
+        const t = goodTitle(alt) || (text && text.length <= 100 ? goodTitle(text) : '');
+        if (t && !titleEl.value.trim()) { titleEl.value = t; d.title = t; }
+        // bilden låg i en länk till produkten: spara länken och försök läsa namn och pris
+        if (href && !d.links.some((l) => l.url)) {
+          d.links[0] = { url: href, store: api.hostOf(href), price: null, currency: 'SEK' };
+          renderLinks();
+          fetchUrl(href, { keepImage: true, quiet: true });
+        }
+        toast('Bilden är inlagd');
+        return true;
+      };
+      const useText = async (raw) => {
+        const t = String(raw || '').trim();
+        const u = t.match(/data:image\/[^\s"']+/)?.[0] || t.match(/https?:\/\/[^\s"'<>]+/)?.[0];
+        if (!u) return false;
+        if (u.startsWith('data:') || IMG_EXT.test(u) || (await probeImage(u))) return useImage({ src: u });
+        if (editing) {
+          if (d.links.some((l) => l.url)) return false;
+          d.links[0] = { url: u, store: api.hostOf(u), price: null, currency: d.currency || 'SEK' }; renderLinks(); toast('Länken är inlagd');
+          return true;
+        }
+        $('[data-fetch] input', el).value = u; show('link'); fetchUrl(u);
+        return true;
+      };
+      const handleTransfer = async (t) => {
+        if (!t) return false;
+        const meta = t.html ? parseClipHtml(t.html) : { img: null, href: null, text: '' };
+        const link = meta.href || (/^https?:/.test(t.uri) && !IMG_EXT.test(t.uri) && t.uri !== meta.img?.src ? t.uri : null);
+        if (t.file) return useImage({ blob: t.file, alt: meta.img?.alt, href: link, text: meta.text });
+        if (meta.img) return useImage({ src: meta.img.src, alt: meta.img.alt, href: link, text: meta.text });
+        return useText(t.uri || t.text);
+      };
+      // knappen "Klistra in": läser urklipp direkt där webbläsaren tillåter det (iPhone visar en liten Klistra in-knapp)
+      const pasteAny = async () => {
+        if (navigator.clipboard?.read) {
+          try {
+            const t = { file: null, html: '', uri: '', text: '' };
+            for (const it of await navigator.clipboard.read()) {
+              const imgType = it.types.find((x) => /^image\//.test(x));
+              if (imgType && !t.file) t.file = await it.getType(imgType);
+              if (!t.html && it.types.includes('text/html')) t.html = await (await it.getType('text/html')).text();
+              if (!t.uri && it.types.includes('text/uri-list')) t.uri = (await (await it.getType('text/uri-list')).text()).split(/\r?\n/).find((l) => l && !l.startsWith('#')) || '';
+              if (!t.text && it.types.includes('text/plain')) t.text = await (await it.getType('text/plain')).text();
+            }
+            if (!(t.file || t.html || t.uri || t.text)) return toast('Urklipp är tomt – kopiera en bild eller länk först');
+            if (!(await handleTransfer(t))) toast('Hittade ingen bild eller länk i urklipp');
+            return;
+          } catch {}
+        }
+        pasteCatcher(async (t) => { if (!(await handleTransfer(t))) toast('Hittade ingen bild eller länk'); });
+      };
+      const wrap = el.closest('.sheet-wrap');
+      const isTop = () => [...document.querySelectorAll('.sheet-wrap:not(.closing)')].pop() === wrap;
+      // Ctrl+V / ⌘V var som helst i redigeraren
+      const onPaste = (e) => {
+        if (!isTop()) return;
+        const t = readTransfer(e.clipboardData);
+        if (!t) return;
+        const tg = e.target instanceof Element ? e.target : null;
+        const hasImg = !!t.file || /<img[\s>]/i.test(t.html);
+        if (tg?.closest('[data-fetch]')) {
+          if (hasImg && !/^\s*https?:\/\//.test(t.text)) { e.preventDefault(); handleTransfer(t); }
+          else if (/https?:\/\//.test(t.text)) setTimeout(() => { const inp = $('[data-fetch] input', el); const v = inp.value.match(/https?:\/\/\S+/)?.[0]; if (!v) return; if (IMG_EXT.test(v)) { inp.value = ''; useImage({ src: v }); } else fetchUrl(v); }, 0);
+          return;
+        }
+        if (tg?.closest('input, textarea, select, [contenteditable="true"]')) {
+          if (t.file && !t.text.trim()) { e.preventDefault(); handleTransfer(t); } // en ren bild in i ett textfält
+          return;
+        }
+        e.preventDefault();
+        handleTransfer(t);
+      };
+      document.addEventListener('paste', onPaste);
+      cleanup = () => document.removeEventListener('paste', onPaste);
+      // dra in bilder (eller länkar) från en annan flik eller från datorn
+      let dragDepth = 0;
+      const dragOk = (e) => [...(e.dataTransfer?.types || [])].some((x) => x === 'Files' || x === 'text/uri-list' || x === 'text/html');
+      wrap.addEventListener('dragenter', (e) => { if (!isTop() || !dragOk(e)) return; e.preventDefault(); dragDepth++; wrap.classList.add('dropping'); });
+      wrap.addEventListener('dragover', (e) => { if (!isTop() || !dragOk(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+      wrap.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; wrap.classList.remove('dropping'); } });
+      wrap.addEventListener('drop', (e) => {
+        dragDepth = 0; wrap.classList.remove('dropping');
+        if (!isTop()) return;
+        const t = readTransfer(e.dataTransfer);
+        if (!t) return;
+        const tg = e.target instanceof Element ? e.target : null;
+        const hasImg = !!t.file || /<img[\s>]/i.test(t.html);
+        if (!hasImg && tg?.closest('input, textarea') && !tg.closest('[data-fetch]')) return; // vanlig text in i ett fält
+        e.preventDefault();
+        handleTransfer(t);
+      });
       $$('[data-fit]', el).forEach((b) => (b.onclick = () => { d.imgFit = b.dataset.fit; $$('[data-fit]', el).forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
 
       // egenskaper
@@ -321,35 +519,46 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
       $$('[data-qty]', el).forEach((b) => (b.onclick = () => { d.qty = Math.max(1, Math.min(99, (d.qty || 1) + +b.dataset.qty)); $('[data-qtyv]', el).textContent = d.qty; }));
 
       // hämta från länk
-      const fetchUrl = async (u) => {
+      const mergePrefill = (p, pre) => {
+        if (p.guessed || p.via === 'microlink') return { ...p, title: pre.title || p.title, image: pre.image || p.image, images: [...new Set([pre.image, ...(p.images || [])].filter(Boolean))], price: pre.price ?? p.price, currency: pre.currency || p.currency, guessed: false };
+        return { ...p, title: p.title || pre.title, image: p.image || pre.image, images: [...new Set([...(p.images || []), pre.image].filter(Boolean))], price: p.price ?? pre.price, currency: p.currency || pre.currency };
+      };
+      const fetchUrl = async (u, { prefill: pre = null, keepImage = false, quiet = false } = {}) => {
         u = (u || '').trim();
-        if (!/^https?:\/\//i.test(u)) { const m = u.match(/https?:\/\/\S+/); if (m) u = m[0]; else return toast('Klistra in en hel länk som börjar med https://'); }
+        if (!/^https?:\/\//i.test(u)) { const m = u.match(/https?:\/\/\S+/); if (m) u = m[0]; else return quiet ? null : toast('Klistra in en hel länk som börjar med https://'); }
         const found = $('[data-found]', el);
-        found.innerHTML = `<div class="skeleton" style="height:88px"></div><div class="skeleton" style="height:48px;margin-top:10px;width:70%"></div>`;
+        if (pre) { formOpen = true; applyProduct(pre, u); show('link'); }
+        if (!quiet) found.innerHTML = `<div class="skeleton" style="height:88px"></div><div class="skeleton" style="height:48px;margin-top:10px;width:70%"></div>`;
         try {
-          const p = await api.fetchProduct(u);
+          let p = await api.fetchProduct(u);
+          if (pre) p = mergePrefill(p, pre);
           formOpen = true;
-          applyProduct(p, u);
+          applyProduct(p, u, { keepImage });
+          if (quiet) return;
           const sel = (p.options || []).filter((o) => o.selected);
           const unk = (p.options || []).filter((o) => !o.selected && o.values?.length > 1);
-          found.innerHTML = `<div class="found"><b>${p.guessed ? 'Utan Worker kan jag bara gissa namnet från länken – fyll i resten nedan.' : 'Hittade produkten'}</b>
+          found.innerHTML = `<div class="found"><b>${p.guessed ? 'Utan Worker kan jag bara gissa namnet från länken – fyll i resten nedan.' : p.price == null ? 'Hittade produkten – fyll i priset nedan' : 'Hittade produkten'}</b>
             ${sel.length ? `<div class="tags">${sel.map((o) => `<span class="tag">${esc(o.name)}: <b>${esc(o.selected)}</b> ✓</span>`).join('')}</div>` : ''}
             ${unk.length ? `<div class="small">Välj ${unk.map((o) => esc(o.name.toLowerCase())).join(' och ')} nedan så att det blir rätt.</div>` : ''}
             ${!sel.length && !unk.length && !p.guessed ? '<div class="small muted">Hittade inga varianter – lägg till färg eller storlek själv om det behövs.</div>' : ''}</div>`;
           show('link');
         } catch (e) {
-          found.innerHTML = `<div class="found"><b>Kunde inte läsa sidan</b><div class="small">${esc(api.hostOf(u))} släpper inte ut produktinfo. Fyll i själv nedan – länken är sparad.</div></div>`;
+          if (pre) { found.innerHTML = `<div class="found"><b>Hämtade ${pre.image ? 'namn och bild' : 'namnet'} från sidan</b><div class="small">Kolla att det stämmer och lägg till färg eller storlek om det behövs.</div></div>`; return; }
           if (!d.links[0].url) d.links[0] = { url: u, store: api.hostOf(u), price: null, currency: 'SEK' };
+          if (quiet) { renderLinks(); return; }
+          found.innerHTML = `<div class="found"><b>Kunde inte läsa sidan</b><div class="small">${esc(api.hostOf(u))} blockerar automatisk läsning. Länken är sparad – fyll i resten nedan. Snabbast är att kopiera produktbilden på sidan och klistra in den här.</div>
+            <div class="small">Med knappen <a href="#/hjalp">+ Önska</a> läses sidan direkt i din webbläsare, och då fungerar det nästan alltid.</div></div>`;
           formOpen = true; renderLinks(); show('link'); $('[name=title]', form).focus();
         }
       };
-      function applyProduct(p, u) {
+      function applyProduct(p, u, { keepImage = false } = {}) {
         d.title = p.title || d.title;
         $('[name=title]', form).value = d.title;
         if (p.price != null) { d.price = p.price; $('[name=price]', form).value = p.price; }
         if (p.currency) { d.currency = p.currency; $('[name=currency]', form).value = CURRENCIES.includes(p.currency) ? p.currency : 'SEK'; }
         const imgs = [...new Set([p.image, ...(p.images || [])].filter(Boolean))].slice(0, 8);
-        if (imgs.length) { candidates = [...new Set([...imgs, ...candidates])]; d.image = imgs[0]; d.images = imgs; d.imgFit = 'contain'; }
+        if (imgs.length && keepImage && d.image) { candidates = [...new Set([...candidates, ...imgs])]; d.images = imgs; }
+        else if (imgs.length) { candidates = [...new Set([...imgs, ...candidates])]; d.image = imgs[0]; d.images = imgs; d.imgFit = 'contain'; }
         d.links[0] = { url: p.url || u, store: p.store || api.hostOf(u), price: p.price ?? null, currency: p.currency || 'SEK' };
         const before = d.fields.length;
         for (const o of p.options || []) {
@@ -362,9 +571,7 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
         renderImgs(); renderFields(); renderLinks();
       }
       $('[data-fetch]', el).onsubmit = (e) => { e.preventDefault(); fetchUrl(e.target.url.value); };
-      $('[data-paste]', el)?.addEventListener('click', async () => {
-        try { const t = await navigator.clipboard.readText(); $('[data-fetch] input', el).value = t; fetchUrl(t); } catch { toast('Tillåt urklipp, eller klistra in själv'); }
-      });
+      $('[data-paste]', el)?.addEventListener('click', () => pasteAny());
 
       // flera länkar
       $('[data-bulkgo]', el).onclick = async (e) => {
@@ -399,7 +606,7 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
         box.innerHTML = `<div class="skeleton" style="height:120px"></div>`;
         try {
           const r = await api.importList(e.target.url.value.trim());
-          if (!r.items?.length) throw new Error('Hittade inga önskningar på sidan.');
+          if (!r.items?.length) throw new Error('Hittade inga önskningar på sidan. Om listan är privat kan du i stället kopiera länkarna och använda ”Flera länkar”.');
           box.innerHTML = `<div class="stack" style="gap:6px">${r.items.map((it, i) => `<label class="switch" style="min-height:44px"><span class="row" style="gap:10px">${it.image ? `<img src="${esc(it.image)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff" referrerpolicy="no-referrer">` : ''}<span>${esc(it.title)}${it.price ? ` <span class="muted small">${fmtPrice(it.price)}</span>` : ''}</span></span><input type="checkbox" data-ii="${i}" checked></label>`).join('')}
             <button type="button" class="btn primary" data-impgo>Lägg till valda</button></div>`;
           $('[data-impgo]', el).onclick = async (ev) => {
@@ -408,7 +615,7 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
             for (const x of $$('[data-ii]', el)) {
               if (!x.checked) continue;
               const it = r.items[+x.dataset.ii];
-              await api.addItem(tl, { title: it.title, image: it.image || null, images: it.image ? [it.image] : [], price: it.price ?? null, links: it.url ? [{ url: it.url, store: api.hostOf(it.url), price: it.price ?? null, currency: 'SEK' }] : [], note: it.note || '' }, { silent: true }).catch(errorToast);
+              await api.addItem(tl, { title: it.title, image: it.image || null, images: it.image ? [it.image] : [], price: it.price ?? null, currency: it.currency || 'SEK', qty: it.qty || 1, links: it.url ? [{ url: it.url, store: api.hostOf(it.url), price: it.price ?? null, currency: it.currency || 'SEK' }] : [], note: it.note || '' }, { silent: true }).catch(errorToast);
               titles.push(it.title);
             }
             api.notifyFollowers(tl, titles).catch(() => {});
@@ -448,7 +655,7 @@ export function openEditor({ list, item = null, url = '', tab = null }) {
 
       renderImgs(); renderFields(); renderLinks();
       show(current);
-      if (url && !editing) fetchUrl(url);
+      if (url && !editing) fetchUrl(url, { prefill });
     },
   });
 }

@@ -133,7 +133,11 @@ async function boot() {
   try { await api.init(); } catch (e) { console.error(e); app.innerHTML = `<div class="empty"><div class="big">Kunde inte starta</div><p>${esc(e.message)}</p></div>`; return; }
   if (api.isDemo()) document.body.insertAdjacentHTML('afterbegin', `<div class="demo-bar">Demoläge – allt sparas bara i den här webbläsaren. Byt användare under Profil för att testa hur andra ser listan.</div>`);
   if (sp.has('inlogg') || sp.has('oobCode') || sp.get('mode') === 'signIn') await handleEmailLinkReturn();
-  if (shared) { history.replaceState(null, '', location.pathname + '#/add?url=' + encodeURIComponent(shared)); }
+  if (shared) {
+    // Android-delning skickar med sidans rubrik – den används om sidan inte går att läsa
+    const t = (sp.get('title') || '').trim();
+    history.replaceState(null, '', location.pathname + '#/add?' + new URLSearchParams(t && !/^https?:/.test(t) ? { url: shared, t } : { url: shared }));
+  }
   else if ([...sp.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
   if (api.user?.theme && !localStorage.getItem('ol_theme')) { localStorage.setItem('ol_theme', api.user.theme); applyTheme(); }
   let lastUid = api.me?.uid || null, lastReal = api.isReal();

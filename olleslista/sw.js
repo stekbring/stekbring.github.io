@@ -1,5 +1,5 @@
 // Service worker: gör att appen startar snabbt och fungerar offline.
-const VERSION = 'ol-v1';
+const VERSION = 'ol-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/api.js', 'js/ui.js', 'js/state.js', 'js/config.js', 'js/share.js',

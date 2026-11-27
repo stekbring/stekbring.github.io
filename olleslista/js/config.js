@@ -22,7 +22,7 @@ export const CONFIG = {
   // Adressen till din Cloudflare Worker (utan / på slutet).
   // Behövs för: hämta produktinfo från länkar, korta delningslänkar med bild i SMS,
   // länkkontroll och GoWish-import.
-  workerUrl: 'olleslista.oekbring.workers.dev', // t.ex. 'https://olles-lista.stekbring.workers.dev'
+  workerUrl: 'https://olleslista.oekbring.workers.dev', // måste börja med https://
 
   // Vilka inloggningssätt som visas
   login: {

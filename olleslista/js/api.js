@@ -5,6 +5,8 @@ let db, auth, F;
 export let mode = 'demo';
 export const now = () => Date.now();
 export const cfg = CONFIG;
+// Worker-adressen måste vara en hel adress (https://…) utan / på slutet, annars hamnar anropen på github.io
+if (CONFIG.workerUrl) CONFIG.workerUrl = (/^https?:\/\//i.test(CONFIG.workerUrl) ? CONFIG.workerUrl : 'https://' + CONFIG.workerUrl).replace(/\/+$/, '');
 export const appBase = () => location.origin + location.pathname;
 
 // ── händelser ──
@@ -390,18 +392,42 @@ async function worker(path, params) {
   return j;
 }
 export function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } }
+// Sidor som butikens robotskydd visar i stället för produkten
+const BLOCKED_TITLE = /^(just a moment|attention required|access denied|pardon our interruption|are you a (human|robot)|robot check|security check|one more step|captcha|bot verification|403\b|forbidden|404\b|not found|sidan (kunde inte|finns inte))/i;
+export const looksBlocked = (p) => !p?.title || BLOCKED_TITLE.test(String(p.title).trim());
+
+// Reserv: Microlink läser sidan med en riktig webbläsare (gratis, ca 25 sidor/dag per nätverk).
+// Anropet görs härifrån så att det är din egen kvot som används, inte Cloudflares.
+async function microlink(url) {
+  const r = await fetch('https://api.microlink.io/?' + new URLSearchParams({ url }), { headers: { accept: 'application/json' } });
+  const j = await r.json().catch(() => ({}));
+  const m = j?.data;
+  if (j.status !== 'success' || !m?.title) throw new Error(j.message || 'Gick inte att läsa sidan');
+  let title = String(m.title).replace(/\s+/g, ' ').trim();
+  const pub = String(m.publisher || '').trim();
+  if (pub && title.length > pub.length + 3) title = title.replace(new RegExp(`\\s*[|–—-]\\s*${pub.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '');
+  const img = m.image?.url || null;
+  const p = { ok: true, url, title, store: hostOf(url), images: img ? [img] : [], image: img, price: null, currency: null, options: [], via: 'microlink' };
+  if (looksBlocked(p)) throw new Error('Butiken blockerar automatisk läsning');
+  return p;
+}
+
 export async function fetchProduct(url) {
-  try { return await worker('/api/fetch', { url }); }
-  catch (e) {
-    if (e.message !== 'NO_WORKER') throw e;
-    // Utan Worker: gissa så gott det går från själva länken
-    const u = new URL(url);
-    const slug = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '').replace(/\.(html?|aspx|php)$/i, '').replace(/[-_]+/g, ' ').replace(/\b\d{5,}\b/g, '').trim();
-    const options = [];
-    const map = { color: 'Färg', colour: 'Färg', farg: 'Färg', 'färg': 'Färg', size: 'Storlek', storlek: 'Storlek' };
-    for (const [k, v] of u.searchParams) if (map[k.toLowerCase()]) options.push({ name: map[k.toLowerCase()], values: [v], selected: v });
-    return { ok: true, url, title: slug ? slug[0].toUpperCase() + slug.slice(1) : hostOf(url), store: hostOf(url), images: [], image: null, price: null, currency: 'SEK', options, guessed: true };
-  }
+  let err;
+  try {
+    const p = await worker('/api/fetch', { url });
+    if (!looksBlocked(p)) return p;
+    err = new Error('Butiken blockerar automatisk läsning');
+  } catch (e) { err = e; }
+  try { return await microlink(url); } catch {}
+  if (err.message !== 'NO_WORKER') throw err;
+  // Utan Worker: gissa så gott det går från själva länken
+  const u = new URL(url);
+  const slug = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '').replace(/\.(html?|aspx|php)$/i, '').replace(/[-_]+/g, ' ').replace(/\b\d{5,}\b/g, '').trim();
+  const options = [];
+  const map = { color: 'Färg', colour: 'Färg', farg: 'Färg', 'färg': 'Färg', size: 'Storlek', storlek: 'Storlek' };
+  for (const [k, v] of u.searchParams) if (map[k.toLowerCase()]) options.push({ name: map[k.toLowerCase()], values: [v], selected: v });
+  return { ok: true, url, title: slug ? slug[0].toUpperCase() + slug.slice(1) : hostOf(url), store: hostOf(url), images: [], image: null, price: null, currency: 'SEK', options, guessed: true };
 }
 export const checkLink = (url) => worker('/api/check', { url });
 export const importList = (url) => worker('/api/import', { url });

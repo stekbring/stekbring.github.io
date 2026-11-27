@@ -310,6 +310,14 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .fieldrow.detected .input:last-of-type { border-color: var(--acc); }
 .quickfields { display: flex; flex-wrap: wrap; gap: 6px; }
 .quickfields button { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line2); background: transparent; font-size: 13px; }
+/* klistra in / dra in bilder */
+.img-hint { margin-top: 8px; line-height: 1.35; }
+.sheet-wrap.dropping::after { content: 'Släpp bilden här'; position: fixed; inset: 14px; z-index: 50; display: grid; place-items: center; border: 2px dashed var(--ink); border-radius: 28px; background: color-mix(in srgb, var(--bg) 84%, transparent); color: var(--ink); font-family: var(--display); font-size: 32px; pointer-events: none; animation: fadeIn .2s ease both; }
+.paste-box { min-height: 150px; border: 2px dashed var(--line2); border-radius: 18px; padding: 14px; display: grid; place-items: center; text-align: center; color: var(--mute); background: var(--tile); outline: none; overflow: hidden; -webkit-user-select: text; user-select: text; }
+.paste-box:focus { border-color: var(--ink); }
+.paste-box:empty::before { content: attr(data-ph); }
+.paste-box img { max-height: 120px; width: auto; }
+.found a { text-decoration: underline; }
 .found { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--acc) 10%, var(--card)); font-size: 14px; display: flex; flex-direction: column; gap: 6px; animation: rise .5s var(--ease) both; }
 .found .tags .tag { background: var(--card); border: 1px solid var(--acc); }
 .skeleton { background: linear-gradient(90deg, var(--tile) 30%, var(--line2) 50%, var(--tile) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 12px; }
