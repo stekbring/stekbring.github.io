@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// Säkerhetsregler för Olles lista.
+// Viktigast: den som äger en lista kan INTE läsa reservationerna på sin egen lista
+// (om inte listan är gjord åt någon annan, eller avslöjandedatumet har passerat).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function realUser() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function listDoc(id) { return get(/databases/$(database)/documents/lists/$(id)).data; }
+    function isMember(l) { return signedIn() && me() in l.members; }
+    function canRead(l) { return l.visibility != 'private' || isMember(l) || (signedIn() && me() in l.get('viewers', [])); }
+    function seesReservations(l) {
+      return !isMember(l)
+        || l.get('forOther', null) != null
+        || (l.get('revealAt', null) != null && request.time.toMillis() > l.revealAt);
+    }
+
+    // ── användare (privat) ──
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+
+      match /inbox/{id} {
+        allow read, update, delete: if signedIn() && me() == uid;
+        allow create: if signedIn() && request.resource.data.fromUid == me();
+      }
+      match /following/{listId} {
+        allow read, write: if signedIn() && me() == uid;
+        allow delete: if signedIn() && listDoc(listId).owner == me();
+      }
+      match /followingProfiles/{code} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+      match /myres/{id} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+    }
+
+    // ── användarnamn → konto (för inloggning med användarnamn) ──
+    match /usernames/{name} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if realUser() && request.resource.data.uid == me();
+      allow update, delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // ── publik profil, nås bara med profilkoden ──
+    match /profiles/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if realUser() && request.resource.data.uid == me();
+      allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+
+      match /followers/{fid} {
+        allow read: if signedIn() && get(/databases/$(database)/documents/profiles/$(code)).data.uid == me();
+        allow create, update: if signedIn() && fid == me();
+        allow delete: if signedIn() && (fid == me() || get(/databases/$(database)/documents/profiles/$(code)).data.uid == me());
+      }
+    }
+
+    // ── korta delningskoder → lista ──
+    match /shareCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if realUser() && request.resource.data.owner == me();
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // ── bilder (omslag, skärmdumpar, profilbilder) ──
+    match /images/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.owner == me() && request.resource.data.data.size() < 1000000;
+      allow delete: if signedIn() && resource.data.owner == me();
+    }
+
+    // ── listor ──
+    match /lists/{listId} {
+      allow get: if canRead(resource.data);
+      allow list: if signedIn() && me() in resource.data.members;
+      allow create: if realUser()
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()];
+      allow update: if (isMember(resource.data)
+          && request.resource.data.owner == resource.data.owner
+          && resource.data.owner in request.resource.data.members)
+        || (signedIn() && me() in resource.data.get('invited', [])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'invited', 'memberNames'])
+          && request.resource.data.members.hasAll(resource.data.members));
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      match /items/{itemId} {
+        allow read: if canRead(listDoc(listId));
+        allow write: if isMember(listDoc(listId));
+      }
+
+      match /reservations/{resId} {
+        allow read: if signedIn() && canRead(listDoc(listId)) && seesReservations(listDoc(listId));
+        allow create: if signedIn() && canRead(listDoc(listId))
+          && request.resource.data.byUid == me()
+          && (!isMember(listDoc(listId)) || listDoc(listId).get('forOther', null) != null);
+        allow update: if signedIn() && resource.data.byUid == me() && request.resource.data.byUid == me();
+        allow delete: if signedIn() && resource.data.byUid == me();
+      }
+
+      match /followers/{fid} {
+        allow read: if isMember(listDoc(listId));
+        allow create, update: if signedIn() && fid == me() && canRead(listDoc(listId));
+        allow delete: if signedIn() && (fid == me() || listDoc(listId).owner == me());
+      }
+    }
+
+    // ── Secret Santa ──
+    match /santaCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if realUser();
+      allow delete: if signedIn();
+    }
+    match /santas/{gid} {
+      allow get: if signedIn();
+      allow list: if signedIn() && me() in resource.data.memberIds;
+      allow create: if realUser() && request.resource.data.owner == me();
+      allow update: if signedIn() && (
+        resource.data.owner == me()
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
+            && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([me()])
+            && resource.data.drawn == false));
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      match /assign/{mid} {
+        allow read: if signedIn() && mid == me();
+        allow write: if signedIn() && get(/databases/$(database)/documents/santas/$(gid)).data.owner == me();
+      }
+    }
+
+    // inget annat är tillåtet
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

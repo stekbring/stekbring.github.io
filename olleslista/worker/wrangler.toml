@@ -1,0 +1,9 @@
+# Valfritt: om du hellre vill publicera Workern från terminalen med `npx wrangler deploy`
+name = "olles-lista"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+FIREBASE_PROJECT_ID = ""
+FIREBASE_API_KEY = ""
+APP_URL = "https://stekbring.github.io/olleslista/"

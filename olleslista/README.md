@@ -1,0 +1,88 @@
+# Olles lista
+
+En egen önskelista utan reklam: lägg in saker via länk (färg och storlek läses av), skärmdump eller för hand, dela en kort länk med bild i SMS, låt andra reservera utan att du ser vad, följ andras listor och profiler, Secret Santa och mycket mer. Fungerar som app på iPhone och Android.
+
+Appen fungerar direkt i **demoläge** (allt sparas bara i webbläsaren). För riktig användning kopplar du på Firebase (inloggning + databas, gratis) och en Cloudflare Worker (läsa produktlänkar + snygga delningslänkar, gratis).
+
+Det tar ungefär 20 minuter. Gör stegen i ordning.
+
+---
+
+## 1. Lägg upp appen på GitHub Pages
+
+Appen ligger på **https://stekbring.github.io/olleslista/** och startar i demoläge tills du gjort steg 2 och 3.
+Vill du lägga upp den själv någon gång: dra in *innehållet* i mappen (alltså `index.html`, `css`, `js`, `icons` osv.) i repot och se till att GitHub Pages är påslaget under **Settings → Pages**.
+
+## 2. Firebase – inloggning och databas
+
+1. Gå till **console.firebase.google.com** → *Skapa projekt* → döp det till `olles-lista` (Google Analytics behövs inte).
+2. **Authentication** → *Kom igång* → fliken **Sign-in method** och slå på:
+   - **Google**
+   - **E-post/lösenord** – slå även på *E-postlänk (inloggning utan lösenord)* i samma ruta
+   - **Anonym** (behövs för att vänner ska kunna reservera med bara sitt namn)
+3. **Authentication → Settings → Authorized domains** → *Add domain* → `stekbring.github.io`
+4. **Firestore Database** → *Skapa databas* → plats **eur3 (europe-west)** → *produktionsläge*.
+5. Firestore → fliken **Regler** → ersätt allt med innehållet i `firebase/firestore.rules` → **Publicera**.
+6. Kugghjulet → **Projektinställningar** → *Dina appar* → webbikonen `</>` → döp appen till *Olles lista* (Firebase Hosting behövs inte) → du får en `firebaseConfig`.
+7. Öppna `js/config.js` och klistra in värdena vid `firebase:` (se exemplet i filen). Ladda upp den nya `config.js` till GitHub.
+
+`apiKey` i Firebase är inte hemlig – det är reglerna i steg 5 som skyddar datan. Begränsa inte nyckeln till bara github.io, för då kan Workern inte läsa listorna.
+
+**Apple-inloggning** kräver ett Apple Developer-konto (99 USD/år). Har du det: slå på Apple i Firebase, följ deras guide för *Services ID* och sätt `apple: true` i `js/config.js`.
+
+## 3. Cloudflare Worker – produktlänkar och delningslänkar med bild
+
+1. Skapa ett gratis konto på **dash.cloudflare.com**.
+2. **Workers & Pages** → *Create* → *Create Worker* → döp den till `olles-lista` → *Deploy*.
+3. *Edit code* → ta bort allt och klistra in hela `worker/worker.js`.
+4. Fyll i överst i filen:
+   ```js
+   FIREBASE_PROJECT_ID: 'olles-lista',        // projectId från config.js
+   FIREBASE_API_KEY: 'AIza…',                 // apiKey från config.js
+   APP_URL: 'https://stekbring.github.io/olleslista/',
+   ```
+   → **Deploy**.
+5. Workern får en adress som `https://olles-lista.DITTNAMN.workers.dev`. Skriv in den i `js/config.js` som `workerUrl` och ladda upp filen igen.
+6. Testa: öppna `https://olles-lista.DITTNAMN.workers.dev/api/fetch?url=` följt av en produktlänk. Du ska få tillbaka namn, pris och varianter.
+
+Gratisnivån räcker gott (100 000 anrop per dag).
+
+**Kortare länk senare:** lägg en egen domän på Cloudflare och koppla den till Workern under *Settings → Domains & Routes*. Byt sedan `workerUrl` i `js/config.js`. Då blir länkarna t.ex. `lista.dindoman.se/l/K7PQ2MX`.
+
+## 4. Appen på telefonen
+
+- **iPhone:** öppna appen i Safari → Dela → *Lägg till på hemskärmen*.
+- **Android:** Chrome → ⋮ → *Installera app*. Då kan du dela produktlänkar från andra appar direkt till Olles lista.
+- I appen under **Profil → Appen på hemskärmen och genvägar** finns en guide för en iPhone-genväg så att du kan spara saker direkt från Safari, och en bokmärkesknapp för datorn.
+
+---
+
+## Bra att veta
+
+- **Länkläsning:** fungerar bra hos butiker som lägger ut produktdata på sidan (många svenska butiker, alla Shopify-butiker). Vissa stora butiker blockerar sådan läsning. Då sparas länken och du fyller i resten, eller lägger in en skärmdump.
+- **Färg och storlek:** läses från länken (t.ex. `?variant=`, `?color=`, eller sidor där varje färg har en egen adress). Om sidan inte visar vilken variant du valt får du välja i en lista med de varianter som finns.
+- **Notiser:** följare får notiser i appen (siffran på Följer-ikonen och en ruta när appen är öppen). Pushnotiser till en låst telefon kräver en extra server och ingår inte än.
+- **E-postlänk på iPhone:** länken öppnas i Safari, som har en annan inloggning än hemskärmsappen. Använd Google eller lösenord i hemskärmsappen.
+- **Bilder** (omslag, skärmdumpar, profilbilder) komprimeras och sparas direkt i Firestore, så du behöver inte Firebase Storage (som kräver betalplanen).
+- **Användarnamn:** för att kunna logga in med användarnamn sparas kopplingen användarnamn → e-post i databasen. Den som känner till ditt användarnamn kan alltså i teorin se din e-post.
+- **Secret Santa:** dragningen görs i appen hos den som skapade gruppen. Appen visar aldrig vem som drog vem, men den personen skulle tekniskt kunna gräva fram det i databasen.
+- **Överraskningsläget** skyddas av databasreglerna, inte bara av appen: ägaren kan inte läsa reservationerna på sin egen lista (utom listor gjorda åt någon annan, eller efter avslöjandedatumet).
+
+## Filerna
+
+```
+index.html, manifest.webmanifest, sw.js   appens skal (PWA)
+css/app.css                               utseendet (Galleri-stilen, ljust/mörkt)
+js/config.js                              ← dina inställningar
+js/app.js                                 start, meny, router
+js/api.js                                 all logik mot databasen
+js/views/                                 skärmarna
+js/share.js                               dela: QR, bild, PDF, utskrift
+js/adapters/                              demoläge och Firebase
+js/vendor/                                Firebase, QR, PDF och dra-och-släpp (inbakade)
+worker/worker.js                          Cloudflare Worker
+firebase/firestore.rules                  säkerhetsregler
+icons/, img/                              ikoner och delningsbild
+```
+
+När du ändrar något laddar du bara upp filen igen – appen hämtar den nya versionen nästa gång den öppnas.
