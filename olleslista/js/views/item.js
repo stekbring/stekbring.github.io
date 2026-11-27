@@ -394,7 +394,6 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           renderLinks();
           fetchUrl(href, { keepImage: true, quiet: true });
         }
-        toast('Bilden är inlagd');
         return true;
       };
       const useText = async (raw) => {
