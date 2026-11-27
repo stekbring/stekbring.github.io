@@ -44,7 +44,6 @@ export function openShareList(list) {
         <div class="pimg" style="background:${esc(acc)}">${list.cover ? imgTag(list.cover, { alt: '', fit: 'cover' }) : '<img class="pi" src="icons/ikon-A-mork-transparent.png" alt="">'}</div>
         <div class="ptxt"><b>${esc(title)}</b><span class="tiny muted">${esc(url.replace(/^https?:\/\//, ''))}</span></div>
       </div>
-      ${!api.cfg.workerUrl ? `<p class="tiny muted center">Utan Cloudflare Worker blir länken lång och visas utan bild i SMS. Se README.</p>` : ''}
       <div class="row-btns" style="margin-top:16px">
         <button class="btn" data-copy>${icon('copy', 18)} Kopiera länk</button>
         <button class="btn primary" data-native>${icon('share', 18)} Dela…</button>

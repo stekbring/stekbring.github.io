@@ -440,9 +440,11 @@ export const checkLink = (url) => worker('/api/check', { url });
 export const importList = (url) => worker('/api/import', { url });
 
 // ── delningslänkar ──
-export const shareUrl = (list) => (CONFIG.workerUrl ? `${CONFIG.workerUrl}/l/${list.shareCode}` : `${appBase()}#/s/${list.shareCode}`);
-export const profileUrl = (c) => (CONFIG.workerUrl ? `${CONFIG.workerUrl}/p/${c}` : `${appBase()}#/p/${c}`);
-export const santaUrl = (c) => (CONFIG.workerUrl ? `${CONFIG.workerUrl}/s/${c}` : `${appBase()}#/santa/join/${c}`);
+const viaWorker = () => CONFIG.shareVia === 'worker' && !!CONFIG.workerUrl;
+const appUrl = () => appBase().replace(/index\.html$/, '');
+export const shareUrl = (list) => (viaWorker() ? `${CONFIG.workerUrl}/l/${list.shareCode}` : `${appUrl()}#/s/${list.shareCode}`);
+export const profileUrl = (c) => (viaWorker() ? `${CONFIG.workerUrl}/p/${c}` : `${appUrl()}#/p/${c}`);
+export const santaUrl = (c) => (viaWorker() ? `${CONFIG.workerUrl}/s/${c}` : `${appUrl()}#/santa/join/${c}`);
 export const resolveShare = (c) => db.get('shareCodes/' + cleanCode(c));
 
 // ── Secret Santa ──

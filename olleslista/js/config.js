@@ -24,6 +24,11 @@ export const CONFIG = {
   // länkkontroll och GoWish-import.
   workerUrl: 'https://olleslista.oekbring.workers.dev', // måste börja med https://
 
+  // Delningslänkar (SMS, QR, PDF):
+  //  'app'    = stekbring.github.io/olleslista/#/s/KOD – öppnas direkt, förhandsvisningen visar "Olles lista"
+  //  'worker' = workers.dev/l/KOD – ett steg extra, men förhandsvisningen visar listans namn och omslag
+  shareVia: 'app',
+
   // Vilka inloggningssätt som visas
   login: {
     google: true,

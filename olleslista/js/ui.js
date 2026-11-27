@@ -273,7 +273,12 @@ export function menu(anchorItems) {
 // ── bilder ──
 export function imgTag(ref, { alt = '', cls = '', fit } = {}) {
   if (!ref) return `<div class="img-ph ${cls}">${icon('gift', 34, 1.3)}</div>`;
-  if (ref.startsWith('img:')) return `<img class="${cls}" data-ref="${esc(ref)}" alt="${esc(alt)}" ${fit ? `style="object-fit:${fit}"` : ''} decoding="async">`;
+  if (ref.startsWith('img:')) {
+    // egna bilder (kollage, skärmdumpar) hämtas via workerns cachade bildadress – snabbt och utan att vänta på Firebase.
+    // Går den inte att nå tar appen bilden från databasen i stället (se felhanteraren nedan).
+    if (api.cfg.workerUrl && !api.isDemo()) return `<img class="${cls}" src="${esc(`${api.cfg.workerUrl}/i/${ref.slice(4)}`)}" data-ref="${esc(ref)}" data-done="1" alt="${esc(alt)}" ${fit ? `style="object-fit:${fit}"` : ''} loading="lazy" decoding="async">`;
+    return `<img class="${cls}" data-ref="${esc(ref)}" alt="${esc(alt)}" ${fit ? `style="object-fit:${fit}"` : ''} decoding="async">`;
+  }
   return `<img class="${cls}" src="${esc(ref)}" alt="${esc(alt)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" data-ext ${fit ? `style="object-fit:${fit}"` : ''}>`;
 }
 export function hydrate(root = document) {
@@ -286,7 +291,13 @@ export function hydrate(root = document) {
 function phEl() { const d = document.createElement('div'); d.className = 'img-ph'; d.innerHTML = icon('gift', 34, 1.3); return d; }
 document.addEventListener('error', (e) => {
   const img = e.target;
-  if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-ext')) return;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.hasAttribute('data-ref') && !img.dataset.fb) { // workerns bildadress svarade inte – hämta från databasen
+    img.dataset.fb = '1';
+    api.resolveImg(img.dataset.ref).then((src) => { if (src) img.src = src; else img.replaceWith(phEl()); }).catch(() => img.replaceWith(phEl()));
+    return;
+  }
+  if (!img.hasAttribute('data-ext')) return;
   if (!img.dataset.tried && api.cfg.workerUrl) { img.dataset.tried = '1'; img.src = api.proxied(img.getAttribute('src')); return; }
   img.replaceWith(phEl());
 }, true);
