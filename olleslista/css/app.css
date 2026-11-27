@@ -310,6 +310,15 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .fieldrow.detected .input:last-of-type { border-color: var(--acc); }
 .quickfields { display: flex; flex-wrap: wrap; gap: 6px; }
 .quickfields button { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed var(--line2); background: transparent; font-size: 13px; }
+/* pris i annan valuta: vald valuta överst, den andra mindre under */
+.pr2 { display: inline-flex; flex-direction: column; line-height: 1.05; vertical-align: top; white-space: nowrap; }
+.pr2 small { font-size: .62em; margin-top: 3px; }
+.row-item .pr2, .store-link .pr2 { align-items: flex-end; }
+.note-line .pr2 { flex-direction: row; align-items: baseline; gap: 6px; }
+.note-line .pr2 small { margin-top: 0; }
+.price-in { position: relative; }
+.price-in .input { width: 100%; padding-right: 104px; }
+.price-local { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--ink); font-size: 15px; white-space: nowrap; }
 /* klistra in / dra in bilder */
 .sheet-wrap.dropping::after { content: 'Släpp bilden här'; position: fixed; inset: 14px; z-index: 50; display: grid; place-items: center; border: 2px dashed var(--ink); border-radius: 28px; background: color-mix(in srgb, var(--bg) 84%, transparent); color: var(--ink); font-family: var(--display); font-size: 32px; pointer-events: none; animation: fadeIn .2s ease both; }
 .paste-box { min-height: 150px; border: 2px dashed var(--line2); border-radius: 18px; padding: 14px; display: grid; place-items: center; text-align: center; color: var(--mute); background: var(--tile); outline: none; overflow: hidden; -webkit-user-select: text; user-select: text; }

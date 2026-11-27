@@ -71,6 +71,60 @@ export function fmtPrice(n, cur = 'SEK') {
   const v = nf.format(Number(n));
   return cur === 'SEK' || !cur ? v + ' kr' : cur === 'EUR' ? v + ' €' : cur === 'USD' ? '$' + v : v + ' ' + cur;
 }
+// ── växelkurser: priser i andra valutor visas även i kronor ──
+export const LOCAL_CUR = 'SEK';
+const RATE_KEY = 'ol_rates';
+let rates = null; // kronor per 1 enhet av valutan
+try { rates = JSON.parse(localStorage.getItem(RATE_KEY) || 'null')?.rates || null; } catch {}
+// Hämtar dagens kurser (ECB via Frankfurter, reserv open.er-api) högst två gånger per dag.
+// Svarar true om det inte fanns några kurser alls innan, så att vyn kan ritas om.
+export async function loadRates() {
+  let at = 0;
+  try { at = JSON.parse(localStorage.getItem(RATE_KEY) || 'null')?.at || 0; } catch {}
+  if (rates && Date.now() - at < 12 * 3600e3) return false;
+  const sources = [
+    ['https://api.frankfurter.dev/v1/latest?base=' + LOCAL_CUR, (j) => j.rates],
+    ['https://open.er-api.com/v6/latest/' + LOCAL_CUR, (j) => (j.result === 'success' ? j.rates : null)],
+  ];
+  for (const [url, pick] of sources) {
+    try {
+      const r = await fetch(url);
+      const per = r.ok ? pick(await r.json()) : null; // valuta per 1 krona
+      if (!per?.EUR) continue;
+      const first = !rates;
+      rates = Object.fromEntries(Object.entries(per).filter(([, v]) => v > 0).map(([k, v]) => [k, 1 / v]));
+      try { localStorage.setItem(RATE_KEY, JSON.stringify({ at: Date.now(), rates })); } catch {}
+      return first;
+    } catch {}
+  }
+  return false;
+}
+export function toLocal(n, cur) {
+  if (n == null || n === '' || isNaN(n)) return null;
+  if (!cur || cur === LOCAL_CUR) return Number(n);
+  const r = rates?.[String(cur).toUpperCase()];
+  return r ? Number(n) * r : null;
+}
+// Vilken valuta som står överst när priset är i en annan valuta: 'local' (kronor, standard) eller 'orig'
+export const priceOrder = () => (localStorage.getItem('ol_priceorder') === 'orig' ? 'orig' : 'local');
+export function setPriceOrder(v) { try { localStorage.setItem('ol_priceorder', v === 'orig' ? 'orig' : 'local'); } catch {} }
+// "448 kr" för pris i annan valuta, annars tomt
+export function localText(n, cur) {
+  if (!cur || cur === LOCAL_CUR) return '';
+  const v = toLocal(n, cur);
+  return v == null ? '' : fmtPrice(Math.round(v), LOCAL_CUR);
+}
+const both = (n, cur) => { const p = fmtPrice(n, cur); const l = p && localText(n, cur); return l ? (priceOrder() === 'orig' ? [p, l] : [l, p]) : null; };
+// HTML: den valda valutan överst och den andra mindre under
+export function priceHtml(n, cur) {
+  const b = both(n, cur);
+  return b ? `<span class="pr2"><span>${b[0]}</span><small>${b[1]}</small></span>` : fmtPrice(n, cur);
+}
+// Text på en rad: "448 kr (39,95 €)"
+export function priceText(n, cur) {
+  const b = both(n, cur);
+  return b ? `${b[0]} (${b[1]})` : fmtPrice(n, cur);
+}
 export const parsePrice = (s) => {
   if (s == null) return null;
   let t = String(s).replace(/[^\d,.-]/g, '');

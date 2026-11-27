@@ -1,7 +1,7 @@
 // En önskning: detaljvy, reservation, gå ihop, och redigeraren (länk, bild, manuellt, flera länkar, import).
 import * as api from '../api.js';
 import { state, go } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, parsePrice, compressImage, pickFile, burst, menu } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, parsePrice, compressImage, pickFile, burst, menu } from '../ui.js';
 import { requireLogin } from './auth.js';
 
 const CURRENCIES = ['SEK', 'EUR', 'USD', 'NOK', 'DKK', 'GBP'];
@@ -57,11 +57,11 @@ export function openItem(it, { list, owner, res, allRes }) {
       <div class="detail-img">${imgTag(imgs[0], { alt: it.title, fit })}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((src, i) => `<button data-img="${i}" aria-pressed="${i === 0}" aria-label="Bild ${i + 1}">${imgTag(src, { alt: '' })}</button>`).join('')}</div>` : ''}
       <h2 class="d-title">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 22)}</span> ` : ''}${esc(it.title)}</h2>
-      ${it.price != null ? `<div class="d-price">${fmtPrice(it.price, it.currency)}${(it.qty || 1) > 1 ? ` <span class="small muted">· önskar ${it.qty} st</span>` : ''}</div>` : ''}
+      ${it.price != null ? `<div class="d-price">${priceHtml(it.price, it.currency)}${(it.qty || 1) > 1 ? ` <span class="small muted">· önskar ${it.qty} st</span>` : ''}</div>` : ''}
       ${it.fields?.length ? `<div class="d-fields">${it.fields.filter((f) => f.v).map((f) => `<span class="tag">${f.k ? esc(f.k) + ': ' : ''}<b>${esc(f.v)}</b></span>`).join('')}</div>` : ''}
       ${it.note ? `<div class="d-note">${esc(it.note)}</div>` : ''}
       ${group}
-      ${links.length ? `<div class="stores">${links.map((l) => `<a class="store-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>${icon('cart', 18)} ${esc(l.store || api.hostOf(l.url))}</span><span class="row">${l.price != null ? `<span class="sp">${fmtPrice(l.price, l.currency || it.currency)}</span>` : ''}${icon('external', 16)}</span></a>`).join('')}</div>` : ''}
+      ${links.length ? `<div class="stores">${links.map((l) => `<a class="store-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>${icon('cart', 18)} ${esc(l.store || api.hostOf(l.url))}</span><span class="row">${l.price != null ? `<span class="sp">${priceHtml(l.price, l.currency || it.currency)}</span>` : ''}${icon('external', 16)}</span></a>`).join('')}</div>` : ''}
       <div class="d-actions">${statusHtml}${viewerBtns}</div>
       ${ownerBtns}`,
     onMount(el, close) {
@@ -163,7 +163,7 @@ function partSheet(list, it, r, allRes, closeParent) {
   const defName = api.user?.name || localStorage.getItem('ol_res_name') || '';
   openSheet({
     title: 'Gå ihop', cls: 'small',
-    html: `<p style="margin-top:0">Flera kan dela på <b>${esc(it.title)}</b> (${fmtPrice(it.price, it.currency)}). Skriv hur mycket du vill bidra med.</p>
+    html: `<p style="margin-top:0">Flera kan dela på <b>${esc(it.title)}</b> (${priceText(it.price, it.currency)}). Skriv hur mycket du vill bidra med.</p>
       ${parts.length ? `<div class="stack" style="gap:4px;margin-bottom:12px">${parts.map((p) => `<div class="row small"><span class="grow">${esc(p.byName)}</span><span>${fmtPrice(p.amount)}</span></div>`).join('')}<div class="row small muted"><span class="grow">Kvar</span><span>${fmtPrice(rest)}</span></div></div>` : ''}
       <form class="stack">
         <label class="field"><span>Ditt namn</span><input class="input" name="name" value="${esc(defName)}" required></label>
@@ -313,8 +313,8 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           <div class="seg" style="margin-top:6px"><button type="button" data-fit="contain" aria-pressed="${d.imgFit !== 'cover'}">Hela bilden</button><button type="button" data-fit="cover" aria-pressed="${d.imgFit === 'cover'}">Fyll rutan</button></div></div>
         <label class="field"><span>Namn</span><input class="input" name="title" value="${esc(d.title)}" required></label>
         <div class="row">
-          <label class="field grow"><span>Pris</span><input class="input" name="price" inputmode="decimal" value="${d.price ?? ''}"></label>
-          <label class="field" style="width:110px"><span>Valuta</span><select class="input" name="currency">${CURRENCIES.map((c) => `<option ${c === d.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+          <label class="field grow"><span>Pris</span><div class="price-in"><input class="input" name="price" inputmode="decimal" value="${d.price ?? ''}"><span class="price-local" data-loc></span></div></label>
+          <label class="field" style="width:110px"><span>Valuta</span><select class="input" name="currency">${[...new Set([...CURRENCIES, d.currency].filter(Boolean))].map((c) => `<option ${c === d.currency ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         </div>
         <div class="field"><span>Egenskaper</span>
           <div class="stack" style="gap:8px" data-fields></div>
@@ -343,6 +343,11 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
       $$('[data-tab]', el).forEach((b) => (b.onclick = () => show(b.dataset.tab)));
       $$('[data-close]', el).forEach((b) => (b.onclick = () => close()));
       const form = $('[data-form]', el);
+      // pris i kronor bredvid "Pris" när valutan är en annan
+      const updLoc = () => { const v = parsePrice($('[name=price]', form).value); $('[data-loc]', form).textContent = v != null ? localText(v, $('[name=currency]', form).value) : ''; };
+      $('[name=price]', form).addEventListener('input', updLoc);
+      $('[name=currency]', form).addEventListener('change', updLoc);
+      updLoc();
 
       // bilder
       const renderImgs = () => {
@@ -548,7 +553,13 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
         d.title = p.title || d.title;
         $('[name=title]', form).value = d.title;
         if (p.price != null) { d.price = p.price; $('[name=price]', form).value = p.price; }
-        if (p.currency) { d.currency = p.currency; $('[name=currency]', form).value = CURRENCIES.includes(p.currency) ? p.currency : 'SEK'; }
+        if (p.currency) {
+          d.currency = p.currency;
+          const cs = $('[name=currency]', form);
+          if (![...cs.options].some((o) => o.value === p.currency)) cs.add(new Option(p.currency, p.currency));
+          cs.value = p.currency;
+        }
+        updLoc();
         const imgs = [...new Set([p.image, ...(p.images || [])].filter(Boolean))].slice(0, 8);
         if (imgs.length && keepImage && d.image) { candidates = [...new Set([...candidates, ...imgs])]; d.images = imgs; }
         else if (imgs.length) { candidates = [...new Set([...imgs, ...candidates])]; d.image = imgs[0]; d.images = imgs; d.imgFit = 'contain'; }
@@ -599,6 +610,7 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
         box.innerHTML = `<div class="skeleton" style="height:120px"></div>`;
         try {
           const r = await api.importList(e.target.url.value.trim());
+          if (!r.v && /gowish|onskeskyen/i.test(e.target.url.value)) throw new Error('Workern i Cloudflare är den gamla versionen. Lägg in nya worker/worker.js och tryck Deploy.');
           if (!r.items?.length) throw new Error('Hittade inga önskningar på sidan. Om listan är privat kan du i stället kopiera länkarna och använda ”Flera länkar”.');
           box.innerHTML = `<div class="stack" style="gap:6px">${r.items.map((it, i) => `<label class="switch" style="min-height:44px"><span class="row" style="gap:10px">${it.image ? `<img src="${esc(it.image)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff" referrerpolicy="no-referrer">` : ''}<span>${esc(it.title)}${it.price ? ` <span class="muted small">${fmtPrice(it.price)}</span>` : ''}</span></span><input type="checkbox" data-ii="${i}" checked></label>`).join('')}
             <button type="button" class="btn primary" data-impgo>Lägg till valda</button></div>`;

@@ -1,7 +1,7 @@
 // Olles lista – start, router, meny och tema.
 import * as api from './api.js';
 import { state, hooks, go } from './state.js';
-import { $, esc, icon, toast, errorToast, closeAllSheets } from './ui.js';
+import { $, esc, icon, toast, errorToast, closeAllSheets, loadRates, setPriceOrder } from './ui.js';
 import * as L from './views/lists.js';
 import * as S from './views/social.js';
 import { handleEmailLinkReturn, requireLogin } from './views/auth.js';
@@ -140,6 +140,7 @@ async function boot() {
   }
   else if ([...sp.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
   if (api.user?.theme && !localStorage.getItem('ol_theme')) { localStorage.setItem('ol_theme', api.user.theme); applyTheme(); }
+  if (api.user?.priceOrder && !localStorage.getItem('ol_priceorder')) setPriceOrder(api.user.priceOrder);
   let lastUid = api.me?.uid || null, lastReal = api.isReal();
   api.on('auth', () => {
     const uid = api.me?.uid || null;
@@ -151,6 +152,8 @@ async function boot() {
     } else { lastUid = uid; renderNav(); }
   });
   window.addEventListener('hashchange', route);
+  // växelkurser för priser i andra valutor; rita om första gången de finns
+  loadRates().then((first) => { if (first && !document.querySelector('.sheet-wrap')) route(); });
   watchInbox();
   remindOnce();
   await route();

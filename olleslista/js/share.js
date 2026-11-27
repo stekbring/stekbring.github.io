@@ -1,7 +1,7 @@
 // Dela: kort länk, QR-kod, önskelapp som bild, PDF med klickbara länkar och utskrift.
 import * as api from './api.js';
 import qrcode from './vendor/qrcode.js';
-import { $, $$, esc, icon, toast, errorToast, openSheet, imgTag, hydrate, fmtPrice, copyText, shareNative, fmtDate } from './ui.js';
+import { $, $$, esc, icon, toast, errorToast, openSheet, imgTag, hydrate, fmtPrice, priceText, copyText, shareNative, fmtDate } from './ui.js';
 import { genitive } from './state.js';
 
 export function qrSvg(text, { dark = '#111', margin = 0 } = {}) {
@@ -79,7 +79,7 @@ export function openShareList(list) {
       $('[data-print]', el).onclick = async () => printList(list, await loadItems(list), { withImages: withImg() });
       $('[data-text]', el).onclick = async () => {
         const items = await loadItems(list);
-        const txt = `${title}\n\n` + items.map((it) => `• ${it.title}${(it.fields || []).filter((f) => f.v).length ? ' (' + it.fields.filter((f) => f.v).map((f) => f.v).join(', ') + ')' : ''}${it.price != null ? ' – ' + fmtPrice(it.price, it.currency) : ''}${it.links?.[0]?.url ? '\n  ' + it.links[0].url : ''}`).join('\n') + `\n\nReservera här: ${url}`;
+        const txt = `${title}\n\n` + items.map((it) => `• ${it.title}${(it.fields || []).filter((f) => f.v).length ? ' (' + it.fields.filter((f) => f.v).map((f) => f.v).join(', ') + ')' : ''}${it.price != null ? ' – ' + priceText(it.price, it.currency) : ''}${it.links?.[0]?.url ? '\n  ' + it.links[0].url : ''}`).join('\n') + `\n\nReservera här: ${url}`;
         copyText(txt, 'Listan är kopierad som text');
       };
     },

@@ -1,7 +1,7 @@
 // Listvyerna: startsida, mina listor (ägarvy) och någon annans lista (besökarvy).
 import * as api from '../api.js';
 import { state, hooks, go, genitive } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, imgTag, hydrate, fmtPrice, untilText, fmtDate, contrastOn, menu, confirmBox } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, imgTag, hydrate, fmtPrice, priceHtml, untilText, fmtDate, contrastOn, menu, confirmBox } from '../ui.js';
 import { requireLogin, loginSheet } from './auth.js';
 import { openItem, openEditor, chooseList } from './item.js';
 import { openListSettings, newListSheet } from './listsettings.js';
@@ -435,7 +435,7 @@ function progressHtml(it, r) {
 export function cardHtml(it, i, c, reorder = false) {
   const r = c.resOf(it);
   const store = c.show.store !== false ? it.links?.[0]?.store || '' : '';
-  const price = c.show.price !== false && it.price != null ? fmtPrice(it.price, it.currency) : '';
+  const price = c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : '';
   return `<a class="card" href="#/l/${c.list.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}" aria-label="${esc(it.title)}">
     ${reorder ? `<span class="drag-handle" aria-hidden="true">${icon('drag', 16)}</span>` : ''}
     <div class="img">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}${pills(it, c, r)}${overlay(it, c, r)}</div>
@@ -451,7 +451,7 @@ export function rowHtml(it, i, c, archived = false) {
   else if (r && c.owner && r.rs.length) tag = `<span class="rtag">${esc(r.rs.map((x) => x.byName).join(', '))}</span>`;
   else if (r && r.mine) tag = `<span class="rtag mine">Du har reserverat</span>`;
   else if (r && r.full) tag = `<span class="rtag">Reserverad</span>`;
-  const price = c.show.price !== false && it.price != null ? fmtPrice(it.price, it.currency) : '';
+  const price = c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : '';
   return `<a class="row-item" href="#/l/${c.list.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}">
     <div class="thumb">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}</div>
     <div class="mid"><div class="t">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 13)}</span> ` : ''}${esc(it.title)}</div>${tagsHtml(it, c, 4)}
@@ -469,7 +469,7 @@ export function noteHtml(items, c, anim = '') {
       const extra = [vars, it.starred ? '★ önskar mest' : '', reserved ? (c.owner ? r.rs.map((x) => x.byName).join(', ') : r.mine ? 'du har reserverat' : 'reserverad') : ''].filter(Boolean).join(' · ');
       return `<a class="note-line ${reserved ? 'res' : ''}" href="#/l/${l.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}">
         ${c.display !== 'text' ? `<div class="thumb">${imgTag(it.image, { alt: '' })}</div>` : ''}
-        <div class="mid"><div class="l1"><span class="name">${esc(it.title)}</span><span class="dots"></span><span class="pr">${c.show.price !== false && it.price != null ? fmtPrice(it.price, it.currency) : ''}</span></div>
+        <div class="mid"><div class="l1"><span class="name">${esc(it.title)}</span><span class="dots"></span><span class="pr">${c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : ''}</span></div>
         ${extra ? `<div class="l2">${esc(extra)}</div>` : ''}</div></a>`;
     }).join('')}
     <div class="note-foot"><div class="qrbox">${qrSvg(api.shareUrl(l))}</div><div class="muted" style="font-style:italic">Skanna för att se bilder och länkar, och för att reservera.</div></div>

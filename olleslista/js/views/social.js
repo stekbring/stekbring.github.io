@@ -1,7 +1,7 @@
 // Följer (aktivitet), profiler, reserverat, Secret Santa, papperskorg, arkiv, inställningar, hjälp.
 import * as api from '../api.js';
 import { state, go, genitive } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, promptBox, imgTag, hydrate, fmtPrice, fmtDate, untilText, daysUntil, timeAgo, avatarHtml, contrastOn, compressImage, pickFile, copyText, dateInput, fromDateInput, menu } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, promptBox, imgTag, hydrate, fmtPrice, toLocal, priceText, priceOrder, setPriceOrder, fmtDate, untilText, daysUntil, timeAgo, avatarHtml, contrastOn, compressImage, pickFile, copyText, dateInput, fromDateInput, menu } from '../ui.js';
 import { requireLogin, loginSheet } from './auth.js';
 import { logos, openCode } from './lists.js';
 import { openShareProfile, openShareList } from '../share.js';
@@ -193,7 +193,7 @@ export async function reservedPage(el) {
     if (!rs.length) { box.innerHTML = `<div class="empty"><img src="icons/ikon-A-transparent.png" alt=""><div class="big">Inget reserverat</div><p>Öppna någons lista och tryck Reservera på något.</p></div>`; return; }
     const groups = {};
     for (const r of rs) (groups[r.listId] ||= { title: r.listTitle, owner: r.ownerName, date: r.date, items: [] }).items.push(r);
-    const total = rs.reduce((s, r) => s + (r.kind === 'part' ? +r.amount || 0 : (r.price || 0) * (r.qty || 1)), 0);
+    const total = rs.reduce((s, r) => s + (r.kind === 'part' ? +r.amount || 0 : (toLocal(r.price || 0, r.currency) ?? (r.price || 0)) * (r.qty || 1)), 0); // allt i kronor
     box.innerHTML = `<p class="pad small muted" style="margin-top:0">Totalt ungefär <b>${fmtPrice(total)}</b> · ${rs.filter((r) => r.bought).length} av ${rs.length} köpta</p>` +
       Object.entries(groups).map(([lid, g], gi) => `<section class="res-group" style="animation-delay:${gi * 60}ms">
         <div class="row" style="justify-content:space-between;align-items:baseline"><h3>${esc(g.owner)}</h3><a class="small" href="#/l/${lid}">${esc(g.title)}${g.date ? ' · ' + untilText(g.date) : ''}</a></div>
@@ -201,7 +201,7 @@ export async function reservedPage(el) {
           <button class="check" data-bought="${r.id}" aria-pressed="${!!r.bought}" aria-label="Köpt">${icon('check', 16)}</button>
           <div class="thumb">${imgTag(r.image, { alt: '' })}</div>
           <div class="mid"><div class="t">${esc(r.itemTitle)}${r.qty > 1 ? ` × ${r.qty}` : ''}</div>
-            <div class="tiny muted">${esc([(r.fields || []).filter((f) => f.v).map((f) => f.v).join(', '), r.kind === 'part' ? `din del: ${fmtPrice(r.amount)}` : r.price != null ? fmtPrice(r.price, r.currency) : ''].filter(Boolean).join(' · '))}</div>
+            <div class="tiny muted">${esc([(r.fields || []).filter((f) => f.v).map((f) => f.v).join(', '), r.kind === 'part' ? `din del: ${fmtPrice(r.amount)}` : r.price != null ? priceText(r.price, r.currency) : ''].filter(Boolean).join(' · '))}</div>
             <div class="row" style="gap:12px;margin-top:4px">${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon('cart', 14)} ${esc(r.store || 'Butik')}</a>` : ''}<button class="btn link small" data-unres="${r.listId}|${r.itemId}">Ångra</button></div></div></div>`).join('')}
       </section>`).join('');
     hydrate(box);
@@ -332,6 +332,7 @@ export async function settingsPage(el, _m, _p, { setTheme }) {
   el.innerHTML = `${top('Inställningar')}
     <div class="pad stack" style="max-width:640px">
       <div class="field"><span>Utseende</span><div class="seg" data-theme>${[['auto', 'Följ telefonen'], ['light', 'Ljust'], ['dark', 'Mörkt']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${theme === k}">${icon(k === 'dark' ? 'moon' : k === 'light' ? 'sun' : 'phone', 15)} ${l}</button>`).join('')}</div></div>
+      <div class="field"><span>Priser i annan valuta</span><div class="seg" data-porder>${[['local', 'Kronor överst'], ['orig', 'Valutan överst']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${priceOrder() === k}">${l}</button>`).join('')}</div></div>
       <label class="field"><span>Namn</span><input class="input" data-name value="${esc(u.name || '')}"></label>
       <label class="field"><span>Användarnamn (kan användas för att logga in)</span><div class="row"><input class="input grow" data-username value="${esc(u.username || '')}" placeholder="t.ex. olle"><button class="btn" data-saveun>Spara</button></div></label>
       <label class="field"><span>Om dig (visas på profilen)</span><textarea class="input" data-bio rows="2">${esc(u.bio || '')}</textarea></label>
@@ -341,6 +342,11 @@ export async function settingsPage(el, _m, _p, { setTheme }) {
     </div>`;
   bindBack(el, '#/profil');
   $$('[data-theme] button', el).forEach((b) => (b.onclick = () => { $$('[data-theme] button', el).forEach((x) => x.setAttribute('aria-pressed', x === b)); setTheme(b.dataset.v); }));
+  $$('[data-porder] button', el).forEach((b) => (b.onclick = () => {
+    $$('[data-porder] button', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
+    setPriceOrder(b.dataset.v);
+    if (api.user && api.user.priceOrder !== b.dataset.v) api.updateMe({ priceOrder: b.dataset.v }).catch(() => {});
+  }));
   const save = (patch) => api.updateMe(patch).then(() => toast('Sparat')).catch(errorToast);
   $('[data-name]', el).onchange = (e) => e.target.value.trim() && save({ name: e.target.value.trim() });
   $('[data-bio]', el).onchange = (e) => save({ bio: e.target.value.trim() });
