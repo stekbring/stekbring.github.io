@@ -200,7 +200,7 @@ export async function reorder(listId, ids) {
 }
 export function cleanCopy(item) {
   const { title, image, images, imgFit, links, price, currency, fields, qty, groupGift } = item;
-  return { ...blankItem(), title, image, images: images || [], imgFit: imgFit || 'contain', links: links || [], price, currency: currency || 'SEK', fields: fields || [], qty: qty || 1, groupGift: !!groupGift };
+  return { ...blankItem(), title, image, images: images || [], imgFit: imgFit || 'contain', links: links || [], price, currency: currency || 'SEK', fields: fields || [], qty: qty || 1, groupGift: !!groupGift, ...(item.bundle ? { bundle: item.bundle } : {}) };
 }
 export async function copyItemTo(item, toList) { return addItem(toList, cleanCopy(item)); }
 export async function moveItem(fromListId, item, toList) {

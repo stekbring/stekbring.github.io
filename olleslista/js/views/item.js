@@ -59,6 +59,7 @@ export function openItem(it, { list, owner, res, allRes }) {
       <h2 class="d-title">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 22)}</span> ` : ''}${esc(it.title)}</h2>
       ${it.price != null ? `<div class="d-price">${priceHtml(it.price, it.currency)}${(it.qty || 1) > 1 ? ` <span class="small muted">· önskar ${it.qty} st</span>` : ''}</div>` : ''}
       ${it.fields?.length ? `<div class="d-fields">${it.fields.filter((f) => f.v).map((f) => `<span class="tag">${f.k ? esc(f.k) + ': ' : ''}<b>${esc(f.v)}</b></span>`).join('')}</div>` : ''}
+      ${bundleHtml(it)}
       ${it.note ? `<div class="d-note">${esc(it.note)}</div>` : ''}
       ${group}
       ${links.length ? `<div class="stores">${links.map((l) => `<a class="store-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>${icon('cart', 18)} ${esc(l.store || api.hostOf(l.url))}</span><span class="row">${l.price != null ? `<span class="sp">${priceHtml(l.price, l.currency || it.currency)}</span>` : ''}${icon('external', 16)}</span></a>`).join('')}</div>` : ''}
@@ -123,6 +124,19 @@ export function openItem(it, { list, owner, res, allRes }) {
       });
     },
   });
+}
+
+// innehållet i en samlad önskning (t.ex. en hel Amazon-lista)
+function bundleHtml(it) {
+  const b = it.bundle;
+  if (!b?.items?.length) return '';
+  const rows = b.items.map((x) => `<a class="bundle-row" href="${esc(x.url || b.url || '#')}" target="_blank" rel="noopener noreferrer">
+      <span class="bthumb">${imgTag(x.image, { alt: '' })}</span>
+      <span class="bname">${esc(x.title)}${(x.qty || 1) > 1 ? ` <span class="muted">× ${x.qty}</span>` : ''}</span>
+      <span class="bprice">${x.price != null ? priceHtml(x.price, x.currency || it.currency) : ''}</span>
+      <span class="bext">${icon('external', 15)}</span></a>`).join('');
+  const total = it.price ?? b.items.reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0);
+  return `<div class="bundle">${rows}<div class="bundle-total"><span>Totalt</span><span>${priceHtml(total, it.currency)}</span></div></div>`;
 }
 
 function myListsOnce() {
@@ -299,27 +313,50 @@ function parseAmazonHtml(html) {
   const listId = lis[0]?.getAttribute('data-id');
   return { items, title: (doc.querySelector('#profile-list-name')?.textContent || '').trim(), source: 'amazon', listUrl: listId ? `${origin}/hz/wishlist/ls/${listId}` : null };
 }
-// Omslagsbild för en samlad önskning: upp till fyra produktbilder i ett rutnät
+// Omslagsbild för en samlad önskning: sakerna i ett rutnät (upp till 9)
 async function collage(srcs) {
   const imgs = [];
-  for (const src of srcs.slice(0, 4)) {
+  for (const src of srcs.slice(0, 9)) {
     try {
       const r = await fetch(api.cfg.workerUrl ? api.proxied(src) : src);
       if (r.ok) imgs.push(await createImageBitmap(await r.blob()));
     } catch {}
   }
-  if (!imgs.length) return null;
-  const S = 900, h = S / 2;
+  const n = imgs.length;
+  if (!n) return null;
+  const S = 900;
   const c = Object.assign(document.createElement('canvas'), { width: S, height: S });
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
-  const cells = [[[0, 0, S, S]], [[0, 0, h, S], [h, 0, h, S]], [[0, 0, h, S], [h, 0, h, h], [h, h, h, h]], [[0, 0, h, h], [h, 0, h, h], [0, h, h, h], [h, h, h, h]]][imgs.length - 1];
+  let cells;
+  if (n === 3) cells = [[0, 0, S / 2, S], [S / 2, 0, S / 2, S / 2], [S / 2, S / 2, S / 2, S / 2]];
+  else {
+    const cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), w = S / cols, h = S / rows;
+    cells = imgs.map((_, i) => {
+      const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols;
+      return [(S - inRow * w) / 2 + (i % cols) * w, row * h, w, h]; // sista raden centreras
+    });
+  }
+  const pad = n > 4 ? 18 : 28;
   imgs.forEach((im, i) => {
-    const [x, y, w, hh] = cells[i];
-    const k = Math.min((w - 40) / im.width, (hh - 40) / im.height);
-    g.drawImage(im, x + (w - im.width * k) / 2, y + (hh - im.height * k) / 2, im.width * k, im.height * k);
+    const [x, y, w, h] = cells[i];
+    const k = Math.min((w - 2 * pad) / im.width, (h - 2 * pad) / im.height);
+    g.drawImage(im, x + (w - im.width * k) / 2, y + (h - im.height * k) / 2, im.width * k, im.height * k);
   });
   return c.toDataURL('image/jpeg', 0.85);
+}
+// En samlad önskning av en hel lista: kollage som bild, totalpris, länk till listan och varje sak med egen länk
+async function buildBundle(r, chosen) {
+  const currency = chosen.find((x) => x.currency)?.currency || 'SEK';
+  const price = Math.round(chosen.reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0) * 100) / 100 || null;
+  const title = r.title && !/^(önskelista|wish ?list|wunschzettel|ønskeliste|liste d'envies|lista de deseos)$/i.test(r.title.trim()) ? r.title.trim() : 'Önskelista på Amazon';
+  let cover = null;
+  try { cover = await collage(chosen.map((x) => x.image).filter(Boolean)); } catch {}
+  return {
+    title, price, currency, cover,
+    link: { url: r.listUrl, store: 'Amazon-listan', price, currency },
+    bundle: { source: r.source || 'amazon', url: r.listUrl, items: chosen.map((x) => ({ title: x.title, url: x.url || null, image: x.image || null, price: x.price ?? null, currency: x.currency || currency, qty: x.qty || 1 })) },
+  };
 }
 // Om webbläsaren inte låter appen läsa urklipp direkt: en ruta att klistra in i
 function pasteCatcher(onData) {
@@ -607,6 +644,21 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
       $$('[data-qty]', el).forEach((b) => (b.onclick = () => { d.qty = Math.max(1, Math.min(99, (d.qty || 1) + +b.dataset.qty)); $('[data-qtyv]', el).textContent = d.qty; }));
 
       // hämta från länk
+      const applyBundle = async (r, chosen) => {
+        const b = await buildBundle(r, chosen);
+        d.title = b.title; $('[name=title]', form).value = b.title;
+        d.price = b.price; $('[name=price]', form).value = b.price ?? '';
+        d.currency = b.currency;
+        const cs = $('[name=currency]', form);
+        if (![...cs.options].some((o) => o.value === b.currency)) cs.add(new Option(b.currency, b.currency));
+        cs.value = b.currency;
+        const img = b.cover || chosen.find((x) => x.image)?.image || null;
+        candidates = img ? [img] : [];
+        d.image = img; d.images = img ? [img] : []; d.imgFit = 'contain';
+        $$('[data-fit]', el).forEach((x) => x.setAttribute('aria-pressed', x.dataset.fit === 'contain'));
+        d.links = [b.link]; d.bundle = b.bundle;
+        renderImgs(); renderLinks(); updLoc();
+      };
       const mergePrefill = (p, pre) => {
         if (p.guessed || p.via === 'microlink') return { ...p, title: pre.title || p.title, image: pre.image || p.image, images: [...new Set([pre.image, ...(p.images || [])].filter(Boolean))], price: pre.price ?? p.price, currency: pre.currency || p.currency, guessed: false };
         return { ...p, title: p.title || pre.title, image: p.image || pre.image, images: [...new Set([...(p.images || []), pre.image].filter(Boolean))], price: p.price ?? pre.price, currency: p.currency || pre.currency };
@@ -615,7 +667,20 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
         u = (u || '').trim();
         if (!/^https?:\/\//i.test(u)) { const m = u.match(/https?:\/\/\S+/); if (m) u = m[0]; else return quiet ? null : toast('Klistra in en hel länk som börjar med https://'); }
         const found = $('[data-found]', el);
-        if (!editing && isAmazonList(u)) { found.innerHTML = ''; show('import'); $('[data-imp] input', el).value = u; runImport(u); return; }
+        if (!editing && isAmazonList(u)) {
+          found.innerHTML = `<div class="skeleton" style="height:88px"></div>`;
+          try {
+            const r = await api.importList(u);
+            if ((r.v || 0) < 4) throw new Error('Workern i Cloudflare behöver uppdateras för Amazon-listor. Lägg in nya worker/worker.js och tryck Deploy');
+            if (!r.items?.length) throw new Error('Hittade inga saker i listan');
+            await applyBundle(r, r.items);
+            found.innerHTML = `<div class="found"><b>Amazon-lista · ${r.items.length} ${r.items.length === 1 ? 'sak' : 'saker'}</b></div>`;
+          } catch (err) {
+            found.innerHTML = `<div class="found"><b>Kunde inte läsa listan</b><div class="small">${esc(String(err.message).replace(/\.$/, ''))}. Kopiera hela listsidan (Ctrl+A, Ctrl+C) och klistra in den här.</div></div>`;
+          }
+          formOpen = true; show('link');
+          return;
+        }
         if (pre) { formOpen = true; applyProduct(pre, u); show('link'); }
         if (!quiet) found.innerHTML = `<div class="skeleton" style="height:88px"></div><div class="skeleton" style="height:48px;margin-top:10px;width:70%"></div>`;
         try {
@@ -717,20 +782,13 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           ev.currentTarget.disabled = true;
           const tl = targetFromForm(); const titles = [];
           if (mode === 'bundle') {
-            // en önskning som leder till hela listan, med kollage och summan av priserna
             const chosen = $$('[data-ii]', box).filter((x) => x.checked).map((x) => r.items[+x.dataset.ii]);
             if (!chosen.length) { ev.currentTarget.disabled = false; return toast('Välj minst en'); }
-            const cur = chosen.find((x) => x.currency)?.currency || 'SEK';
-            const sum = Math.round(chosen.reduce((t, x) => t + (x.price || 0) * (x.qty || 1), 0) * 100) / 100;
-            let cover = null;
-            try { const c = await collage(chosen.map((x) => x.image).filter(Boolean)); if (c) cover = await api.saveImage(c); } catch {}
-            const images = [cover, ...chosen.map((x) => x.image)].filter(Boolean).slice(0, 8);
-            const title = r.title && !/^(önskelista|wish ?list|wunschzettel|ønskeliste|liste d'envies|lista de deseos)$/i.test(r.title.trim()) ? r.title.trim() : 'Önskelista på Amazon';
             try {
-              await api.addItem(tl, { title, image: images[0] || null, images, imgFit: 'contain', price: sum || null, currency: cur, qty: 1,
-                links: [{ url: r.listUrl, store: api.hostOf(r.listUrl), price: sum || null, currency: cur }],
-                fields: [{ k: 'Innehåller', v: `${chosen.length} ${chosen.length === 1 ? 'sak' : 'saker'}` }], note: '' }, { silent: true });
-              api.notifyFollowers(tl, [title]).catch(() => {});
+              const b = await buildBundle(r, chosen);
+              const image = (b.cover ? await api.saveImage(b.cover).catch(() => null) : null) || chosen.find((x) => x.image)?.image || null;
+              await api.addItem(tl, { title: b.title, image, images: image ? [image] : [], imgFit: 'contain', price: b.price, currency: b.currency, qty: 1, links: [b.link], bundle: b.bundle, fields: [], note: '' }, { silent: true });
+              api.notifyFollowers(tl, [b.title]).catch(() => {});
               toast('Listan är tillagd som en önskning'); close();
             } catch (err) { errorToast(err); ev.currentTarget.disabled = false; }
             return;
@@ -788,6 +846,7 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
             image, images: images.filter(Boolean), imgFit: d.imgFit || 'contain', links,
             fields: d.fields.filter((x) => x.k || x.v).map((x) => ({ k: (x.k || '').trim(), v: (x.v || '').trim(), ...(x.opts?.length ? { opts: x.opts.filter((o) => o) } : {}) })),
             qty: d.qty || 1, starred: !!f.get('starred'), groupGift: !!f.get('groupGift'), note: f.get('note').trim(),
+            ...(d.bundle ? { bundle: d.bundle } : {}),
           };
           if (!data.title) throw new Error('Skriv ett namn');
           if (editing) await api.updateItem(list.id, item.id, data);
