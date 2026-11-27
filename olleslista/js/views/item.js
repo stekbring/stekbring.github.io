@@ -136,7 +136,7 @@ function reserveSheet(list, it, r, onDone) {
     title: 'Reservera', cls: 'small',
     html: `<p style="margin-top:0">Vill du reservera <b>${esc(it.title)}</b>${it.fields?.length ? ` (${esc(it.fields.filter((f) => f.v).map((f) => f.v).join(', '))})` : ''}?</p>
       <form class="stack">
-        <label class="field"><span>Ditt namn (syns för andra som tittar, inte för ${esc((list.forOther || list.ownerName || '').split(' ')[0])})</span><input class="input" name="name" value="${esc(defName)}" required autocomplete="name" autofocus></label>
+        <label class="field"><span>Ditt namn</span><input class="input" name="name" value="${esc(defName)}" required autocomplete="name" autofocus></label>
         ${left > 1 ? `<label class="field"><span>Hur många köper du? (${left} kvar)</span><input class="input" name="qty" type="number" min="1" max="${left}" value="1"></label>` : ''}
         <p class="small muted" style="margin:0">${icon('eyeoff', 14)} ${esc((list.forOther || list.ownerName || 'Ägaren').split(' ')[0])} ser inte att du har reserverat.</p>
         <div class="row-btns"><button type="button" class="btn ghost" data-close>Avbryt</button><button class="btn primary">${icon('check', 18)} Ja, reservera</button></div>
@@ -292,49 +292,44 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
     onClose() { cleanup(); },
     html: `${tabs}
       <div data-pane="link" class="stack" style="margin-top:14px">
-        <form class="input-group" data-fetch><input name="url" type="url" inputmode="url" placeholder="Klistra in länk till produkten" value="${esc(url)}" aria-label="Länk" ${!editing ? 'autofocus' : ''}><button class="btn sm primary">Hämta</button></form>
-        <button type="button" class="btn ghost sm" data-paste style="align-self:flex-start">${icon('copy', 15)} Klistra in länk eller bild</button>
-        <p class="tiny muted" style="margin:0">Har du kopierat en bild på en webbsida kan du klistra in den direkt${TOUCH ? '' : `, med ${MOD}+V eller genom att dra in den hit`}.</p>
+        <form class="input-group" data-fetch><input name="url" type="url" inputmode="url" placeholder="Länk till produkten" value="${esc(url)}" aria-label="Länk" ${!editing ? 'autofocus' : ''}><button class="btn sm primary">Hämta</button></form>
+        <button type="button" class="btn ghost sm" data-paste style="align-self:flex-start">${icon('copy', 15)} Klistra in</button>
         <div data-found></div>
       </div>
       <div data-pane="photo" class="stack" style="margin-top:14px">
-        <p class="muted" style="margin:0">Ta en bild, välj en skärmdump eller klistra in en bild du kopierat på en webbsida${TOUCH ? '' : ' (eller dra in den hit)'}. Sedan fyller du i namn, pris och det som behövs.</p>
         <div class="row wrap"><button type="button" class="btn" data-photo>${icon('image', 18)} Välj bild</button><button type="button" class="btn" data-cam>${icon('camera', 18)} Ta foto</button><button type="button" class="btn" data-pastebtn>${icon('copy', 18)} Klistra in bild</button></div>
       </div>
       <div data-pane="bulk" class="stack" style="margin-top:14px">
-        <p class="muted" style="margin:0">Klistra in flera länkar – en per rad. Varje länk blir en önskning.</p>
-        <textarea class="input" data-bulktext rows="6" placeholder="https://…&#10;https://…"></textarea>
+        <textarea class="input" data-bulktext rows="6" placeholder="En länk per rad"></textarea>
         <button type="button" class="btn primary" data-bulkgo>${icon('plus', 18)} Lägg till alla</button>
         <div class="bulk-log" data-bulklog></div>
       </div>
       <div data-pane="import" class="stack" style="margin-top:14px">
-        <p class="muted" style="margin:0">Klistra in länken till din GoWish-lista (Dela → Kopiera länk). Om GoWish inte släpper ut innehållet kan du i stället kopiera länkarna och använda ”Flera länkar”.</p>
-        <form class="input-group" data-imp><input name="url" type="url" placeholder="https://gowish.com/…" aria-label="GoWish-länk"><button class="btn sm primary">Hämta</button></form>
+        <form class="input-group" data-imp><input name="url" type="url" placeholder="Länk till GoWish-listan" aria-label="GoWish-länk"><button class="btn sm primary">Hämta</button></form>
         <div data-implist></div>
       </div>
       <form data-pane="form" class="stack" style="margin-top:16px" data-form>
         <div class="field"><span>Bild</span><div class="img-pick" data-imgs></div>
-          <div class="seg" style="margin-top:6px"><button type="button" data-fit="contain" aria-pressed="${d.imgFit !== 'cover'}">Hela bilden</button><button type="button" data-fit="cover" aria-pressed="${d.imgFit === 'cover'}">Fyll rutan</button></div>
-          <div class="tiny muted img-hint">${TOUCH ? 'Tips: håll fingret på en bild på webbsidan → <i>Kopiera</i>, och tryck sedan på <i>Klistra in</i> här.' : `Tips: högerklicka på en bild på webbsidan → <i>Kopiera bild</i> och tryck ${MOD}+V här – eller dra in bilden.`}</div></div>
-        <label class="field"><span>Namn</span><input class="input" name="title" value="${esc(d.title)}" required placeholder="Vad önskar du dig?"></label>
+          <div class="seg" style="margin-top:6px"><button type="button" data-fit="contain" aria-pressed="${d.imgFit !== 'cover'}">Hela bilden</button><button type="button" data-fit="cover" aria-pressed="${d.imgFit === 'cover'}">Fyll rutan</button></div></div>
+        <label class="field"><span>Namn</span><input class="input" name="title" value="${esc(d.title)}" required></label>
         <div class="row">
-          <label class="field grow"><span>Pris</span><input class="input" name="price" inputmode="decimal" value="${d.price ?? ''}" placeholder="t.ex. 499"></label>
+          <label class="field grow"><span>Pris</span><input class="input" name="price" inputmode="decimal" value="${d.price ?? ''}"></label>
           <label class="field" style="width:110px"><span>Valuta</span><select class="input" name="currency">${CURRENCIES.map((c) => `<option ${c === d.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
         </div>
-        <div class="field"><span>Egenskaper – det som är viktigt för att det ska bli rätt</span>
+        <div class="field"><span>Egenskaper</span>
           <div class="stack" style="gap:8px" data-fields></div>
           <div class="quickfields" data-quick>${['Färg', 'Storlek', 'Modell', 'Material', 'Variant', 'Övrigt'].map((f) => `<button type="button" data-q="${f}">+ ${f}</button>`).join('')}</div>
           <datalist id="fieldnames">${FIELD_NAMES.map((f) => `<option value="${f}">`).join('')}</datalist>
         </div>
-        <div class="field"><span>Länkar och butiker</span><div class="stack" style="gap:8px" data-links></div>
-          <button type="button" class="btn ghost sm" data-addlink style="align-self:flex-start">${icon('plus', 15)} Lägg till fler butiker</button></div>
+        <div class="field"><span>Länkar</span><div class="stack" style="gap:8px" data-links></div>
+          <button type="button" class="btn ghost sm" data-addlink style="align-self:flex-start">${icon('plus', 15)} Fler butiker</button></div>
         <div class="row wrap" style="justify-content:space-between">
           <span class="label">Antal</span>
           <div class="stepper"><button type="button" data-qty="-1" aria-label="Färre">−</button><span data-qtyv>${d.qty || 1}</span><button type="button" data-qty="1" aria-label="Fler">+</button></div>
         </div>
         <label class="switch"><span>${icon('star', 17)} Mest önskad</span><input type="checkbox" name="starred" ${d.starred ? 'checked' : ''}></label>
-        <label class="switch"><span>${icon('handshake', 17)} Flera kan gå ihop och dela på den</span><input type="checkbox" name="groupGift" ${d.groupGift ? 'checked' : ''}></label>
-        <label class="field"><span>Anteckning till den som köper</span><textarea class="input" name="note" rows="2" placeholder="t.ex. ”hellre svart än vit”">${esc(d.note || '')}</textarea></label>
+        <label class="switch"><span>${icon('handshake', 17)} Flera kan gå ihop</span><input type="checkbox" name="groupGift" ${d.groupGift ? 'checked' : ''}></label>
+        <label class="field"><span>Anteckning</span><textarea class="input" name="note" rows="2">${esc(d.note || '')}</textarea></label>
         ${!editing && state.lists.length > 1 ? `<label class="field"><span>Lista</span><select class="input" name="list">${state.lists.map((l) => `<option value="${l.id}" ${l.id === list.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}</select></label>` : ''}
         <div class="row-btns"><button type="button" class="btn ghost" data-close>Avbryt</button><button class="btn primary">${icon('check', 18)} ${editing ? 'Spara' : 'Lägg till'}</button></div>
       </form>`,
@@ -487,9 +482,9 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
       // egenskaper
       const renderFields = () => {
         $('[data-fields]', el).innerHTML = d.fields.map((f, i) => `<div class="fieldrow ${detected.has(i) ? 'detected' : ''}">
-          <input class="input" list="fieldnames" data-fk="${i}" value="${esc(f.k)}" placeholder="t.ex. Färg" aria-label="Egenskap">
+          <input class="input" list="fieldnames" data-fk="${i}" value="${esc(f.k)}" placeholder="Egenskap" aria-label="Egenskap">
           ${f.opts?.length > 1 ? `<select class="input" data-fv="${i}" aria-label="Värde">${(f.opts.includes(f.v) ? f.opts : [f.v, ...f.opts]).filter((v) => v != null).map((o) => `<option ${o === f.v ? 'selected' : ''} value="${esc(o)}">${esc(o || '– välj –')}</option>`).join('')}</select>`
-            : `<input class="input" data-fv="${i}" value="${esc(f.v)}" placeholder="t.ex. Svart" aria-label="Värde">`}
+            : `<input class="input" data-fv="${i}" value="${esc(f.v)}" placeholder="Värde" aria-label="Värde">`}
           <button type="button" class="icon-btn" data-fx="${i}" aria-label="Ta bort">${icon('x', 16)}</button></div>`).join('');
         $$('[data-fk]', el).forEach((x) => (x.oninput = () => { d.fields[+x.dataset.fk].k = x.value; }));
         $$('[data-fv]', el).forEach((x) => (x.oninput = x.onchange = () => { d.fields[+x.dataset.fv].v = x.value; }));
@@ -537,17 +532,16 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           if (quiet) return;
           const sel = (p.options || []).filter((o) => o.selected);
           const unk = (p.options || []).filter((o) => !o.selected && o.values?.length > 1);
-          found.innerHTML = `<div class="found"><b>${p.guessed ? 'Utan Worker kan jag bara gissa namnet från länken – fyll i resten nedan.' : p.price == null ? 'Hittade produkten – fyll i priset nedan' : 'Hittade produkten'}</b>
+          found.innerHTML = `<div class="found"><b>${p.guessed ? 'Fyll i resten nedan' : 'Hittade produkten'}</b>
             ${sel.length ? `<div class="tags">${sel.map((o) => `<span class="tag">${esc(o.name)}: <b>${esc(o.selected)}</b> ✓</span>`).join('')}</div>` : ''}
-            ${unk.length ? `<div class="small">Välj ${unk.map((o) => esc(o.name.toLowerCase())).join(' och ')} nedan så att det blir rätt.</div>` : ''}
-            ${!sel.length && !unk.length && !p.guessed ? '<div class="small muted">Hittade inga varianter – lägg till färg eller storlek själv om det behövs.</div>' : ''}</div>`;
+            ${unk.length ? `<div class="small">Välj ${unk.map((o) => esc(o.name.toLowerCase())).join(' och ')} nedan.</div>` : ''}
+</div>`;
           show('link');
         } catch (e) {
-          if (pre) { found.innerHTML = `<div class="found"><b>Hämtade ${pre.image ? 'namn och bild' : 'namnet'} från sidan</b><div class="small">Kolla att det stämmer och lägg till färg eller storlek om det behövs.</div></div>`; return; }
+          if (pre) { found.innerHTML = `<div class="found"><b>Hämtade ${pre.image ? 'namn och bild' : 'namnet'} från sidan</b></div>`; return; }
           if (!d.links[0].url) d.links[0] = { url: u, store: api.hostOf(u), price: null, currency: 'SEK' };
           if (quiet) { renderLinks(); return; }
-          found.innerHTML = `<div class="found"><b>Kunde inte läsa sidan</b><div class="small">${esc(api.hostOf(u))} blockerar automatisk läsning. Länken är sparad – fyll i resten nedan. Snabbast är att kopiera produktbilden på sidan och klistra in den här.</div>
-            <div class="small">Med knappen <a href="#/hjalp">+ Önska</a> läses sidan direkt i din webbläsare, och då fungerar det nästan alltid.</div></div>`;
+          found.innerHTML = `<div class="found"><b>Kunde inte läsa sidan</b><div class="small muted">Länken är sparad.</div></div>`;
           formOpen = true; renderLinks(); show('link'); $('[name=title]', form).focus();
         }
       };

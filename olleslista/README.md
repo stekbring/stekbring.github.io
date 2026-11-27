@@ -59,7 +59,11 @@ Gratisnivån räcker gott (100 000 anrop per dag).
 
 ## Bra att veta
 
-- **Länkläsning:** fungerar bra hos butiker som lägger ut produktdata på sidan (många svenska butiker, alla Shopify-butiker). Vissa stora butiker blockerar sådan läsning. Då sparas länken och du fyller i resten, eller lägger in en skärmdump.
+- **Länkläsning:** fungerar bra hos butiker som lägger ut produktdata på sidan (många svenska butiker, alla Shopify-butiker). Om butiken blockerar Workern provar appen Microlink (gratis, ca 25 sidor per dag). Fungerar inget av det sparas länken och du fyller i resten.
+- **+ Önska-knappen** (datorn) och **iPhone-genvägen** läser namn, bild och pris direkt på sidan i din egen webbläsare, så de fungerar även hos butiker som blockerar länkläsning. Instruktioner finns i appen under Profil → Appen på hemskärmen och genvägar.
+- **Klistra in bilder:** kopiera en bild på en webbsida och tryck *Klistra in* (eller Ctrl+V / ⌘V) i rutan för ny önskning, eller dra in bilden. Bilden sparas som en egen kopia.
+- **GoWish-import:** GoWish lägger inte önskningarna i sidans HTML. Workern hämtar dem i stället via GoWish eget API. Därför behöver den senaste `worker/worker.js` ligga i Cloudflare. Fungerar för listor som är delade med länk.
+- **`workerUrl` i `js/config.js`** måste börja med `https://`.
 - **Färg och storlek:** läses från länken (t.ex. `?variant=`, `?color=`, eller sidor där varje färg har en egen adress). Om sidan inte visar vilken variant du valt får du välja i en lista med de varianter som finns.
 - **Notiser:** följare får notiser i appen (siffran på Följer-ikonen och en ruta när appen är öppen). Pushnotiser till en låst telefon kräver en extra server och ingår inte än.
 - **E-postlänk på iPhone:** länken öppnas i Safari, som har en annan inloggning än hemskärmsappen. Använd Google eller lösenord i hemskärmsappen.
