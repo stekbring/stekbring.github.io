@@ -12,10 +12,9 @@
 // ─────────────────────────────────────────────────────────────
 
 const SETTINGS = {
-  FIREBASE_PROJECT_ID: '',   // t.ex. 'olles-lista'  (samma som projectId i js/config.js)
-  FIREBASE_API_KEY: '',      // samma apiKey som i js/config.js
-  APP_URL: 'https://stekbring.github.io/olleslista/', // var appen ligger, med / på slutet
-  // Sidor som får använda /api/… (din app + lokal testning)
+  FIREBASE_PROJECT_ID: 'wishlist-5558c',
+  FIREBASE_API_KEY: 'AIzaSyDNSv5NkUrXDFkH-Gynp5C_oiYkDs77xnc',
+  APP_URL: 'https://stekbring.github.io/olleslista/',
   ALLOWED_ORIGINS: ['https://stekbring.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765'],
 };
 

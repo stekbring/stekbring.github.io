@@ -10,17 +10,14 @@ export const CONFIG = {
 
   // Klistra in från Firebase-konsolen:
   // Projektinställningar → Allmänt → Dina appar → Webbapp → "SDK setup and configuration" → Config
-  firebase: null,
-  /* Exempel:
-  firebase: {
-    apiKey: 'AIza...',
-    authDomain: 'olles-lista.firebaseapp.com',
-    projectId: 'olles-lista',
-    storageBucket: 'olles-lista.appspot.com',
-    messagingSenderId: '1234567890',
-    appId: '1:1234567890:web:abc123',
+    firebase: {
+    apiKey: 'AIzaSyDNSv5NkUrXDFkH-Gynp5C_oiYkDs77xnc',
+    authDomain: 'wishlist-5558c.firebaseapp.com',
+    projectId: 'wishlist-5558c',
+    storageBucket: 'wishlist-5558c.firebasestorage.app',
+    messagingSenderId: '208851412844',
+    appId: '1:208851412844:web:59de2950b620744b0d7549',
   },
-  */
 
   // Adressen till din Cloudflare Worker (utan / på slutet).
   // Behövs för: hämta produktinfo från länkar, korta delningslänkar med bild i SMS,
