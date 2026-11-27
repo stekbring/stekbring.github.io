@@ -362,20 +362,30 @@ export async function settingsPage(el, _m, _p, { setTheme }) {
 // ── hjälp: hemskärm och genvägar ──
 // Läser produkten direkt på sidan man står på. Koden körs i din egen webbläsare,
 // så butikens robotskydd stoppar den inte (samma sätt som GoWish-knappen fungerar).
-function grabberCode(add, forShortcut) {
-  return `(function(){var d=document,L=location.href,q=function(s){return d.querySelector(s)},m=function(n){var e=q('meta[property="'+n+'"],meta[name="'+n+'"],meta[itemprop="'+n+'"]');return e?e.getAttribute('content')||'':''},t='',i='',p='',c='';function w(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(w);return}var ty=[].concat(x['@type']||[]).join(' ');if(/Product/.test(ty)&&!t){t=x.name||'';var im=[].concat(x.image||[])[0];i=typeof im==='string'?im:im&&(im.url||im.contentUrl)||'';var o=[].concat(x.offers||[])[0]||{};if(o.offers)o=[].concat(o.offers)[0]||o;p=o.price||o.lowPrice||'';c=o.priceCurrency||''}if(x['@graph'])w(x['@graph']);if(x.mainEntity)w(x.mainEntity)}d.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){try{w(JSON.parse(s.textContent))}catch(e){}});var h=q('h1');t=t||m('og:title')||m('twitter:title')||(h?h.innerText:'')||d.title;i=i||m('og:image:secure_url')||m('og:image')||m('twitter:image');if(!i){var b=0;d.querySelectorAll('img').forEach(function(g){var r=g.getBoundingClientRect(),a=r.width*r.height;if(a>b&&r.width>150&&r.height>150){b=a;i=g.currentSrc||g.src}})}p=p||m('product:price:amount')||m('og:price:amount')||m('price');c=c||m('product:price:currency')||m('og:price:currency')||m('priceCurrency');try{i=i&&!/^data:/.test(i)?new URL(i,L).href:''}catch(e){i=''}var u='${add}'+new URLSearchParams({url:L,t:String(t).replace(/\\s+/g,' ').trim().slice(0,200),img:i,p:String(p),c:String(c)});${forShortcut ? 'completion(u)' : "if(!window.open(u,'_blank'))location.href=u"}})()`;
+// På en GoWish-lista hämtar den i stället hela listan, precis som GoWish-sidan själv gör.
+function grabberCode(app, forShortcut) {
+  const done = forShortcut ? 'completion(u)' : "if(w){w.location.href=u}else if(!window.open(u,'_blank')){location.href=u}";
+  return `(function(){var d=document,L=location.href,w=null,A='${app}';function go(u){${done}}`
+    + `var gm=location.pathname.match(/\\/wishlists?\\/([A-Za-z0-9_-]{6,})/);`
+    + `if(/(^|\\.)(gowish|onskeskyen)\\./.test(location.hostname)&&gm){${forShortcut ? '' : "w=window.open('about:blank','_blank');"}`
+    + `var Q='query($id: ID!, $input: PaginationInput) { wishlist(id: $id) { title wishes(input: $input) { totalCount nextCursor data { title price currency quantity description photos url } } } }',items=[],title='',cur=0;`
+    + `var fin=function(){go(A+'#/import?'+new URLSearchParams({gw:JSON.stringify({title:title,items:items})}))};`
+    + `var step=function(){fetch('https://api.gowish.com/graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:Q,variables:{id:gm[1],input:{cursor:cur,limit:24}}})}).then(function(r){return r.json()}).then(function(j){var wl=j&&j.data&&j.data.wishlist;if(!wl){fin();return}title=title||wl.title||'';(wl.wishes.data||[]).forEach(function(x){items.push({t:x.title,u:x.url||'',i:(x.photos||[])[0]||'',p:x.price,c:x.currency||'',q:x.quantity||1,n:x.description||''})});var nx=+wl.wishes.nextCursor;if(nx>cur&&items.length<wl.wishes.totalCount&&items.length<300){cur=nx;step()}else fin()}).catch(fin)};`
+    + `step();return}`
+    + `var q=function(s){return d.querySelector(s)},m=function(n){var e=q('meta[property="'+n+'"],meta[name="'+n+'"],meta[itemprop="'+n+'"]');return e?e.getAttribute('content')||'':''},t='',i='',p='',c='';function wk(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(wk);return}var ty=[].concat(x['@type']||[]).join(' ');if(/Product/.test(ty)&&!t){t=x.name||'';var im=[].concat(x.image||[])[0];i=typeof im==='string'?im:im&&(im.url||im.contentUrl)||'';var o=[].concat(x.offers||[])[0]||{};if(o.offers)o=[].concat(o.offers)[0]||o;p=o.price||o.lowPrice||'';c=o.priceCurrency||''}if(x['@graph'])wk(x['@graph']);if(x.mainEntity)wk(x.mainEntity)}d.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){try{wk(JSON.parse(s.textContent))}catch(e){}});var h=q('h1');t=t||m('og:title')||m('twitter:title')||(h?h.innerText:'')||d.title;i=i||m('og:image:secure_url')||m('og:image')||m('twitter:image');if(!i){var b=0;d.querySelectorAll('img').forEach(function(g){var r=g.getBoundingClientRect(),a=r.width*r.height;if(a>b&&r.width>150&&r.height>150){b=a;i=g.currentSrc||g.src}})}p=p||m('product:price:amount')||m('og:price:amount')||m('price');c=c||m('product:price:currency')||m('og:price:currency')||m('priceCurrency');try{i=i&&!/^data:/.test(i)?new URL(i,L).href:''}catch(e){i=''}`
+    + `go(A+'#/add?'+new URLSearchParams({url:L,t:String(t).replace(/\\s+/g,' ').trim().slice(0,200),img:i,p:String(p),c:String(c)}))})()`;
 }
 export async function helpPage(el) {
-  const add = api.appBase() + '#/add?';
-  const bookmarklet = 'javascript:' + encodeURIComponent(grabberCode(add, false));
-  const shortcutJs = grabberCode(add, true);
+  const app = api.appBase();
+  const bookmarklet = 'javascript:' + encodeURIComponent(grabberCode(app, false));
+  const shortcutJs = grabberCode(app, true);
   el.innerHTML = `${top('Appen och genvägar')}
     <div class="pad help" style="max-width:720px">
       <h3>Lägg appen på hemskärmen</h3>
       <p><b>iPhone:</b> öppna sidan i Safari → tryck på Dela-knappen → <i>Lägg till på hemskärmen</i>.</p>
       <p><b>Android:</b> öppna sidan i Chrome → menyn ⋮ → <i>Installera app</i>. Sedan kan du dela produktlänkar direkt till Olles lista från andra appar.</p>
       <h3>Spara från datorn</h3>
-      <p>Dra den här knappen till bokmärkesfältet. Klicka på den när du är på en produktsida, så läses namn, bild och pris direkt från sidan – det fungerar även hos butiker som annars blockerar länkläsning:</p>
+      <p>Dra den här knappen till bokmärkesfältet. Klicka på den på en produktsida för att lägga till produkten, eller på en GoWish-lista för att importera hela listan:</p>
       <p><a class="btn" href="${esc(bookmarklet)}" onclick="return false" draggable="true">${icon('gift', 18)} + Önska</a></p>
       <p class="small muted">Syns inte bokmärkesfältet? Tryck Ctrl+Shift+B (⌘+Shift+B på Mac).</p>
       <h3>Spara från Safari på iPhone</h3>
@@ -386,7 +396,7 @@ export async function helpPage(el) {
         <li>Lägg till åtgärden <b>Kör JavaScript på webbsida</b> och ersätt koden i den med koden nedan.
           <div class="row wrap" style="margin-top:8px"><button type="button" class="btn sm" data-copyjs>${icon('copy', 15)} Kopiera koden</button></div></li>
         <li>Lägg till <b>Öppna URL:er</b> och välj <i>Resultat av JavaScript</i>.</li>
-        <li>Klart! Från en produktsida i Safari: Dela → <i>Önska</i>. Första gången frågar iPhone om genvägen får läsa sidan – välj <i>Tillåt alltid</i>.</li>
+        <li>Klart! Från en produktsida eller en GoWish-lista i Safari: Dela → <i>Önska</i>. Första gången frågar iPhone om genvägen får läsa sidan – välj <i>Tillåt alltid</i>.</li>
       </ol>
       <p class="small muted">Går det inte att köra skript: öppna Inställningar → (Appar →) Genvägar → Avancerat och slå på att skript får köras.</p>
       <h3>Klistra in en bild</h3>

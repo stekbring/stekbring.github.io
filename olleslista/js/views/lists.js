@@ -491,6 +491,20 @@ export async function addRoute(el, m, params) {
   go('#/l/' + list.id);
   setTimeout(() => openEditor({ list, url, prefill }), 350);
 }
+// ── import från GoWish via +Önska-knappen (#/import?gw=…) ──
+export async function importRoute(el, m, params) {
+  let data = null;
+  try { data = JSON.parse(params.get('gw') || 'null'); } catch {}
+  el.innerHTML = `<header class="top">${brand()}</header>${loading()}`;
+  if (!(await requireLogin('Logga in för att importera.'))) { go('#/'); return; }
+  const lists = await waitLists();
+  let list = lists.find((l) => l.id === state.currentListId) || (lists.length === 1 ? lists[0] : null);
+  if (!list && lists.length) list = await chooseList(lists, 'Importera till vilken lista?');
+  if (!lists.length) { const id = await newListSheet(); list = id ? (await api.getList(id)) : null; }
+  if (!list) { go('#/'); return; }
+  go('#/l/' + list.id);
+  setTimeout(() => openEditor({ list, tab: 'import', imported: data || { items: [] } }), 350);
+}
 function waitLists() {
   return new Promise((resolve) => {
     if (state.listsReady) return resolve(state.lists);

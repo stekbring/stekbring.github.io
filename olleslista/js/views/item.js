@@ -264,7 +264,7 @@ function pasteCatcher(onData) {
 }
 
 // ── redigeraren ──
-export function openEditor({ list, item = null, url = '', tab = null, prefill = null }) {
+export function openEditor({ list, item = null, url = '', tab = null, prefill = null, imported = null }) {
   // prefill: namn, bild och pris som +Önska-knappen läst direkt på butikens sida
   if (prefill) {
     const img = /^https?:\/\//.test(prefill.image || '') ? prefill.image : null;
@@ -604,6 +604,23 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
       };
 
       // import
+      const showImport = (r) => {
+        const box = $('[data-implist]', el);
+        box.innerHTML = `<div class="stack" style="gap:6px">${r.items.map((it, i) => `<label class="switch" style="min-height:44px"><span class="row" style="gap:10px">${it.image ? `<img src="${esc(it.image)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff" referrerpolicy="no-referrer">` : ''}<span>${esc(it.title)}${it.price ? ` <span class="muted small">${fmtPrice(it.price, it.currency)}</span>` : ''}</span></span><input type="checkbox" data-ii="${i}" checked></label>`).join('')}
+          <button type="button" class="btn primary" data-impgo>Lägg till valda</button></div>`;
+        $('[data-impgo]', box).onclick = async (ev) => {
+          ev.currentTarget.disabled = true;
+          const tl = targetFromForm(); const titles = [];
+          for (const x of $$('[data-ii]', box)) {
+            if (!x.checked) continue;
+            const it = r.items[+x.dataset.ii];
+            await api.addItem(tl, { title: it.title, image: it.image || null, images: it.image ? [it.image] : [], price: it.price ?? null, currency: it.currency || 'SEK', qty: it.qty || 1, links: it.url ? [{ url: it.url, store: api.hostOf(it.url), price: it.price ?? null, currency: it.currency || 'SEK' }] : [], note: it.note || '' }, { silent: true }).catch(errorToast);
+            titles.push(it.title);
+          }
+          api.notifyFollowers(tl, titles).catch(() => {});
+          toast(`${titles.length} önskningar importerade`); close();
+        };
+      };
       $('[data-imp]', el).onsubmit = async (e) => {
         e.preventDefault();
         const box = $('[data-implist]', el);
@@ -612,21 +629,11 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           const r = await api.importList(e.target.url.value.trim());
           if (!r.v && /gowish|onskeskyen/i.test(e.target.url.value)) throw new Error('Workern i Cloudflare är den gamla versionen. Lägg in nya worker/worker.js och tryck Deploy.');
           if (!r.items?.length) throw new Error('Hittade inga önskningar på sidan. Om listan är privat kan du i stället kopiera länkarna och använda ”Flera länkar”.');
-          box.innerHTML = `<div class="stack" style="gap:6px">${r.items.map((it, i) => `<label class="switch" style="min-height:44px"><span class="row" style="gap:10px">${it.image ? `<img src="${esc(it.image)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff" referrerpolicy="no-referrer">` : ''}<span>${esc(it.title)}${it.price ? ` <span class="muted small">${fmtPrice(it.price)}</span>` : ''}</span></span><input type="checkbox" data-ii="${i}" checked></label>`).join('')}
-            <button type="button" class="btn primary" data-impgo>Lägg till valda</button></div>`;
-          $('[data-impgo]', el).onclick = async (ev) => {
-            ev.currentTarget.disabled = true;
-            const tl = targetFromForm(); const titles = [];
-            for (const x of $$('[data-ii]', el)) {
-              if (!x.checked) continue;
-              const it = r.items[+x.dataset.ii];
-              await api.addItem(tl, { title: it.title, image: it.image || null, images: it.image ? [it.image] : [], price: it.price ?? null, currency: it.currency || 'SEK', qty: it.qty || 1, links: it.url ? [{ url: it.url, store: api.hostOf(it.url), price: it.price ?? null, currency: it.currency || 'SEK' }] : [], note: it.note || '' }, { silent: true }).catch(errorToast);
-              titles.push(it.title);
-            }
-            api.notifyFollowers(tl, titles).catch(() => {});
-            toast(`${titles.length} önskningar importerade`); close();
-          };
-        } catch (err) { box.innerHTML = `<div class="found"><b>Gick inte att importera</b><div class="small">${esc(err.message === 'NO_WORKER' ? 'Import kräver Cloudflare Worker (se README).' : err.message)}</div></div>`; }
+          showImport(r);
+        } catch (err) {
+          const gw = /gowish|onskeskyen/i.test(e.target.url.value) && /GoWish svarade|blockerar/i.test(err.message);
+          box.innerHTML = `<div class="found"><b>Gick inte att importera</b><div class="small">${gw ? 'GoWish släpper inte ut listan till servern. Öppna listan på gowish.com och klicka på bokmärket <a href="#/hjalp">+ Önska</a>, så importeras den.' : esc(err.message === 'NO_WORKER' ? 'Import kräver Cloudflare Worker (se README).' : err.message)}</div></div>`;
+        }
       };
 
       const targetFromForm = () => { const v = form.list?.value; return (v && state.lists.find((l) => l.id === v)) || targetList; };
@@ -661,6 +668,11 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
       renderImgs(); renderFields(); renderLinks();
       show(current);
       if (url && !editing) fetchUrl(url, { prefill });
+      if (imported && !editing) {
+        const items = (imported.items || []).map((x) => ({ title: String(x.t || '').trim().slice(0, 200), url: /^https?:/.test(x.u || '') ? x.u : null, image: /^https?:/.test(x.i || '') ? x.i : null, price: parsePrice(x.p), currency: x.c ? String(x.c).toUpperCase().slice(0, 3) : null, qty: Math.max(1, Math.min(99, +x.q || 1)), note: String(x.n || '').trim().slice(0, 300) })).filter((x) => x.title);
+        if (items.length) showImport({ items });
+        else $('[data-implist]', el).innerHTML = `<div class="found"><b>Hittade inga önskningar på listan</b></div>`;
+      }
     },
   });
 }

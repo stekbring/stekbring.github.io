@@ -30,6 +30,7 @@ const routes = [
   [/^\/s\/([^/?]+)/, L.shareRoute],
   [/^\/p\/([^/?]+)/, S.profilePage],
   [/^\/add/, L.addRoute],
+  [/^\/import/, L.importRoute],
   [/^\/folj/, S.followingPage],
   [/^\/reserverat/, S.reservedPage],
   [/^\/profil/, S.mePage],
