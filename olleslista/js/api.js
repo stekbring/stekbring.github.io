@@ -416,10 +416,17 @@ export async function fetchProduct(url) {
   let err;
   try {
     const p = await worker('/api/fetch', { url });
+    if (/(^|\.)(gowish|onskeskyen)\./.test(hostOf(url))) p.title = String(p.title || '').replace(/^[^:]{0,80}(önskelista|ønskeliste|wish ?list)[^:]*:\s*/i, '');
     if (!looksBlocked(p)) return p;
     err = new Error('Butiken blockerar automatisk läsning');
   } catch (e) { err = e; }
-  try { return await microlink(url); } catch {}
+  const host = hostOf(url);
+  if (err.message === 'GOWISH_LIST' || (/(^|\.)(gowish|onskeskyen)\./.test(host) && /\/wishlists\/[^/]+\/?$/.test(new URL(url).pathname))) throw new Error('GOWISH_LIST');
+  try {
+    const p = await microlink(url);
+    if (/(^|\.)(gowish|onskeskyen)\./.test(host)) p.title = p.title.replace(/^[^:]{0,80}(önskelista|ønskeliste|wish ?list)[^:]*:\s*/i, '');
+    return p;
+  } catch {}
   if (err.message !== 'NO_WORKER') throw err;
   // Utan Worker: gissa så gott det går från själva länken
   const u = new URL(url);

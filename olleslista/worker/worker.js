@@ -18,7 +18,7 @@ const SETTINGS = {
   ALLOWED_ORIGINS: ['https://stekbring.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765'],
 };
 
-const WORKER_VERSION = 2; // höjs när appen behöver en ny worker
+const WORKER_VERSION = 4; // höjs när appen behöver en ny worker
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const PAGE_HEADERS = {
   'user-agent': UA,
@@ -299,10 +299,27 @@ async function shopify(u, html, out) {
   return out;
 }
 
+// GoWish: en enskild önskning har namn, bild och "899 SEK hos butik.se" i sidans metadata.
+// En hel lista har inga önskningar i HTML:en (de laddas av GoWish egen sajt), så den känns igen och skickas vidare.
+const isGowish = (h) => /(^|\.)(gowish|onskeskyen)\./i.test(h || '');
+function gowishWish(html, finalUrl, u) {
+  const meta = metaMap(html);
+  const where = meta['og:url'] || finalUrl;
+  if (!/\/wish\/[A-Za-z0-9_-]+/.test(where) && !/\/wish\/[A-Za-z0-9_-]+/.test(finalUrl)) throw new Error('GOWISH_LIST');
+  const title = clean(meta['og:title'] || '').replace(/^[^:]{0,80}(önskelista|ønskeliste|ønskeseddel|wish ?list|wunschliste)[^:]*:\s*/i, '');
+  const desc = clean(meta['og:description'] || '');
+  const m = desc.match(/^([\d\s.,]+)\s*([A-Z]{3})\b(?:\s+\S+\s+([a-z0-9.-]+\.[a-z]{2,}))?/i);
+  const img = meta['og:image'] ? abs(meta['og:image'], finalUrl) : null;
+  if (!title) throw new Error('Hittade ingen produkt på sidan');
+  return { ok: true, status: 200, url: u.href, store: m?.[3] || 'gowish.com', title, brand: '', images: img ? [img] : [], image: img, price: m ? parsePrice(m[1]) : null, currency: m ? m[2].toUpperCase() : null, availability: null, options: [], sku: null, source: 'gowish' };
+}
+
 async function apiFetch(raw) {
   const u = safeUrl(raw);
+  if (isGowish(u.hostname) && /\/wishlists\/[^/]+\/?$/.test(u.pathname)) throw new Error('GOWISH_LIST');
   const { res, html, finalUrl } = await getPage(u);
   if (!html) throw new Error(`Sidan svarade inte (${res.status})`);
+  if (isGowish(u.hostname) || isGowish(host(finalUrl))) return gowishWish(html, finalUrl, u);
   let out = parseProduct(html, finalUrl);
   out = await shopify(new URL(finalUrl), html, out);
   if (!out.title) throw new Error('Hittade ingen produkt på sidan');
@@ -365,9 +382,68 @@ async function gowishImport(u, html, finalUrl) {
   return { items, title, source: 'gowish' };
 }
 
+// ── Amazon: önskelistan finns i sidans HTML (listvyn), resten hämtas sida för sida med "showMoreUrl" ──
+const isAmazon = (h) => /(^|\.)amazon\.(se|com|co\.uk|de|fr|it|es|nl|pl|com\.be|ca|com\.au)$/i.test(h || '');
+const AMZ_CUR = { se: 'SEK', de: 'EUR', fr: 'EUR', it: 'EUR', es: 'EUR', nl: 'EUR', 'com.be': 'EUR', 'co.uk': 'GBP', com: 'USD', pl: 'PLN', ca: 'CAD', 'com.au': 'AUD' };
+const amazonListId = (u) => (u.pathname.match(/\/(?:hz\/)?wishlist\/(?:ls|genericItemsPage)\/([A-Z0-9]{8,16})/i) || [])[1] || (u.pathname.includes('wishlist') ? u.searchParams.get('lid') : null);
+const pick = (s, re) => decodeEntities((s.match(re) || [])[1] || '');
+export function parseAmazonItems(html, origin) {
+  const items = [];
+  for (const part of html.split(/<li\b(?=[^>]*\bdata-itemid=)/i).slice(1)) {
+    const li = part.slice(0, 60000);
+    const asin = pick(li, /ASIN:([A-Z0-9]{10})/) || pick(li, /data-csa-c-item-id="([A-Z0-9]{10})"/) || pick(li, /\/dp\/([A-Z0-9]{10})/);
+    const title = clean(pick(li, /id="itemName_[^"]*"[^>]*\btitle="([^"]+)"/i) || pick(li, /\btitle="([^"]+)"[^>]*id="itemName_/i) || pick(li, /id="itemName_[^"]*"[^>]*>([^<]+)</i) || pick(li, /<img[^>]*\balt="([^"]+)"/i));
+    if (!title) continue;
+    const href = pick(li, /href="(\/dp\/[^"]+)"/i);
+    let url = asin ? `${origin}/dp/${asin}` : null;
+    if (href) { try { const x = new URL(href, origin); x.searchParams.delete('ref_'); url = x.href; } catch {} }
+    const dp = pick(li, /data-price="([^"]+)"/i);
+    const price = /^\d+(\.\d+)?$/.test(dp) && +dp > 0 ? +dp : parsePrice(clean(pick(li, /class="a-offscreen">([^<]+)</i)));
+    let image = pick(li, /<img[^>]*\bsrc="(https:\/\/[^"]*media-amazon\.com\/images\/I\/[^"]+)"/i) || null;
+    if (image) image = image.replace(/\._[^/]*_\.(jpe?g|png|webp)$/i, '._SL500_.$1');
+    const qty = parseInt(clean(pick(li, /id="itemRequested_[^"]*"[^>]*>([^<]*)</i)), 10) || 1;
+    const note = clean(pick(li, /id="itemComment_[^"]*"[^>]*>([^<]*)</i)).slice(0, 300);
+    items.push({ title: title.slice(0, 200), url, image, price: price ?? null, qty: Math.max(1, Math.min(99, qty)), note, asin: asin || null });
+  }
+  return items;
+}
+async function amazonImport(u) {
+  const id = amazonListId(u);
+  if (!id) throw new Error('Länken är inte en Amazon-önskelista');
+  const origin = u.origin.replace('://amazon.', '://www.amazon.');
+  const listUrl = `${origin}/hz/wishlist/ls/${id}`;
+  const currency = AMZ_CUR[u.hostname.replace(/^www\./, '').replace(/^amazon\./, '')] || null;
+  let r = await fetch(`${listUrl}?viewType=list`, { headers: PAGE_HEADERS, redirect: 'follow' });
+  if (!r.ok) throw new Error(`Amazon svarade ${r.status}`);
+  let html = await readText(r);
+  if (!/data-itemid=/i.test(html)) {
+    if (/captcha|robot|api-services-support@amazon/i.test(html)) throw new Error('Amazon blockerade läsningen');
+    if (/id="endOfListMarker"|no-items-section|g-no-items/i.test(html)) throw new Error('Listan är tom');
+    throw new Error('Listan är privat eller finns inte');
+  }
+  const title = clean(pick(html, /id="profile-list-name"[^>]*>([^<]+)</i)) || 'Amazon-önskelista';
+  const items = [], seen = new Set();
+  for (let page = 0; page < 30; page++) {
+    for (const it of parseAmazonItems(html, origin)) {
+      const k = it.asin || it.url || it.title;
+      if (!seen.has(k)) { seen.add(k); items.push({ ...it, currency }); }
+    }
+    if (/id="endOfListMarker"/i.test(html) || items.length >= 300) break;
+    const more = pick(html, /name="showMoreUrl"[^>]*\bvalue="([^"]+)"/i) || pick(html, /value="([^"]+)"[^>]*name="showMoreUrl"/i);
+    if (!more || !/paginationToken=[^&]+/.test(more)) break;
+    r = await fetch(new URL(more, origin).href, { headers: PAGE_HEADERS });
+    if (!r.ok) break;
+    html = await readText(r);
+  }
+  return { items, title, source: 'amazon', listUrl, store: host(listUrl) };
+}
+
 // GoWish m.fl.: leta efter önskningar i sidans inbäddade data
 async function apiImport(raw) {
-  const u = safeUrl(raw);
+  let u = safeUrl(raw);
+  // korta Amazon-länkar (amzn.eu/…, a.co/…) leder vidare till listan
+  if (/^(amzn\.(eu|to|com)|a\.co)$/i.test(u.hostname)) { try { const r = await fetch(u.href, { headers: PAGE_HEADERS, redirect: 'follow' }); u = safeUrl(r.url); } catch {} }
+  if (isAmazon(u.hostname)) return amazonImport(u);
   let page = null;
   try { page = await getPage(u); } catch {}
   const html = page?.html || '';

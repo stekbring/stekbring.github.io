@@ -503,7 +503,8 @@ export async function importRoute(el, m, params) {
   if (!lists.length) { const id = await newListSheet(); list = id ? (await api.getList(id)) : null; }
   if (!list) { go('#/'); return; }
   go('#/l/' + list.id);
-  setTimeout(() => openEditor({ list, tab: 'import', imported: data || { items: [] } }), 350);
+  const importUrl = params.get('url') || '';
+  setTimeout(() => openEditor({ list, tab: 'import', imported: data || (importUrl ? null : { items: [] }), importUrl }), 350);
 }
 function waitLists() {
   return new Promise((resolve) => {
