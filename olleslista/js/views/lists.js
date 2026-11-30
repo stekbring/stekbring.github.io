@@ -1,7 +1,7 @@
 // Listvyerna: startsida, mina listor (ägarvy) och någon annans lista (besökarvy).
 import * as api from '../api.js';
 import { state, hooks, go, genitive } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, imgTag, hydrate, fmtPrice, priceHtml, untilText, fmtDate, contrastOn, menu, confirmBox } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, imgTag, hydrate, fmtPrice, priceHtml, toLocal, untilText, fmtDate, contrastOn, menu, confirmBox } from '../ui.js';
 import { requireLogin, loginSheet } from './auth.js';
 import { openItem, openEditor, chooseList } from './item.js';
 import { openListSettings, newListSheet } from './listsettings.js';
@@ -142,7 +142,7 @@ export function listView(container, listId, { owner, params }) {
     list: null, items: [], res: null, followers: [], following: false,
     showArchive: false, reorder: false, firstItems: true, checked: false,
     localSort: localStorage.getItem(lk('sort')), localLayout: localStorage.getItem(lk('layout')),
-    priceMax: 0, hideReserved: false, openItemId: params?.get('item') || null,
+    priceMax: 0, hideReserved: false, q: '', prio: '', openItemId: params?.get('item') || null,
   };
   container.innerHTML = `<div data-locked hidden></div><div class="listscope listwrap" data-scope>
     <div data-hero></div><div data-banner></div><div data-toolbar></div><div data-filters></div>
@@ -280,12 +280,18 @@ export function listView(container, listId, { owner, params }) {
   }
 
   function renderFilters() {
-    if (owner) { $s('filters').innerHTML = ''; return; }
+    if (st.reorder) { $s('filters').innerHTML = ''; return; }
     $s('filters').innerHTML = `<div class="filters" role="group" aria-label="Filter">
-      ${PRICES.map(([v, lbl]) => `<button class="chip" data-price="${v}" aria-pressed="${st.priceMax === v}">${lbl}</button>`).join('')}
-      <button class="chip" data-hide aria-pressed="${st.hideReserved}">${icon('eyeoff', 14)} Dölj reserverade</button></div>`;
-    $$('[data-price]', $s('filters')).forEach((b) => (b.onclick = () => { st.priceMax = +b.dataset.price; renderFilters(); renderItems(); }));
-    $('[data-hide]', $s('filters')).onclick = () => { st.hideReserved = !st.hideReserved; renderFilters(); renderItems(); };
+      <label class="search-chip">${icon('search', 14)}<input type="search" data-q value="${esc(st.q)}" placeholder="Sök" aria-label="Sök i listan" enterkeyhint="search"></label>
+      <button class="chip" data-pf="high" aria-pressed="${st.prio === 'high'}">${icon('starfill', 13)} Mest önskad</button>
+      <button class="chip" data-pf="nobonus" aria-pressed="${st.prio === 'nobonus'}">Dölj bonus</button>
+      ${owner ? '' : `${PRICES.map(([v, lbl]) => `<button class="chip" data-price="${v}" aria-pressed="${st.priceMax === v}">${lbl}</button>`).join('')}
+      <button class="chip" data-hide aria-pressed="${st.hideReserved}">${icon('eyeoff', 14)} Dölj reserverade</button>`}</div>`;
+    const f = $s('filters');
+    $('[data-q]', f).oninput = (e) => { st.q = e.target.value; renderItems(); };
+    $$('[data-pf]', f).forEach((b) => (b.onclick = () => { st.prio = st.prio === b.dataset.pf ? '' : b.dataset.pf; renderFilters(); renderItems(); }));
+    $$('[data-price]', f).forEach((b) => (b.onclick = () => { st.priceMax = +b.dataset.price; renderFilters(); renderItems(); }));
+    $('[data-hide]', f)?.addEventListener('click', () => { st.hideReserved = !st.hideReserved; renderFilters(); renderItems(); });
   }
 
   function sorted(items) {
@@ -303,7 +309,12 @@ export function listView(container, listId, { owner, params }) {
   }
   function visible() {
     let a = openItems();
-    if (!owner && st.priceMax) a = a.filter((i) => i.price != null && i.price < st.priceMax);
+    if (st.reorder) return sorted(a); // ändra ordning: alltid hela listan
+    const q = st.q.trim().toLowerCase();
+    if (q) a = a.filter((i) => [i.title, i.note, ...(i.fields || []).map((f) => f.v), ...(i.links || []).map((l) => l.store), ...(i.bundle?.items || []).map((x) => x.title)].filter(Boolean).join(' ').toLowerCase().includes(q));
+    if (st.prio === 'high') a = a.filter((i) => i.starred);
+    else if (st.prio === 'nobonus') a = a.filter((i) => !i.low);
+    if (!owner && st.priceMax) a = a.filter((i) => i.price != null && (toLocal(i.price, i.currency) ?? i.price) < st.priceMax);
     if (!owner && st.hideReserved && st.res) a = a.filter((i) => { const r = resOf(i); return !(r && r.full && !r.mine); });
     return sorted(a);
   }
@@ -362,7 +373,7 @@ export function listView(container, listId, { owner, params }) {
     st.reorder = !st.reorder;
     if (st.reorder && curLayout() === 'note') await api.updateList(listId, { 'theme.layout': 'grid' });
     if (!st.reorder) { sortable?.destroy(); sortable = null; }
-    renderToolbar(); renderItems();
+    renderToolbar(); renderFilters(); renderItems();
     if (st.reorder) toast('Dra i "Dra" på kortet för att flytta det');
   }
   async function enableSortable(box) {

@@ -1,7 +1,7 @@
 // En önskning: detaljvy, reservation, gå ihop, och redigeraren (länk, bild, manuellt, flera länkar, import).
 import * as api from '../api.js';
 import { state, go } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, parsePrice, compressImage, pickFile, burst, menu, copyText } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, toLocal, parsePrice, compressImage, pickFile, burst, menu, copyText } from '../ui.js';
 import { requireLogin } from './auth.js';
 
 const CURRENCIES = ['SEK', 'EUR', 'USD', 'NOK', 'DKK', 'GBP'];
@@ -63,7 +63,7 @@ export function openItem(it, { list, owner, res, allRes }) {
       ${bundleHtml(it)}
       ${it.note ? `<div class="d-note">${esc(it.note)}</div>` : ''}
       ${group}
-      ${links.length ? `<div class="stores">${links.map((l) => `<a class="store-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span>${icon('cart', 18)} ${esc(l.store || api.hostOf(l.url))}</span><span class="row">${l.price != null ? `<span class="sp">${priceHtml(l.price, l.currency || it.currency)}</span>` : ''}${icon('external', 16)}</span></a>`).join('')}</div>` : ''}
+      ${storesHtml(links, it)}
       <div class="d-actions">${statusHtml}${viewerBtns}</div>
       ${ownerBtns}`,
     onMount(el, close) {
@@ -143,6 +143,16 @@ export function openItem(it, { list, owner, res, allRes }) {
       });
     },
   });
+}
+
+// butiker: flera butiker sorteras efter pris (i kronor), billigast först
+function storesHtml(links, it) {
+  if (!links.length) return '';
+  const sek = (l) => (l.price == null ? null : toLocal(l.price, l.currency || it.currency) ?? l.price);
+  const list = links.length > 1 ? links.slice().sort((a, b) => (sek(a) ?? Infinity) - (sek(b) ?? Infinity)) : links;
+  const priced = list.filter((l) => sek(l) != null);
+  const cheapest = priced.length > 1 && sek(priced[0]) < sek(priced[priced.length - 1]) ? priced[0] : null;
+  return `<div class="stores">${list.map((l) => `<a class="store-link ${l === cheapest ? 'cheapest' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer"><span class="row" style="gap:8px">${icon('cart', 18)} ${esc(l.store || api.hostOf(l.url))}${l === cheapest ? '<span class="best">Billigast</span>' : ''}</span><span class="row">${l.price != null ? `<span class="sp">${priceHtml(l.price, l.currency || it.currency)}</span>` : ''}${icon('external', 16)}</span></a>`).join('')}</div>`;
 }
 
 // innehållet i en samlad önskning (t.ex. en hel Amazon-lista)
@@ -570,7 +580,7 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           <datalist id="fieldnames">${FIELD_NAMES.map((f) => `<option value="${f}">`).join('')}</datalist>
         </div>
         <div class="field"><span>Länkar</span><div class="stack" style="gap:8px" data-links></div>
-          <button type="button" class="btn ghost sm" data-addlink style="align-self:flex-start">${icon('plus', 15)} Fler butiker</button></div>
+          <div class="row wrap"><button type="button" class="btn ghost sm" data-addlink>${icon('plus', 15)} Fler butiker</button><button type="button" class="btn ghost sm" data-prisjakt>${icon('search', 15)} Sök på Prisjakt</button></div></div>
         <div class="row wrap" style="justify-content:space-between">
           <span class="label">Antal</span>
           <div class="stepper"><button type="button" data-qty="-1" aria-label="Färre">−</button><span data-qtyv>${d.qty || 1}</span><button type="button" data-qty="1" aria-label="Fler">+</button></div>
@@ -777,6 +787,13 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
         });
         $$('[data-lp]', el).forEach((x) => (x.oninput = () => { d.links[+x.dataset.lp].price = parsePrice(x.value); }));
         $$('[data-lx]', el).forEach((x) => (x.onclick = () => { d.links.splice(+x.dataset.lx, 1); if (!d.links.length) d.links.push({ url: '', store: '', price: null }); renderLinks(); }));
+      };
+      // Prisjakt: sök på produktens namn; klistra in en butikslänk under "Fler butiker" så hämtas priset
+      $('[data-prisjakt]', el).onclick = () => {
+        const q = ($('[name=title]', form).value || '').trim();
+        if (!q) return toast('Skriv ett namn först');
+        window.open('https://www.prisjakt.nu/search?search=' + encodeURIComponent(q), '_blank', 'noopener');
+        if (d.links[d.links.length - 1]?.url) { d.links.push({ url: '', store: '', price: null, currency: 'SEK' }); renderLinks(); }
       };
       $('[data-addlink]', el).onclick = () => { d.links.push({ url: '', store: '', price: null, currency: 'SEK' }); renderLinks(); $$('[data-lu]', el).pop()?.focus(); };
       $$('[data-qty]', el).forEach((b) => (b.onclick = () => { d.qty = Math.max(1, Math.min(99, (d.qty || 1) + +b.dataset.qty)); $('[data-qtyv]', el).textContent = d.qty; }));

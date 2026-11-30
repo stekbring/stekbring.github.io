@@ -143,6 +143,10 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .filters { display: flex; gap: 6px; padding: 0 18px 8px; overflow-x: auto; scrollbar-width: none; }
 @media (min-width: 760px) { .filters { padding: 0 32px 10px; } }
 .filters .chip { height: 32px; font-size: 13px; padding: 0 12px; }
+.search-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line2); background: var(--card); color: var(--mute); }
+.search-chip input { border: 0; outline: 0; background: transparent; width: 70px; font-size: 13px; color: var(--ink); transition: width .25s var(--ease); -webkit-appearance: none; appearance: none; }
+.search-chip input:focus, .search-chip input:not(:placeholder-shown) { width: 150px; }
+.search-chip:focus-within { border-color: var(--ink); }
 
 /* ── listans bakgrund och typsnitt ── */
 .listscope { --c-bg: var(--bg); }
@@ -290,6 +294,8 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .stores { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .store-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 0 16px; border-radius: 16px; background: var(--card); text-decoration: none; border: 1px solid var(--line); transition: transform .2s var(--spring); }
 .store-link:active { transform: scale(.98); }
+.store-link.cheapest { border-color: var(--ink); }
+.store-link .best { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: var(--ink); color: var(--bg); letter-spacing: .02em; }
 .store-link .sp { font-family: var(--display); font-size: 20px; }
 .d-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
 .d-owner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -385,7 +391,9 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .listcard .lt { font-family: var(--display); font-size: 27px; line-height: 1; }
 .listcard .lm { font-size: 13px; opacity: .85; margin-top: 4px; }
 .listcard .new { position: absolute; top: 12px; left: 12px; background: #fff; color: #111; font-size: 12px; padding: 2px 9px; border-radius: 10px; }
-.listcard .li { position: absolute; right: -10px; top: -6px; width: 92px; opacity: .9; z-index: -1; }
+.listcard .li { position: absolute; right: 12px; top: 12px; width: 58px; opacity: .9; z-index: -1; }
+.listcard:not(.has-cover) { padding-top: 80px; } /* texten börjar under paketikonen */
+.listcard .lt { overflow-wrap: anywhere; }
 .listcard.has-cover .li { display: none; }
 .h-sec { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 18px 10px; }
 @media (min-width: 760px) { .h-sec { padding: 28px 32px 12px; } }
