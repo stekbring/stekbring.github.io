@@ -177,6 +177,7 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .tag b { font-weight: 500; }
 .pill { position: absolute; z-index: 2; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .pill.star { left: 8px; top: 8px; background: var(--acc); color: var(--onacc); }
+.pill.low { left: 8px; top: 8px; background: var(--card); color: var(--mute); border: 1px solid var(--line2); }
 .pill.warn { right: 8px; top: 8px; background: var(--warn); color: #fff; }
 .pill.qty { right: 8px; bottom: 8px; background: var(--ink); color: var(--bg); }
 .pill.group { left: 8px; bottom: 8px; background: var(--card); color: var(--ink); border: 1px solid var(--line2); }
@@ -496,3 +497,11 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 /* inga upprepade animationer när data uppdateras */
 .noanim .card, .noanim .row-item, .noanim .note-line, .noanim.note, .hero.noanim { animation: none !important; }
 .grid.only-image .pill { font-size: 11px; }
+
+/* prioritet: Bonus (kul om det blir) */
+.rtag.low { background: transparent; color: var(--mute); border: 1px solid var(--line2); font-size: 11px; padding: 1px 7px; border-radius: 8px; vertical-align: 1px; }
+.d-fields .tag.low { color: var(--mute); border-style: dashed; }
+
+/* guide för att lägga en hel kundvagn hos butiken */
+.cart-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.cart-code { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--tile); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; max-height: 160px; overflow: auto; }

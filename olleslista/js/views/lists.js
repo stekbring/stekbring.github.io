@@ -294,7 +294,7 @@ export function listView(container, listId, { owner, params }) {
     const byOrder = (x, y) => (x.order ?? 0) - (y.order ?? 0);
     const pr = (x) => (x.price == null ? Infinity : x.price);
     if (s === 'manual') a.sort(byOrder);
-    else if (s === 'starred') a.sort((x, y) => (y.starred ? 1 : 0) - (x.starred ? 1 : 0) || byOrder(x, y));
+    else if (s === 'starred') { const rank = (x) => (x.starred ? 0 : x.low ? 2 : 1); a.sort((x, y) => rank(x) - rank(y) || byOrder(x, y)); }
     else if (s === 'price_asc') a.sort((x, y) => pr(x) - pr(y));
     else if (s === 'price_desc') a.sort((x, y) => (y.price ?? -1) - (x.price ?? -1));
     else if (s === 'newest') a.sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
@@ -407,6 +407,7 @@ export function listView(container, listId, { owner, params }) {
 function pills(it, c, r) {
   const p = [];
   if (it.starred) p.push(`<span class="pill star">${icon('starfill', 12)} Mest önskad</span>`);
+  else if (it.low) p.push(`<span class="pill low">Bonus</span>`);
   if (c.owner && it.linkCheck) {
     const lc = it.linkCheck;
     if (!lc.ok) p.push(`<span class="pill warn">${icon('info', 12)} Länken fungerar inte</span>`);
@@ -454,7 +455,7 @@ export function rowHtml(it, i, c, archived = false) {
   const price = c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : '';
   return `<a class="row-item" href="#/l/${c.list.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}">
     <div class="thumb">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}</div>
-    <div class="mid"><div class="t">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 13)}</span> ` : ''}${esc(it.title)}</div>${tagsHtml(it, c, 4)}
+    <div class="mid"><div class="t">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 13)}</span> ` : ''}${esc(it.title)}${it.low ? ' <span class="rtag low">Bonus</span>' : ''}</div>${tagsHtml(it, c, 4)}
       ${c.show.store !== false && it.links?.[0]?.store ? `<div class="tiny muted">${esc(it.links[0].store)}</div>` : ''}${progressHtml(it, r)}</div>
     <div class="end"><span class="p">${price}</span>${tag}</div></a>`;
 }
@@ -466,7 +467,7 @@ export function noteHtml(items, c, anim = '') {
       const r = c.resOf(it);
       const reserved = r && (r.full || (c.owner && r.rs.length));
       const vars = (it.fields || []).filter((f) => f.v).map((f) => f.v).join(', ');
-      const extra = [vars, it.starred ? '★ önskar mest' : '', reserved ? (c.owner ? r.rs.map((x) => x.byName).join(', ') : r.mine ? 'du har reserverat' : 'reserverad') : ''].filter(Boolean).join(' · ');
+      const extra = [vars, it.starred ? '★ önskar mest' : it.low ? 'bonus' : '', reserved ? (c.owner ? r.rs.map((x) => x.byName).join(', ') : r.mine ? 'du har reserverat' : 'reserverad') : ''].filter(Boolean).join(' · ');
       return `<a class="note-line ${reserved ? 'res' : ''}" href="#/l/${l.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}">
         ${c.display !== 'text' ? `<div class="thumb">${imgTag(it.image, { alt: '' })}</div>` : ''}
         <div class="mid"><div class="l1"><span class="name">${esc(it.title)}</span><span class="dots"></span><span class="pr">${c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : ''}</span></div>

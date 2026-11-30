@@ -1,7 +1,7 @@
 // En önskning: detaljvy, reservation, gå ihop, och redigeraren (länk, bild, manuellt, flera länkar, import).
 import * as api from '../api.js';
 import { state, go } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, parsePrice, compressImage, pickFile, burst, menu } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, parsePrice, compressImage, pickFile, burst, menu, copyText } from '../ui.js';
 import { requireLogin } from './auth.js';
 
 const CURRENCIES = ['SEK', 'EUR', 'USD', 'NOK', 'DKK', 'GBP'];
@@ -45,7 +45,7 @@ export function openItem(it, { list, owner, res, allRes }) {
     <button class="btn ghost block" data-copy>${icon('copy', 18)} Kopiera till min lista</button>` : '';
   const ownerBtns = owner ? `<div class="d-owner">
       <button class="btn" data-edit>${icon('edit', 17)} Redigera</button>
-      <button class="btn" data-star>${icon(it.starred ? 'starfill' : 'star', 17)} ${it.starred ? 'Ta bort stjärna' : 'Mest önskad'}</button>
+      <button class="btn" data-star>${icon(it.starred ? 'starfill' : 'star', 17)} ${api.PRIO[api.prioOf(it)]}</button>
       <button class="btn" data-move>${icon('box', 17)} Flytta/kopiera</button>
       ${archived ? `<button class="btn" data-reopen>${icon('restore', 17)} Önska igen</button>` : `<button class="btn" data-got>${icon('check', 17)} Har fått/köpt</button>`}
       ${api.cfg.workerUrl && links[0] ? `<button class="btn" data-check>${icon('refresh', 17)} Kolla länken</button>` : ''}
@@ -58,6 +58,7 @@ export function openItem(it, { list, owner, res, allRes }) {
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((src, i) => `<button data-img="${i}" aria-pressed="${i === 0}" aria-label="Bild ${i + 1}">${imgTag(src, { alt: '' })}</button>`).join('')}</div>` : ''}
       <h2 class="d-title">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 22)}</span> ` : ''}${esc(it.title)}</h2>
       ${it.price != null ? `<div class="d-price">${priceHtml(it.price, it.currency)}${(it.qty || 1) > 1 ? ` <span class="small muted">· önskar ${it.qty} st</span>` : ''}</div>` : ''}
+      ${it.low ? `<div class="d-fields"><span class="tag low">Bonus – kul om det blir</span></div>` : ''}
       ${it.fields?.length ? `<div class="d-fields">${it.fields.filter((f) => f.v).map((f) => `<span class="tag">${f.k ? esc(f.k) + ': ' : ''}<b>${esc(f.v)}</b></span>`).join('')}</div>` : ''}
       ${bundleHtml(it)}
       ${it.note ? `<div class="d-note">${esc(it.note)}</div>` : ''}
@@ -73,8 +74,18 @@ export function openItem(it, { list, owner, res, allRes }) {
       $('[data-cart]', el)?.addEventListener('click', () => {
         const c = it.bundle.cart;
         navigator.clipboard?.writeText(c.text).catch(() => {});
-        window.open(c.url, '_blank', 'noopener');
-        toast(`Beställningen är kopierad. Klistra in den i rutan hos ${c.label} och lägg allt i kundvagnen.`, { ms: 8000 });
+        // butiken saknar länk som fyller kundvagnen: kopiera beställningen och visa hur den klistras in
+        openSheet({
+          title: `Lägg i kundvagnen hos ${c.label}`, cls: 'small',
+          html: `<ol class="cart-steps">
+              <li>Tryck på <b>Öppna ${esc(c.label)}</b>.</li>
+              <li>Scrolla ned till rutan för artikelnummer, håll fingret i den och välj <b>Klistra in</b>.</li>
+              <li>Tryck <b>Add products in list to cart</b>.</li>
+            </ol>
+            <pre class="cart-code" data-ctext>${esc(c.text)}</pre>
+            <div class="row-btns"><button type="button" class="btn" data-ccopy>${icon('copy', 17)} Kopiera igen</button><a class="btn primary" href="${esc(c.url)}" target="_blank" rel="noopener">${icon('external', 17)} Öppna ${esc(c.label)}</a></div>`,
+          onMount(box) { $('[data-ccopy]', box).onclick = () => copyText(c.text, 'Beställningen är kopierad'); },
+        });
       });
       $('[data-res]', el)?.addEventListener('click', (e) => reserveSheet(list, it, r, () => { burst(e.target); close(); }));
       $('[data-part]', el)?.addEventListener('click', () => partSheet(list, it, r, allRes, close));
@@ -93,7 +104,9 @@ export function openItem(it, { list, owner, res, allRes }) {
       $('[data-edit]', el)?.addEventListener('click', () => { close(); openEditor({ list, item: it }); });
       $('[data-star]', el)?.addEventListener('click', async (e) => {
         e.currentTarget.querySelector('svg')?.classList.add('star-pop');
-        try { await api.updateItem(list.id, it.id, { starred: !it.starred }); setTimeout(close, 250); } catch (err) { errorToast(err); }
+        const pick = await menu([{ label: 'Mest önskad', k: 'high', icon: 'starfill' }, { label: 'Önskad', k: 'normal', icon: 'gift' }, { label: 'Bonus – kul om det blir', k: 'low', icon: 'plus' }]);
+        if (!pick) return;
+        try { await api.updateItem(list.id, it.id, { starred: pick.k === 'high', low: pick.k === 'low' }); setTimeout(close, 250); } catch (err) { errorToast(err); }
       });
       $('[data-move]', el)?.addEventListener('click', async () => {
         const others = state.lists.filter((l) => l.id !== list.id);
@@ -562,7 +575,7 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           <span class="label">Antal</span>
           <div class="stepper"><button type="button" data-qty="-1" aria-label="Färre">−</button><span data-qtyv>${d.qty || 1}</span><button type="button" data-qty="1" aria-label="Fler">+</button></div>
         </div>
-        <label class="switch"><span>${icon('star', 17)} Mest önskad</span><input type="checkbox" name="starred" ${d.starred ? 'checked' : ''}></label>
+        <div class="field"><span>Prioritet</span><div class="seg" data-prio>${[['high', `${icon('starfill', 14)} Mest önskad`], ['normal', 'Önskad'], ['low', 'Bonus']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${api.prioOf(d) === k}">${l}</button>`).join('')}</div></div>
         <label class="switch"><span>${icon('handshake', 17)} Flera kan gå ihop</span><input type="checkbox" name="groupGift" ${d.groupGift ? 'checked' : ''}></label>
         <label class="field"><span>Anteckning</span><textarea class="input" name="note" rows="2">${esc(d.note || '')}</textarea></label>
         ${!editing && state.lists.length > 1 ? `<label class="field"><span>Lista</span><select class="input" name="list">${state.lists.map((l) => `<option value="${l.id}" ${l.id === list.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}</select></label>` : ''}
@@ -728,6 +741,10 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
         e.preventDefault();
         handleTransfer(t);
       });
+      $$('[data-prio] button', el).forEach((b) => (b.onclick = () => {
+        d.starred = b.dataset.v === 'high'; d.low = b.dataset.v === 'low';
+        $$('[data-prio] button', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
+      }));
       $$('[data-fit]', el).forEach((b) => (b.onclick = () => { d.imgFit = b.dataset.fit; $$('[data-fit]', el).forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
 
       // egenskaper
@@ -1007,7 +1024,7 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
             title: f.get('title').trim(), price: parsePrice(f.get('price')), currency: f.get('currency'),
             image, images: images.filter(Boolean), imgFit: d.imgFit || 'contain', links,
             fields: d.fields.filter((x) => x.k || x.v).map((x) => ({ k: (x.k || '').trim(), v: (x.v || '').trim(), ...(x.opts?.length ? { opts: x.opts.filter((o) => o) } : {}) })),
-            qty: d.qty || 1, starred: !!f.get('starred'), groupGift: !!f.get('groupGift'), note: f.get('note').trim(),
+            qty: d.qty || 1, starred: api.prioOf(d) === 'high', low: api.prioOf(d) === 'low', groupGift: !!f.get('groupGift'), note: f.get('note').trim(),
             ...(d.bundle ? { bundle: d.bundle } : {}),
           };
           if (!data.title) throw new Error('Skriv ett namn');

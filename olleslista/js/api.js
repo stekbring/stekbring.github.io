@@ -156,6 +156,9 @@ export function watchMyLists(cb) {
   return db.watchQuery('lists', { where: [['members', 'array-contains', uid()]] }, (docs) =>
     cb(docs.filter((d) => !d.deletedAt).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))));
 }
+// Hur gärna: 'high' = Mest önskad (stjärna), 'normal' = Önskad, 'low' = Bonus (kul om det blir)
+export const prioOf = (it) => (it?.starred ? 'high' : it?.low ? 'low' : 'normal');
+export const PRIO = { high: 'Mest önskad', normal: 'Önskad', low: 'Bonus' };
 export const isMember = (list) => !!list && !!uid() && (list.members || []).includes(uid());
 export const isOwner = (list) => !!list && list.owner === uid();
 export const canView = (list) => !!list && (list.visibility !== 'private' || isMember(list) || (list.viewers || []).includes(uid()));
@@ -163,7 +166,7 @@ export const canView = (list) => !!list && (list.visibility !== 'private' || isM
 // ── önskningar ──
 export const watchItems = (listId, cb, err) => db.watchQuery('lists/' + listId + '/items', {}, cb, err);
 export function blankItem() {
-  return { title: '', image: null, images: [], imgFit: 'contain', links: [], price: null, currency: 'SEK', fields: [], qty: 1, starred: false, groupGift: false, note: '', status: 'open', linkCheck: null };
+  return { title: '', image: null, images: [], imgFit: 'contain', links: [], price: null, currency: 'SEK', fields: [], qty: 1, starred: false, low: false, groupGift: false, note: '', status: 'open', linkCheck: null };
 }
 export async function addItem(list, data, { silent = false } = {}) {
   const id = db.newId();
@@ -204,7 +207,7 @@ export function cleanCopy(item) {
 }
 export async function copyItemTo(item, toList) { return addItem(toList, cleanCopy(item)); }
 export async function moveItem(fromListId, item, toList) {
-  await addItem(toList, { ...cleanCopy(item), note: item.note || '', starred: !!item.starred }, { silent: true });
+  await addItem(toList, { ...cleanCopy(item), note: item.note || '', starred: !!item.starred, low: !!item.low }, { silent: true });
   await db.del(`lists/${fromListId}/items/${item.id}`);
   await db.update('lists/' + fromListId, { itemCount: F.inc(item.status === 'open' && !item.deletedAt ? -1 : 0) });
 }

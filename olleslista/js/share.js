@@ -164,7 +164,7 @@ export async function noteCanvas(list, items, { withImages = true } = {}) {
     g.textAlign = 'right'; g.fillText(price, W - pad, ty); g.textAlign = 'left';
     const nw = g.measureText(name).width;
     g.setLineDash([2, 8]); g.strokeStyle = '#a89f90'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x + nw + 14, ty - 6); g.lineTo(W - pad - pw - 14, ty - 6); g.stroke(); g.setLineDash([]);
-    const vars = [(it.fields || []).filter((f) => f.v).map((f) => f.v).join(', '), it.starred ? '★ önskar mest' : '', it.links?.[0]?.store || ''].filter(Boolean).join(' · ');
+    const vars = [(it.fields || []).filter((f) => f.v).map((f) => f.v).join(', '), it.starred ? '★ önskar mest' : it.low ? 'bonus' : '', it.links?.[0]?.store || ''].filter(Boolean).join(' · ');
     if (vars) { g.font = 'italic 25px "Tinos", "Times New Roman", serif'; g.fillStyle = '#6a6257'; g.fillText(vars, x, ty + 36); }
     g.strokeStyle = '#e2dbcd'; g.lineWidth = 1.5; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(pad, y + rowH); g.lineTo(W - pad, y + rowH); g.stroke(); g.setLineDash([]);
     y += rowH;
@@ -204,7 +204,7 @@ export async function exportPdf(list, items, { withImages = true } = {}) {
     const url = it.links?.[0]?.url;
     if (url) doc.textWithLink(title, x, y + 5, { url }); else doc.text(title, x, y + 5);
     doc.text(price, W - M, y + 5, { align: 'right' });
-    const vars = [(it.fields || []).filter((f) => f.v).map((f) => (f.k ? f.k + ': ' : '') + f.v).join(', '), it.starred ? 'önskar mest' : ''].filter(Boolean).join(' · ');
+    const vars = [(it.fields || []).filter((f) => f.v).map((f) => (f.k ? f.k + ': ' : '') + f.v).join(', '), it.starred ? 'önskar mest' : it.low ? 'bonus' : ''].filter(Boolean).join(' · ');
     doc.setFont('times', 'italic'); doc.setFontSize(10); doc.setTextColor(100);
     if (vars) doc.text(doc.splitTextToSize(vars, W - M - x)[0], x, y + 10.5);
     if (url) { doc.setTextColor(40, 70, 120); doc.setFont('times', 'normal'); doc.setFontSize(8.5); doc.textWithLink(doc.splitTextToSize(url.replace(/^https?:\/\/(www\.)?/, ''), W - M - x)[0], x, y + (vars ? 15 : 10.5), { url }); }
@@ -226,7 +226,7 @@ export async function printList(list, items, { withImages = true } = {}) {
   const srcs = withImages ? await Promise.all(items.map((it) => api.resolveImg(it.image).catch(() => null))) : [];
   root.innerHTML = `<div class="pnote"><h1>Önskelista</h1><div class="sub">${esc(list.title)} · ${esc(list.forOther || list.ownerName || '')}</div>
     ${items.map((it, i) => `<div class="pl">${withImages && srcs[i] ? `<img src="${esc(srcs[i])}" alt="" referrerpolicy="no-referrer">` : ''}<div class="m"><div class="n">${esc(it.title)}</div>
-      <div class="v">${esc([(it.fields || []).filter((f) => f.v).map((f) => (f.k ? f.k + ': ' : '') + f.v).join(', '), it.starred ? 'önskar mest' : ''].filter(Boolean).join(' · '))}</div>
+      <div class="v">${esc([(it.fields || []).filter((f) => f.v).map((f) => (f.k ? f.k + ': ' : '') + f.v).join(', '), it.starred ? 'önskar mest' : it.low ? 'bonus' : ''].filter(Boolean).join(' · '))}</div>
       ${it.links?.[0]?.url ? `<div class="u"><a href="${esc(it.links[0].url)}">${esc(it.links[0].url)}</a></div>` : ''}</div><div class="pr">${it.price != null ? fmtPrice(it.price, it.currency) : ''}</div></div>`).join('')}
     <div class="foot">${qrSvg(api.shareUrl(list))}<div><i>Skanna för bilder och länkar – och för att reservera.</i><br>${esc(api.shareUrl(list))}</div></div></div>`;
   await new Promise((r) => setTimeout(r, 300));
