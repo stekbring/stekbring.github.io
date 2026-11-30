@@ -18,7 +18,7 @@ const SETTINGS = {
   ALLOWED_ORIGINS: ['https://stekbring.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765'],
 };
 
-const WORKER_VERSION = 4; // höjs när appen behöver en ny worker
+const WORKER_VERSION = 5; // höjs när appen behöver en ny worker
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const PAGE_HEADERS = {
   'user-agent': UA,
@@ -40,12 +40,17 @@ export default {
     try {
       if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request, cfg);
       if (path.startsWith('/api/')) {
-        if (path === '/api/version') return cors(json({ v: WORKER_VERSION }), request, cfg);
+        if (path === '/api/version') return cors(json({ v: WORKER_VERSION, ai: !!(env.AI_PROVIDER && env.AI_API_KEY) }), request, cfg);
         if (path === '/api/img') return await imgProxy(url.searchParams.get('u'), request, cfg);
         const origin = request.headers.get('origin');
         if (origin && !cfg.origins.includes(origin)) return json({ error: 'Otillåten adress' }, 403);
         let out;
-        if (path === '/api/fetch') out = await apiFetch(url.searchParams.get('url'));
+        if (path === '/api/vision') {
+          // kostar pengar: bara från appens egna adresser och bara POST
+          if (request.method !== 'POST' || !cfg.origins.includes(origin)) return cors(json({ error: 'Otillåten' }, 403), request, cfg);
+          out = await apiVision(request, env);
+        }
+        else if (path === '/api/fetch') out = await apiFetch(url.searchParams.get('url'));
         else if (path === '/api/check') out = await apiCheck(url.searchParams.get('url'));
         else if (path === '/api/import') out = await apiImport(url.searchParams.get('url'));
         else return cors(json({ error: 'Finns inte' }, 404), request, cfg);
@@ -73,7 +78,7 @@ function cors(res, request, cfg) {
   const origin = request.headers.get('origin');
   const h = new Headers(res.headers);
   h.set('access-control-allow-origin', origin && cfg.origins.includes(origin) ? origin : '*');
-  h.set('access-control-allow-methods', 'GET, OPTIONS');
+  h.set('access-control-allow-methods', 'GET, POST, OPTIONS');
   h.set('access-control-allow-headers', 'content-type, accept');
   h.set('vary', 'origin');
   return new Response(res.body, { status: res.status, headers: h });
@@ -481,6 +486,51 @@ async function apiImport(raw) {
   }
   for (const n of ldNodes(html)) if (isType(n, 'Product') || isType(n, 'ListItem')) add({ title: n.name || n.item?.name, url: n.url || n.item?.url, image: n.image || n.item?.image, price: offerOf(n.offers).price });
   return { items: items.slice(0, 300), title: clean((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') };
+}
+
+// ── AI läser en skärmdump av en kundvagn ──
+// Ställs in i Cloudflare (Settings → Variables and Secrets):
+//   AI_PROVIDER = anthropic eller openai, AI_API_KEY = nyckeln (som Secret), AI_MODEL = valfri modell
+const VISION_PROMPT = 'Det här är en skärmdump av en kundvagn i en webbutik. Svara ENDAST med JSON på formen {"store":"butikens namn eller domän om det syns, annars tom sträng","items":[{"title":"produktens fullständiga namn","qty":antal som heltal,"price":styckpris som tal utan valuta,"currency":"SEK, EUR eller liknande","url":"produktlänk om den syns, annars tom sträng"}]}. Ta inte med frakt, rabatter, moms eller summor.';
+async function apiVision(request, env) {
+  const provider = String(env.AI_PROVIDER || '').toLowerCase();
+  const key = env.AI_API_KEY;
+  if (!provider || !key) throw new Error('AI är inte inställd i workern');
+  const body = await request.json().catch(() => ({}));
+  const m = String(body.image || '').match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw new Error('Ogiltig bild');
+  if (m[2].length > 6_000_000) throw new Error('Bilden är för stor');
+  let text = '';
+  if (provider === 'anthropic') {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: env.AI_MODEL || 'claude-haiku-5-5', max_tokens: 3000, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } }, { type: 'text', text: VISION_PROMPT }] }] }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error('AI: ' + (j.error?.message || r.status));
+    text = (j.content || []).map((c) => c.text || '').join('');
+  } else if (provider === 'openai') {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: env.AI_MODEL || 'gpt-4o-mini', response_format: { type: 'json_object' }, messages: [{ role: 'user', content: [{ type: 'text', text: VISION_PROMPT }, { type: 'image_url', image_url: { url: body.image } }] }] }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error('AI: ' + (j.error?.message || r.status));
+    text = j.choices?.[0]?.message?.content || '';
+  } else throw new Error('Okänd AI_PROVIDER (anthropic eller openai)');
+  let data = {};
+  try { data = JSON.parse((text.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch { throw new Error('AI:n svarade inte med varor'); }
+  const items = (data.items || []).map((x) => ({
+    title: clean(x.title).slice(0, 200),
+    qty: Math.max(1, Math.min(99, parseInt(x.qty, 10) || 1)),
+    price: parsePrice(x.price),
+    currency: String(x.currency || 'SEK').toUpperCase().slice(0, 3),
+    url: /^https?:\/\//.test(x.url || '') ? x.url : null,
+    image: null,
+  })).filter((x) => x.title);
+  return { items, store: clean(data.store || '') };
 }
 
 // ── bildproxy ──

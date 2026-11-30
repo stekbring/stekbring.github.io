@@ -437,6 +437,14 @@ export async function fetchProduct(url) {
   return { ok: true, url, title: slug ? slug[0].toUpperCase() + slug.slice(1) : hostOf(url), store: hostOf(url), images: [], image: null, price: null, currency: 'SEK', options, guessed: true };
 }
 export const checkLink = (url) => worker('/api/check', { url });
+// skärmdump av en kundvagn → varor, via AI:n i workern (kräver AI_PROVIDER + AI_API_KEY där)
+export async function visionCart(image) {
+  if (!CONFIG.workerUrl) throw new Error('NO_WORKER');
+  const res = await fetch(CONFIG.workerUrl + '/api/vision', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ image }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.error) throw new Error(j.error || 'Fel ' + res.status);
+  return j;
+}
 export const importList = (url) => worker('/api/import', { url });
 
 // ── delningslänkar ──

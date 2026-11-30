@@ -4,10 +4,14 @@ import * as fb from '../vendor/firebase.js';
 export async function create(config) {
   const app = fb.initializeApp(config);
   let fs;
+  // Chrome, Firefox och Edge på iPhone/iPad klarar inte Firestores lokala cache (IndexedDB) och strömmande anslutning:
+  // listor och bilder laddas aldrig. Där körs databasen utan lokal cache och med vanlig long polling.
+  const iosOther = /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
+  const base = { ignoreUndefinedProperties: true, ...(iosOther ? { experimentalForceLongPolling: true } : {}) };
   try {
-    fs = fb.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
+    fs = iosOther ? fb.initializeFirestore(app, base) : fb.initializeFirestore(app, { ...base, localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
   } catch {
-    fs = fb.initializeFirestore(app, { ignoreUndefinedProperties: true });
+    fs = fb.initializeFirestore(app, base);
   }
   const a = fb.getAuth(app);
   a.languageCode = 'sv';

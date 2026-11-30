@@ -29,6 +29,11 @@ export const CONFIG = {
   //  'worker' = workers.dev/l/KOD – ett steg extra, men förhandsvisningen visar listans namn och omslag
   shareVia: 'app',
 
+  // Skärmdumpar av kundvagnar:
+  //  'ocr' = gratis textigenkänning i webbläsaren (du rättar det som blir fel)
+  //  'ai'  = AI:n i workern läser bilden (sätt AI_PROVIDER och AI_API_KEY i Cloudflare, se README) – textigenkänning som reserv
+  cartReader: 'ocr',
+
   // Vilka inloggningssätt som visas
   login: {
     google: true,
