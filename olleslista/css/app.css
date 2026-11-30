@@ -435,11 +435,18 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 .help h3 { font-size: 26px; margin: 22px 0 8px; }
 .help ol { padding-left: 22px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .help code { font-size: 13px; background: var(--tile); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
-.sortable-ghost { opacity: .35; }
-.sortable-chosen { transform: scale(1.03); box-shadow: var(--shadow); }
-.drag-handle { position: absolute; top: 8px; right: 8px; z-index: 4; width: 34px; height: 34px; border-radius: 17px; background: var(--card); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); cursor: grab; touch-action: none; }
-.reorder .card { animation: wiggle .3s ease-in-out infinite alternate; }
+/* ändra ordning */
+.reorder .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; animation: wiggle .3s ease-in-out infinite alternate; }
 .reorder .card:nth-child(2n) { animation-delay: -.15s; }
+.reorder.dragging .card { animation: none; }
+.reorder .card img { -webkit-user-drag: none; pointer-events: none; }
+.drag-bar { touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; margin: 0 10px 10px; border-radius: 12px; border: 1px dashed var(--line2); color: var(--mute); font-size: 14px; background: var(--tile); }
+/* platsen där kortet hamnar: en streckad ram */
+.sortable-ghost { animation: none !important; background: transparent !important; box-shadow: none !important; outline: 2px dashed var(--ink); outline-offset: -2px; border-radius: var(--r); }
+.sortable-ghost > * { visibility: hidden; }
+/* kortet man håller i */
+.sortable-drag, .sortable-fallback { opacity: 1 !important; transform: rotate(2deg) scale(1.04); box-shadow: 0 24px 50px -16px rgba(0, 0, 0, .55); animation: none !important; z-index: 1000; }
+.sortable-chosen { animation: none; }
 
 /* ── toasts ── */
 .toasts { position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 400; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: 92vw; }

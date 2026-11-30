@@ -363,15 +363,25 @@ export function listView(container, listId, { owner, params }) {
     if (st.reorder && curLayout() === 'note') await api.updateList(listId, { 'theme.layout': 'grid' });
     if (!st.reorder) { sortable?.destroy(); sortable = null; }
     renderToolbar(); renderItems();
-    if (st.reorder) toast('Dra korten för att ändra ordning');
+    if (st.reorder) toast('Dra i "Dra" på kortet för att flytta det');
   }
   async function enableSortable(box) {
     const { default: Sortable } = await import('../vendor/sortable.js');
     const grid = box.firstElementChild;
     sortable?.destroy();
     sortable = Sortable.create(grid, {
-      animation: 220, handle: '.drag-handle', ghostClass: 'sortable-ghost', chosenClass: 'sortable-chosen',
-      onEnd: () => api.reorder(listId, $$('[data-id]', grid).map((a) => a.dataset.id)).catch(errorToast),
+      animation: 200,
+      // dra i remsan "Dra" längst ned på kortet – resten av kortet scrollar som vanligt
+      handle: '.drag-bar',
+      forceFallback: true, fallbackOnBody: true,
+      ghostClass: 'sortable-ghost', chosenClass: 'sortable-chosen', dragClass: 'sortable-drag',
+      scroll: true, scrollSensitivity: 90, scrollSpeed: 14, bubbleScroll: true,
+      onChoose: () => { navigator.vibrate?.(12); },
+      onStart: () => grid.classList.add('dragging'),
+      onEnd: () => {
+        grid.classList.remove('dragging');
+        api.reorder(listId, $$('[data-id]', grid).map((a) => a.dataset.id)).catch(errorToast);
+      },
     });
   }
 
@@ -437,13 +447,14 @@ export function cardHtml(it, i, c, reorder = false) {
   const r = c.resOf(it);
   const store = c.show.store !== false ? it.links?.[0]?.store || '' : '';
   const price = c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : '';
-  return `<a class="card" href="#/l/${c.list.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}" aria-label="${esc(it.title)}">
-    ${reorder ? `<span class="drag-handle" aria-hidden="true">${icon('drag', 16)}</span>` : ''}
+  // i "ändra ordning" är kortet ingen länk (annars visar telefonen länkförhandsvisning när man håller inne)
+  const tag = reorder ? 'div' : 'a';
+  return `<${tag} class="card" ${reorder ? '' : `href="#/l/${c.list.id}?item=${it.id}"`} data-id="${it.id}" style="--i:${Math.min(i, 14)}" aria-label="${esc(it.title)}">
     <div class="img">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}${pills(it, c, r)}${overlay(it, c, r)}</div>
     <div class="body"><div class="t">${esc(it.title)}</div>${tagsHtml(it, c)}${progressHtml(it, r)}
       ${price || store ? `<div class="row" style="justify-content:space-between;align-items:baseline;gap:6px"><span class="p">${price}</span><span class="s">${esc(store)}</span></div>` : ''}
       ${c.show.note !== false && it.note && c.display === 'text' ? `<div class="small muted" style="font-style:italic">${esc(it.note)}</div>` : ''}
-    </div></a>`;
+    </div>${reorder ? `<div class="drag-bar" aria-hidden="true">${icon('drag', 18)}<span>Dra</span></div>` : ''}</${tag}>`;
 }
 export function rowHtml(it, i, c, archived = false) {
   const r = c.resOf(it);
