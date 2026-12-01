@@ -33,9 +33,10 @@ async function loadItems(list) {
 
 // ── dela-ark för lista ──
 export function openShareList(list) {
+  let off = null;
   const url = api.shareUrl(list);
   const owner = (list.forOther || list.ownerName || '');
-  const title = `${list.title} – ${genitive(owner.split(' ')[0])} önskelista`;
+  const title = `${list.title} – ${genitive(owner.split(' ')[0])} ${api.isBuy(list) ? 'inköpslista' : 'önskelista'}`;
   const acc = list.theme?.accent || list.coverColor || '#24453a';
   openSheet({
     title: 'Dela listan',
@@ -61,27 +62,81 @@ export function openShareList(list) {
         </div>
         <label class="switch" style="margin-top:8px"><span class="small">Ta med bilder på lappen</span><input type="checkbox" data-withimg checked></label>
       </div>`,
+    // iPhone kräver att delning, utskrift och kopiering startar direkt när man trycker.
+    // Därför hämtas listan och bilden förbereds redan när arket öppnas.
     onMount(el) {
+      let items = null, img = null, imgJob = null, printReady = null;
+      const withImg = () => $('[data-withimg]', el).checked;
+      const prepare = () => {
+        img = null;
+        const opt = withImg();
+        imgJob = (async () => {
+          const canvas = await noteCanvas(list, items, { withImages: opt });
+          const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+          if (opt === withImg()) img = blob;
+          return blob;
+        })();
+        imgJob.catch(() => {});
+        printReady = buildPrint(list, items, { withImages: opt }).catch(() => null);
+      };
+      off = api.watchItems(list.id, (all) => { items = openSorted(all); prepare(); });
+      $('[data-withimg]', el).onchange = () => items && prepare();
+      const need = async () => items || (items = await loadItems(list));
+
       $('[data-copy]', el).onclick = () => copyText(url, 'Länken är kopierad');
       $('[data-native]', el).onclick = () => shareNative({ title, text: `${title}`, url });
       $('[data-qrdl]', el).onclick = () => download(qrCanvas(url, 900).toDataURL('image/png'), `qr-${slug(list.title)}.png`);
-      const withImg = () => $('[data-withimg]', el).checked;
-      $('[data-img]', el).onclick = async (e) => run(e, async () => {
-        const items = await loadItems(list);
-        const canvas = await noteCanvas(list, items, { withImages: withImg() });
-        const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
-        const file = new File([blob], `onskelista-${slug(list.title)}.png`, { type: 'image/png' });
-        if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title }); return; } catch (err) { if (err.name === 'AbortError') return; } }
-        download(URL.createObjectURL(blob), file.name);
-      });
-      $('[data-pdf]', el).onclick = (e) => run(e, async () => exportPdf(list, await loadItems(list), { withImages: withImg() }));
-      $('[data-print]', el).onclick = async () => printList(list, await loadItems(list), { withImages: withImg() });
+      const fileName = `${api.isBuy(list) ? 'inkopslista' : 'onskelista'}-${slug(list.title)}.png`;
+      $('[data-img]', el).onclick = (e) => {
+        if (img) return shareImage(img, fileName, title);
+        const b = e.currentTarget, label = b.innerHTML;
+        b.disabled = true; b.innerHTML = `${icon('image', 20)} Förbereder…`;
+        (imgJob || need().then(() => (prepare(), imgJob)))
+          .then((blob) => showImage(blob, fileName, title)) // nytt tryck i förhandsvisningen ger iPhone tillåtelse att dela
+          .catch(errorToast)
+          .finally(() => { b.disabled = false; b.innerHTML = label; });
+      };
+      $('[data-pdf]', el).onclick = (e) => run(e, async () => exportPdf(list, await need(), { withImages: withImg() }));
+      $('[data-print]', el).onclick = (e) => {
+        // hemskärmsappar på iPhone kan inte skriva ut – där blir det en PDF som kan skrivas ut från delningsmenyn
+        if (navigator.standalone) return run(e, async () => exportPdf(list, await need(), { withImages: withImg() }));
+        if (printReady && $('#print-root').dataset.ready === '1') { window.print(); return; }
+        run(e, async () => { await buildPrint(list, await need(), { withImages: withImg() }); window.print(); });
+      };
       $('[data-text]', el).onclick = async () => {
-        const items = await loadItems(list);
-        const txt = `${title}\n\n` + items.map((it) => `• ${it.title}${(it.fields || []).filter((f) => f.v).length ? ' (' + it.fields.filter((f) => f.v).map((f) => f.v).join(', ') + ')' : ''}${it.price != null ? ' – ' + priceText(it.price, it.currency) : ''}${it.links?.[0]?.url ? '\n  ' + it.links[0].url : ''}`).join('\n') + `\n\nReservera här: ${url}`;
-        copyText(txt, 'Listan är kopierad som text');
+        const txt = (its) => `${title}\n\n` + its.map((it) => `• ${it.title}${(it.fields || []).filter((f) => f.v).length ? ' (' + it.fields.filter((f) => f.v).map((f) => f.v).join(', ') + ')' : ''}${it.price != null ? ' – ' + priceText(it.price, it.currency) : ''}${it.links?.[0]?.url ? '\n  ' + it.links[0].url : ''}`).join('\n') + `\n\n${api.isBuy(list) ? 'Listan' : 'Reservera här'}: ${url}`;
+        copyText(txt(items || (await need())), 'Listan är kopierad som text');
       };
     },
+    onClose() { off?.(); },
+  });
+}
+const openSorted = (all) => all.filter((i) => !i.deletedAt && i.status === 'open').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+const touch = () => matchMedia('(pointer: coarse)').matches;
+function shareImage(blob, name, title) {
+  const file = new File([blob], name, { type: 'image/png' });
+  if (touch() && navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file], title }).catch((err) => { if (err.name !== 'AbortError') showImage(blob, name, title); });
+    return;
+  }
+  if (touch()) return showImage(blob, name, title);
+  download(URL.createObjectURL(blob), name);
+}
+function showImage(blob, name, title) {
+  const src = URL.createObjectURL(blob);
+  openSheet({
+    title: 'Önskelapp',
+    html: `<img src="${src}" alt="${esc(title)}" style="width:100%;border-radius:14px;border:1px solid var(--line2);display:block">
+      <p class="small muted center" style="margin:10px 0">Håll fingret på bilden för att spara eller dela den.</p>
+      <div class="row-btns"><button class="btn" data-dl>${icon('download', 18)} Ladda ner</button>${navigator.share ? `<button class="btn primary" data-sh>${icon('share', 18)} Dela…</button>` : ''}</div>`,
+    onMount(el) {
+      $('[data-dl]', el).onclick = () => download(src, name);
+      $('[data-sh]', el)?.addEventListener('click', () => {
+        const file = new File([blob], name, { type: 'image/png' });
+        navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], title } : { title, url: src }).catch((e) => { if (e.name !== 'AbortError') errorToast(e); });
+      });
+    },
+    onClose() { setTimeout(() => URL.revokeObjectURL(src), 60000); },
   });
 }
 async function run(e, fn) {
@@ -136,7 +191,7 @@ export async function noteCanvas(list, items, { withImages = true } = {}) {
   g.fillStyle = '#fbf8f2'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#1d1b18'; g.textAlign = 'center';
   g.font = 'italic 104px "Instrument Serif", "Times New Roman", serif';
-  g.fillText('Önskelista', W / 2, 190);
+  g.fillText(api.isBuy(list) ? 'Inköpslista' : 'Önskelista', W / 2, 190);
   g.font = '26px "Tinos", "Times New Roman", serif'; g.fillStyle = '#6a6257';
   const sub = `${list.title} · ${list.forOther || (list.ownerName || '').split(' ')[0]}`.toUpperCase();
   g.letterSpacing = '6px'; g.fillText(sub, W / 2, 250); g.letterSpacing = '0px';
@@ -221,14 +276,19 @@ export async function exportPdf(list, items, { withImages = true } = {}) {
   doc.save(`onskelista-${slug(list.title)}.pdf`);
 }
 
-export async function printList(list, items, { withImages = true } = {}) {
+export async function printList(list, items, opts) {
+  await buildPrint(list, items, opts);
+  window.print();
+}
+export async function buildPrint(list, items, { withImages = true } = {}) {
   const root = document.getElementById('print-root');
+  root.dataset.ready = '0';
   const srcs = withImages ? await Promise.all(items.map((it) => api.resolveImg(it.image).catch(() => null))) : [];
-  root.innerHTML = `<div class="pnote"><h1>Önskelista</h1><div class="sub">${esc(list.title)} · ${esc(list.forOther || list.ownerName || '')}</div>
+  root.innerHTML = `<div class="pnote"><h1>${api.isBuy(list) ? 'Inköpslista' : 'Önskelista'}</h1><div class="sub">${esc(list.title)} · ${esc(list.forOther || list.ownerName || '')}</div>
     ${items.map((it, i) => `<div class="pl">${withImages && srcs[i] ? `<img src="${esc(srcs[i])}" alt="" referrerpolicy="no-referrer">` : ''}<div class="m"><div class="n">${esc(it.title)}</div>
       <div class="v">${esc([(it.fields || []).filter((f) => f.v).map((f) => (f.k ? f.k + ': ' : '') + f.v).join(', '), it.starred ? 'önskar mest' : it.low ? 'bonus' : ''].filter(Boolean).join(' · '))}</div>
       ${it.links?.[0]?.url ? `<div class="u"><a href="${esc(it.links[0].url)}">${esc(it.links[0].url)}</a></div>` : ''}</div><div class="pr">${it.price != null ? fmtPrice(it.price, it.currency) : ''}</div></div>`).join('')}
     <div class="foot">${qrSvg(api.shareUrl(list))}<div><i>Skanna för bilder och länkar – och för att reservera.</i><br>${esc(api.shareUrl(list))}</div></div></div>`;
-  await new Promise((r) => setTimeout(r, 300));
-  window.print();
+  await Promise.all([...root.querySelectorAll('img')].map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; setTimeout(r, 6000); }))));
+  root.dataset.ready = '1';
 }

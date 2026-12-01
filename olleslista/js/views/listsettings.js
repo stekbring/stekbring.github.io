@@ -154,10 +154,21 @@ export function openListSettings(list) {
           try { const p = await api.inviteByCode(l, c, 'viewer'); toast(p.name + ' kan nu se listan'); } catch (e) { errorToast(e); }
         });
       });
-      unsubF = api.watchFollowers(list.id, (f) => {
+      const watchF = () => {
+        unsubF?.();
+        let got = false;
+        const t = setTimeout(() => {
+          if (got || !el.isConnected) return;
+          $('[data-followers]', el).innerHTML = `<p class="muted small" style="margin:0">Kunde inte hämta följarna just nu.</p><button type="button" class="btn sm ghost" data-retryf style="align-self:flex-start">${icon('refresh', 15)} Försök igen</button>`;
+          $('[data-retryf]', el).onclick = () => { $('[data-followers]', el).innerHTML = '<p class="muted small">Laddar…</p>'; watchF(); };
+        }, 8000);
+        unsubF = api.watchFollowers(list.id, (f) => { got = true; clearTimeout(t); showF(f); });
+      };
+      const showF = (f) => {
         $('[data-followers]', el).innerHTML = f.length ? f.map((x) => `<div class="row">${avatarHtml(x.name, null, 34)}<span class="grow">${esc(x.name)}</span><button class="btn sm ghost" data-unf="${x.id}">Ta bort</button></div>`).join('') : '<p class="muted small" style="margin:0">Ingen följer listan än.</p>';
         $$('[data-unf]', el).forEach((b) => (b.onclick = async () => { if (await confirmBox({ title: 'Ta bort följare?', text: 'Personen kan fortfarande se listan om den har länken.', ok: 'Ta bort' })) api.removeFollower(list.id, b.dataset.unf).catch(errorToast); }));
-      });
+      };
+      watchF();
       $('[data-invite]', el).onclick = async () => {
         const c = await promptBox({ title: 'Bjud in', label: 'Personens profilkod', placeholder: 't.ex. K7PQ2M', ok: 'Bjud in', text: 'Personen får en inbjudan under Följer och kan sedan lägga till önskningar.' });
         if (!c) return;

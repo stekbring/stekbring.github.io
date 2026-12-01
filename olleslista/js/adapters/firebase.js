@@ -8,8 +8,11 @@ export async function create(config) {
   // listor och bilder laddas aldrig. Där körs databasen utan lokal cache och med vanlig long polling.
   const iosOther = /CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
   const base = { ignoreUndefinedProperties: true, ...(iosOther ? { experimentalForceLongPolling: true } : {}) };
+  // Safari på iPhone/iPad pausar flikar i bakgrunden. Med cache delad mellan flikar kan en pausad flik
+  // låsa den, och då får nya frågor aldrig svar. Där används en cache per flik.
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   try {
-    fs = iosOther ? fb.initializeFirestore(app, base) : fb.initializeFirestore(app, { ...base, localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
+    fs = iosOther ? fb.initializeFirestore(app, base) : fb.initializeFirestore(app, { ...base, localCache: ios ? fb.persistentLocalCache() : fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
   } catch {
     fs = fb.initializeFirestore(app, base);
   }

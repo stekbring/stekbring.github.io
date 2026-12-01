@@ -5,7 +5,7 @@ import { $, $$, esc, icon, toast, errorToast, imgTag, hydrate, fmtPrice, priceHt
 import { requireLogin, loginSheet } from './auth.js';
 import { openItem, openEditor, chooseList } from './item.js';
 import { openListSettings, newListSheet } from './listsettings.js';
-import { openShareList, qrSvg, printList } from '../share.js';
+import { openShareList, qrSvg, printList, exportPdf } from '../share.js';
 
 export const logos = (s = 30) => `<img class="logo light" src="icons/logo-light.png" alt="" width="${s}" height="${s}"><img class="logo dark" src="icons/logo-dark.png" alt="" width="${s}" height="${s}">`;
 const brand = () => `<a class="brand" href="#/">${logos()}<b>Olles lista</b></a>`;
@@ -278,7 +278,7 @@ export function listView(container, listId, { owner, params }) {
       '-',
       { icon: 'settings', label: 'Inställningar och utseende', run: () => openListSettings(st.list) },
       { icon: 'share', label: 'Dela', run: () => openShareList(st.list) },
-      { icon: 'print', label: 'Skriv ut', run: () => printList(st.list, openItems()) },
+      { icon: 'print', label: 'Skriv ut', run: () => (navigator.standalone ? exportPdf(st.list, openItems()) : printList(st.list, openItems())).catch(errorToast) },
       { icon: 'trash', label: 'Papperskorgen', run: () => go('#/papperskorg') },
     ]));
   }
