@@ -520,3 +520,20 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.4; }
 /* guide för att lägga en hel kundvagn hos butiken */
 .cart-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
 .cart-code { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--tile); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+
+/* inköpslista */
+.kind-seg button { flex: 1; justify-content: center; }
+.buy-check { position: absolute; right: 8px; top: 8px; z-index: 3; width: 38px; height: 38px; border-radius: 19px; border: 1.5px solid var(--line2); background: var(--card); color: var(--mute); display: grid; place-items: center; padding: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); transition: transform .2s var(--spring), background .2s, color .2s; }
+.buy-check:hover, .buy-check:active { background: var(--ink); color: var(--bg); transform: scale(1.06); }
+.buy-check.inline { position: static; width: 32px; height: 32px; box-shadow: none; }
+.card:has(.buy-check) .pill.warn { top: 52px; }
+.listcard .li-cart { display: grid; place-items: center; width: 58px; height: 58px; opacity: .85; color: var(--oc, var(--onacc)); }
+.bob-cart { display: grid; place-items: center; opacity: .9; }
+.pill.drop { left: 8px; bottom: 8px; background: var(--ok); color: var(--bg); }
+.pill.watch { left: 8px; bottom: 8px; width: 26px; padding: 0; justify-content: center; background: var(--card); color: var(--ink); border: 1px solid var(--line2); }
+.watch-box { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line2); border-radius: 16px; background: var(--card); }
+.watch-box .wi { width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--tile); color: var(--mute); flex: none; }
+.watch-box.on .wi { background: var(--acc); color: var(--onacc); }
+.notify-ch { border: 1px solid var(--line2); border-radius: 16px; padding: 12px 14px; background: var(--card); }
+.notify-ch .switch { margin: 0; }
+.notify-ch .more { margin-top: 10px; }

@@ -20,20 +20,29 @@ export function newListSheet() {
     openSheet({
       title: 'Ny lista', cls: 'small',
       html: `<form class="stack">
+        <div class="seg kind-seg" data-kind><button type="button" data-v="wish" aria-pressed="true">${icon('gift', 16)} Önskelista</button><button type="button" data-v="buy" aria-pressed="false">${icon('cart', 16)} Inköpslista</button></div>
+        <p class="small muted" data-kindhelp style="margin:0">Dela med andra som reserverar det de köper.</p>
         <label class="field"><span>Namn</span><input class="input" name="title" placeholder="t.ex. Jul 2026" required autofocus></label>
-        <label class="field"><span>Datum (valfritt – visar nedräkning och påminner följare)</span><input class="input" type="date" name="date"></label>
-        <label class="field"><span>Gör du listan åt någon annan? (valfritt)</span><input class="input" name="forOther" placeholder="t.ex. Lilla Elsa"></label>
+        <label class="field" data-wishonly><span>Datum (valfritt – visar nedräkning och påminner följare)</span><input class="input" type="date" name="date"></label>
+        <label class="field" data-wishonly><span>Gör du listan åt någon annan? (valfritt)</span><input class="input" name="forOther" placeholder="t.ex. Lilla Elsa"></label>
         <div class="field"><span>Färg</span><div class="swatches">${api.ACCENTS.map((c, i) => `<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-pressed="${i === 0}" aria-label="Färg ${c}"></button>`).join('')}</div></div>
         <div class="row-btns"><button type="button" class="btn ghost" data-close>Avbryt</button><button class="btn primary">${icon('plus', 18)} Skapa</button></div></form>`,
       onMount(el, close) {
-        let accent = api.ACCENTS[0];
+        let accent = api.ACCENTS[0], kind = 'wish';
+        $$('[data-kind] button', el).forEach((b) => (b.onclick = () => {
+          kind = b.dataset.v;
+          $$('[data-kind] button', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
+          $$('[data-wishonly]', el).forEach((x) => (x.hidden = kind === 'buy'));
+          $('[data-kindhelp]', el).textContent = kind === 'buy' ? 'Din egen lista över saker att köpa – privat, med totalsumma, prisbevakning och bocka av när det är köpt.' : 'Dela med andra som reserverar det de köper.';
+          $('[name=title]', el).placeholder = kind === 'buy' ? 't.ex. Till verkstaden' : 't.ex. Jul 2026';
+        }));
         $$('[data-c]', el).forEach((b) => (b.onclick = () => { accent = b.dataset.c; $$('[data-c]', el).forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
         $$('[data-close]', el).forEach((b) => (b.onclick = () => close()));
         $('form', el).onsubmit = async (e) => {
           e.preventDefault();
           const f = new FormData(e.target); e.submitter.disabled = true;
           try {
-            created = await api.createList({ title: f.get('title').trim(), date: fromDateInput(f.get('date')), forOther: f.get('forOther').trim() || null, accent });
+            created = await api.createList({ title: f.get('title').trim(), date: kind === 'buy' ? null : fromDateInput(f.get('date')), forOther: kind === 'buy' ? null : f.get('forOther').trim() || null, accent, kind });
             close(); go('#/l/' + created);
           } catch (err) { errorToast(err); e.submitter.disabled = false; }
         };
@@ -51,9 +60,10 @@ export function openListSettings(list) {
     title: 'Listans inställningar', wide: true,
     html: `
     <div class="section stack">
+      <div class="field"><span>Typ av lista</span><div class="seg kind-seg" data-kind><button type="button" data-v="wish" aria-pressed="${!api.isBuy(list)}">${icon('gift', 16)} Önskelista</button><button type="button" data-v="buy" aria-pressed="${api.isBuy(list)}">${icon('cart', 16)} Inköpslista</button></div></div>
       <label class="field"><span>Namn</span><input class="input" data-k="title" value="${esc(list.title)}"></label>
       <label class="field"><span>Beskrivning (visas överst i listan)</span><textarea class="input" data-k="description" rows="2" placeholder="t.ex. Reservera det du köper så blir det inga dubbletter">${esc(list.description || '')}</textarea></label>
-      <label class="field"><span>Datum – nedräkning och påminnelse till följare en vecka innan</span><input class="input" type="date" data-k="date" value="${dateInput(list.date)}"></label>
+      <label class="field" data-wishonly><span>Datum – nedräkning och påminnelse till följare en vecka innan</span><input class="input" type="date" data-k="date" value="${dateInput(list.date)}"></label>
     </div>
     <div class="section"><h3>Omslag</h3>
       <div class="row wrap" data-cover>${coverBox(list)}</div>
@@ -77,7 +87,7 @@ export function openListSettings(list) {
       <p class="small muted" data-vishelp style="margin:0">${VIS_HELP[list.visibility]}</p>
       <div data-viewers></div>
     </div>
-    <div class="section stack"><h3>Reservationer</h3>
+    <div class="section stack" data-wishonly><h3>Reservationer</h3>
       <label class="field"><span>Listan är åt någon annan (t.ex. ett barn) – då ser du vad som är reserverat</span><input class="input" data-k="forOther" value="${esc(list.forOther || '')}" placeholder="Namn, eller tomt om listan är din"></label>
       <label class="field"><span>Avslöja vem som köpte vad efter (valfritt)</span><input class="input" type="date" data-k="revealAt" value="${dateInput(list.revealAt)}"></label>
       <button type="button" class="btn ghost" data-reset>${icon('refresh', 17)} Nollställ alla reservationer</button>
@@ -88,10 +98,17 @@ export function openListSettings(list) {
       <div data-members></div>
       <button type="button" class="btn ghost" data-invite>${icon('users', 17)} Bjud in med profilkod</button>
     </div>
-    <div class="section stack"><h3>Följare</h3><div data-followers class="stack" style="gap:6px"><p class="muted small">Laddar…</p></div></div>
+    <div class="section stack" data-wishonly><h3>Följare</h3><div data-followers class="stack" style="gap:6px"><p class="muted small">Laddar…</p></div></div>
     <div class="section"><button type="button" class="btn danger block" data-del>${icon('trash', 17)} Ta bort listan</button></div>`,
     onMount(el, close) {
       const save = (patch) => api.updateList(list.id, patch).catch(errorToast);
+      const showKind = (k) => $$('[data-wishonly]', el).forEach((x) => (x.hidden = k === 'buy'));
+      showKind(list.kind);
+      $$('[data-kind] button', el).forEach((b) => (b.onclick = () => {
+        $$('[data-kind] button', el).forEach((x) => x.setAttribute('aria-pressed', x === b));
+        showKind(b.dataset.v);
+        save(b.dataset.v === 'buy' ? { kind: 'buy', forOther: null, revealAt: null } : { kind: 'wish' });
+      }));
       const saveText = debounce((k, v) => save({ [k]: v }), 500);
       $$('[data-k]', el).forEach((x) => (x.oninput = x.onchange = () => {
         const k = x.dataset.k;

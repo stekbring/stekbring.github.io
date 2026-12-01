@@ -7,3 +7,11 @@ compatibility_date = "2026-11-01"
 FIREBASE_PROJECT_ID = ""
 FIREBASE_API_KEY = ""
 APP_URL = "https://stekbring.github.io/olleslista/"
+
+# Prisbevakning: skapa KV med `npx wrangler kv namespace create olleslista-pris` och klistra in id:t
+# [[kv_namespaces]]
+# binding = "PRICE_KV"
+# id = ""
+
+[triggers]
+crons = ["17 * * * *"]

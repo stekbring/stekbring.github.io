@@ -7,6 +7,9 @@
 //      /api/import  försöker läsa en GoWish-lista
 //   4. /l/KOD, /p/KOD  korta delningslänkar med bild och rubrik i SMS
 //      /i/ID          bilder som ligger i Firestore (t.ex. listans omslag)
+//   5. Prisbevakning: /api/watch och /api/notify, plus en schemalagd körning
+//      (Cron Trigger) som kollar priserna och skickar notis via e-post (Google Apps Script),
+//      Pushover eller webbappens egna notiser. Kräver KV-bindningen PRICE_KV.
 //
 //  Fyll i de tre värdena nedan (eller som "Variables" i Cloudflare).
 // ─────────────────────────────────────────────────────────────
@@ -18,7 +21,7 @@ const SETTINGS = {
   ALLOWED_ORIGINS: ['https://stekbring.github.io', 'http://localhost:8765', 'http://127.0.0.1:8765'],
 };
 
-const WORKER_VERSION = 5; // höjs när appen behöver en ny worker
+const WORKER_VERSION = 6; // höjs när appen behöver en ny worker
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const PAGE_HEADERS = {
   'user-agent': UA,
@@ -40,11 +43,12 @@ export default {
     try {
       if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request, cfg);
       if (path.startsWith('/api/')) {
-        if (path === '/api/version') return cors(json({ v: WORKER_VERSION, ai: !!(env.AI_PROVIDER && env.AI_API_KEY) }), request, cfg);
+        if (path === '/api/version') return cors(json({ v: WORKER_VERSION, ai: !!(env.AI_PROVIDER && env.AI_API_KEY), watch: !!env.PRICE_KV, mail: !!env.MAIL_SCRIPT_URL, pushover: !!env.PUSHOVER_TOKEN }), request, cfg);
         if (path === '/api/img') return await imgProxy(url.searchParams.get('u'), request, cfg);
         const origin = request.headers.get('origin');
         if (origin && !cfg.origins.includes(origin)) return json({ error: 'Otillåten adress' }, 403);
         let out;
+        if (path === '/api/push-key' || path === '/api/watch' || path.startsWith('/api/notify')) return cors(await apiWatch(path, request, env, cfg), request, cfg);
         if (path === '/api/vision') {
           // kostar pengar: bara från appens egna adresser och bara POST
           if (request.method !== 'POST' || !cfg.origins.includes(origin)) return cors(json({ error: 'Otillåten' }, 403), request, cfg);
@@ -65,10 +69,18 @@ export default {
       return new Response('Finns inte', { status: 404 });
     } catch (e) {
       const body = { error: e.message || 'Fel' };
-      return path.startsWith('/api/') ? cors(json(body, 502), request, cfg) : new Response('Något gick fel: ' + body.error, { status: 500 });
+      return path.startsWith('/api/') ? cors(json(body, e.status || 502), request, cfg) : new Response('Något gick fel: ' + body.error, { status: 500 });
     }
   },
+  // Cron Trigger: kollar de bevakningar som väntat längst
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runWatches(env, appCfg(env)));
+  },
 };
+const appCfg = (env = {}) => ({
+  projectId: env.FIREBASE_PROJECT_ID || SETTINGS.FIREBASE_PROJECT_ID,
+  appUrl: (env.APP_URL || SETTINGS.APP_URL).replace(/\/?$/, '/'),
+});
 
 // ── hjälp ──
 function json(obj, status = 200) {
@@ -78,8 +90,8 @@ function cors(res, request, cfg) {
   const origin = request.headers.get('origin');
   const h = new Headers(res.headers);
   h.set('access-control-allow-origin', origin && cfg.origins.includes(origin) ? origin : '*');
-  h.set('access-control-allow-methods', 'GET, POST, OPTIONS');
-  h.set('access-control-allow-headers', 'content-type, accept');
+  h.set('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS');
+  h.set('access-control-allow-headers', 'content-type, accept, authorization');
   h.set('vary', 'origin');
   return new Response(res.body, { status: res.status, headers: h });
 }
@@ -636,4 +648,266 @@ async function profilePage(code, url, cfg) {
   const n = (p.lists || []).length;
   const image = p.avatar && String(p.avatar).startsWith('img:') ? `${url.origin}/i/${String(p.avatar).slice(4)}` : cfg.appUrl + 'img/og-default.png';
   return sharePage({ title: `${p.name} på Olles lista`, desc: `${n} ${n === 1 ? 'önskelista' : 'önskelistor'} · följ för att se när det kommer nya önskningar`, image, target, self: url.href });
+}
+
+
+// ─────────────────────────────────────────────────────────────
+//  Prisbevakning
+//  KV-nycklar:  s:<uid>        notisinställningar
+//               w:<uid>:<id>   en bevakad vara (metadata c = senast kollad)
+//               vapid          nycklar för webbappens notiser (skapas automatiskt)
+// ─────────────────────────────────────────────────────────────
+const PER_RUN = 5; // varor per körning – liten nog för gratisnivåns processortid (cron varje timme)
+const b64u = {
+  enc: (buf) => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+  dec: (str) => { const s = String(str).replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); },
+};
+const enc = new TextEncoder();
+const concat = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+const httpError = (msg, status) => Object.assign(new Error(msg), { status });
+
+// Firebase-inloggning: appen skickar användarens ID-token, vi kontrollerar Googles signatur
+let JWKS = null, JWKS_AT = 0;
+async function firebaseUid(request, env, cfg) {
+  const t = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!t) throw httpError('Logga in först', 401);
+  if (env.ALLOW_DEMO && /^demo\.[\w-]+$/.test(t)) return t.slice(5); // bara för lokala tester
+  const [h, p, sig] = t.split('.');
+  if (!sig) throw httpError('Ogiltig inloggning', 401);
+  const head = JSON.parse(new TextDecoder().decode(b64u.dec(h)));
+  const body = JSON.parse(new TextDecoder().decode(b64u.dec(p)));
+  if (!JWKS || Date.now() - JWKS_AT > 3600e3 || !JWKS.some((k) => k.kid === head.kid)) {
+    JWKS = (await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json()).keys || [];
+    JWKS_AT = Date.now();
+  }
+  const jwk = JWKS.find((k) => k.kid === head.kid);
+  if (!jwk || head.alg !== 'RS256') throw httpError('Ogiltig inloggning', 401);
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u.dec(sig), enc.encode(h + '.' + p));
+  const now = Date.now() / 1000;
+  if (!ok || body.aud !== cfg.projectId || body.iss !== 'https://securetoken.google.com/' + cfg.projectId || !(body.exp > now) || !body.sub) throw httpError('Inloggningen har gått ut – ladda om sidan', 401);
+  return body.sub;
+}
+
+async function apiWatch(path, request, env, cfg) {
+  const kv = env.PRICE_KV;
+  if (!kv) throw httpError('Prisbevakning är inte påslagen i workern (KV-bindningen PRICE_KV saknas)', 501);
+  if (path === '/api/push-key') return json({ key: (await vapidKeys(kv)).pub });
+  const origin = request.headers.get('origin');
+  if (origin && !cfg.origins.includes(origin)) throw httpError('Otillåten adress', 403);
+  const uid = await firebaseUid(request, env, cfg);
+  const url = new URL(request.url);
+  const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+
+  if (path === '/api/notify') {
+    const cur = (await kv.get('s:' + uid, 'json')) || { email: { on: false, to: '' }, pushover: { on: false, user: '', token: '' }, push: { on: false, subs: [] } };
+    if (request.method === 'POST') {
+      if (body.email) {
+        const to = String(body.email.to ?? cur.email.to).trim().slice(0, 200);
+        if (to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw httpError('Ogiltig e-postadress', 400);
+        cur.email = { on: !!body.email.on && !!to, to };
+      }
+      if (body.pushover) {
+        const user = body.pushover.user != null ? String(body.pushover.user).trim().slice(0, 60) : cur.pushover.user;
+        const token = body.pushover.token != null ? String(body.pushover.token).trim().slice(0, 60) : cur.pushover.token;
+        cur.pushover = { on: !!body.pushover.on && !!user, user, token };
+      }
+      if (body.push) {
+        let subs = cur.push.subs || [];
+        if (body.push.remove) subs = subs.filter((x) => x.endpoint !== body.push.remove);
+        const a = body.push.add;
+        if (a?.endpoint && a.keys?.p256dh && a.keys?.auth) subs = [...subs.filter((x) => x.endpoint !== a.endpoint), { endpoint: String(a.endpoint).slice(0, 1000), keys: { p256dh: String(a.keys.p256dh).slice(0, 200), auth: String(a.keys.auth).slice(0, 100) }, name: String(body.push.name || '').slice(0, 60), at: Date.now() }].slice(-8);
+        cur.push = { on: body.push.on != null ? !!body.push.on && subs.length > 0 : subs.length > 0 && cur.push.on, subs };
+      }
+      await kv.put('s:' + uid, JSON.stringify(cur));
+    }
+    return json(publicSettings(cur, env));
+  }
+  if (path === '/api/notify/test') {
+    const cur = await kv.get('s:' + uid, 'json');
+    const res = await notifyUser(env, cur, { title: 'Testnotis från Olles lista', body: 'Så här ser det ut när priset på något du bevakar sjunker.', url: appCfg(env).appUrl });
+    if (cur && res.dead.length) { cur.push.subs = cur.push.subs.filter((x) => !res.dead.includes(x.endpoint)); await kv.put('s:' + uid, JSON.stringify(cur)); }
+    return json({ sent: res.sent, errors: res.errors });
+  }
+  // /api/watch
+  if (request.method === 'GET') {
+    const list = url.searchParams.get('list');
+    const out = [];
+    let cursor;
+    do {
+      const r = await kv.list({ prefix: 'w:' + uid + ':', cursor });
+      for (const k of r.keys) if (!list || k.name.startsWith(`w:${uid}:${list}_`)) out.push(kv.get(k.name, 'json'));
+      cursor = r.list_complete ? null : r.cursor;
+    } while (cursor);
+    return json({ watches: (await Promise.all(out)).filter(Boolean) });
+  }
+  const id = String(body.id || url.searchParams.get('id') || '');
+  if (!/^[\w-]{3,120}$/.test(id)) throw httpError('Ogiltigt id', 400);
+  const key = `w:${uid}:${id}`;
+  if (request.method === 'DELETE') { await kv.delete(key); return json({ ok: true }); }
+  if (request.method === 'POST') {
+    const old = (await kv.get(key, 'json')) || {};
+    const link = safeUrl(body.url).href;
+    const num = (v) => (v === null || v === '' || v === undefined || !isFinite(+v) ? null : +v);
+    const w = {
+      id, uid, listId: String(body.listId || '').slice(0, 60), itemId: String(body.itemId || '').slice(0, 60),
+      title: String(body.title || 'Vara').slice(0, 200), url: link,
+      target: num(body.target),
+      currency: old.url === link ? old.currency : body.currency || null,
+      lastPrice: old.url === link ? old.lastPrice : num(body.price),
+      drop: old.url === link ? old.drop || null : null,
+      checkedAt: old.url === link ? old.checkedAt || 0 : 0,
+      createdAt: old.createdAt || Date.now(),
+    };
+    await kv.put(key, JSON.stringify(w), { metadata: { c: w.checkedAt } });
+    return json(w);
+  }
+  throw httpError('Finns inte', 404);
+}
+function publicSettings(s, env) {
+  return {
+    email: { on: !!s.email?.on, to: s.email?.to || '' },
+    pushover: { on: !!s.pushover?.on, user: s.pushover?.user ? '••••' + s.pushover.user.slice(-4) : '', ownToken: !!s.pushover?.token },
+    push: { on: !!s.push?.on, devices: (s.push?.subs || []).map((x) => ({ endpoint: x.endpoint, name: x.name || '' })) },
+    can: { mail: !!env.MAIL_SCRIPT_URL, pushover: !!env.PUSHOVER_TOKEN },
+  };
+}
+
+// schemalagd priskoll
+export async function runWatches(env, cfg) {
+  const kv = env.PRICE_KV;
+  if (!kv) return { checked: 0 };
+  const keys = [];
+  let cursor;
+  do {
+    const r = await kv.list({ prefix: 'w:', cursor });
+    keys.push(...r.keys);
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  keys.sort((a, b) => (a.metadata?.c || 0) - (b.metadata?.c || 0));
+  const settings = new Map();
+  let checked = 0, notified = 0;
+  for (const k of keys.slice(0, PER_RUN)) {
+    const w = await kv.get(k.name, 'json');
+    if (!w) continue;
+    checked++;
+    const before = JSON.stringify([w.lastPrice, w.currency, w.status, w.drop]);
+    w.checkedAt = Date.now();
+    await kv.put(k.name, JSON.stringify(w), { metadata: { c: w.checkedAt } }); // hamnar sist i kön även om körningen avbryts
+    let r = null;
+    try { r = await apiCheck(w.url); } catch { r = null; }
+    const price = r && typeof r.price === 'number' && r.price > 0 ? r.price : null;
+    w.status = r ? (r.ok === false ? 'gone' : price == null ? 'noprice' : 'ok') : 'error';
+    if (price != null) {
+      const cur = r.currency || w.currency;
+      const sameCur = !w.currency || !cur || cur === w.currency;
+      const dropped = sameCur && w.lastPrice != null && price < w.lastPrice - 0.005;
+      if (dropped && (w.target == null || price <= w.target)) {
+        if (!settings.has(w.uid)) settings.set(w.uid, await kv.get('s:' + w.uid, 'json'));
+        const s = settings.get(w.uid);
+        const pct = Math.round((1 - price / w.lastPrice) * 100);
+        const res = await notifyUser(env, s, {
+          title: `Billigare: ${w.title}`,
+          body: `${money(w.lastPrice, cur)} → ${money(price, cur)} (−${pct} %)${w.target != null ? ` · ditt målpris ${money(w.target, cur)}` : ''}`,
+          url: `${cfg.appUrl}#/l/${w.listId}?item=${w.itemId}`,
+          link: w.url,
+        });
+        if (res.dead.length && s) { s.push.subs = s.push.subs.filter((x) => !res.dead.includes(x.endpoint)); await kv.put('s:' + w.uid, JSON.stringify(s)); }
+        w.drop = { from: w.lastPrice, to: price, at: Date.now() };
+        notified++;
+      } else if (dropped) {
+        w.drop = { from: w.lastPrice, to: price, at: Date.now(), quiet: true }; // sjönk men inte under målpriset
+      }
+      if (sameCur) { w.lastPrice = price; w.currency = cur || w.currency; }
+    }
+    if (JSON.stringify([w.lastPrice, w.currency, w.status, w.drop]) !== before) await kv.put(k.name, JSON.stringify(w), { metadata: { c: w.checkedAt } });
+  }
+  return { checked, notified, total: keys.length };
+}
+const money = (v, c) => {
+  const cur = !c || c === 'SEK' ? 'kr' : c;
+  const n = Math.round(v * 100) / 100;
+  return `${n.toLocaleString('sv-SE', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} ${cur}`;
+};
+
+async function notifyUser(env, s, msg) {
+  const sent = [], errors = [], dead = [];
+  if (!s) return { sent, errors: ['Inga notiser är inställda'], dead };
+  const jobs = [];
+  if (s.email?.on && s.email.to) jobs.push(['E-post', () => sendMail(env, s.email.to, msg)]);
+  if (s.pushover?.on && s.pushover.user) jobs.push(['Pushover', () => sendPushover(env, s.pushover, msg)]);
+  if (s.push?.on) for (const sub of s.push.subs || []) jobs.push(['Appnotis' + (sub.name ? ` (${sub.name})` : ''), () => sendWebPush(env, sub, msg).catch((e) => { if (e.gone) dead.push(sub.endpoint); throw e; })]);
+  if (!jobs.length) errors.push('Inga notiser är påslagna');
+  await Promise.all(jobs.map(([name, fn]) => fn().then(() => sent.push(name), (e) => errors.push(`${name}: ${e.message}`))));
+  return { sent, errors, dead };
+}
+
+// E-post skickas av ett Google Apps Script (worker/mail-script.gs) som kör i ditt Google-konto
+async function sendMail(env, to, msg) {
+  if (!env.MAIL_SCRIPT_URL) throw new Error('workern saknar MAIL_SCRIPT_URL');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const html = `<div style="font-family:Georgia,serif;font-size:16px;color:#1c1b19"><h2 style="font-weight:normal;margin:0 0 8px">${esc(msg.title)}</h2><p style="margin:0 0 16px">${esc(msg.body)}</p><p><a href="${esc(msg.url)}" style="background:#24453a;color:#fff;padding:10px 16px;border-radius:20px;text-decoration:none">Öppna listan</a>${msg.link ? ` &nbsp; <a href="${esc(msg.link)}" style="color:#24453a">Till butiken</a>` : ''}</p></div>`;
+  const r = await fetch(env.MAIL_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ secret: env.MAIL_SCRIPT_SECRET || '', to, subject: msg.title, html, text: `${msg.body}\n\n${msg.link ? 'Till butiken: ' + msg.link + '\n' : ''}Öppna listan: ${msg.url}` }),
+    redirect: 'follow',
+  });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j?.ok) throw new Error(j?.error || `e-postskriptet svarade ${r.status}`);
+}
+
+async function sendPushover(env, po, msg) {
+  const token = po.token || env.PUSHOVER_TOKEN;
+  if (!token) throw new Error('API-token saknas');
+  const r = await fetch('https://api.pushover.net/1/messages.json', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token, user: po.user, title: msg.title, message: msg.body, url: msg.link || msg.url, url_title: msg.link ? 'Till butiken' : 'Öppna listan' }),
+  });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.errors || [])[0] || 'svarade ' + r.status); }
+}
+
+// ── webbappens notiser (Web Push, RFC 8291 + VAPID RFC 8292) ──
+async function vapidKeys(kv) {
+  let k = await kv.get('vapid', 'json');
+  if (k) return k;
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  k = { pub: b64u.enc(await crypto.subtle.exportKey('raw', pair.publicKey)), jwk: await crypto.subtle.exportKey('jwk', pair.privateKey) };
+  await kv.put('vapid', JSON.stringify(k));
+  return k;
+}
+const hkdf = async (salt, ikm, info, bytes) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), bytes * 8));
+export async function encryptPush(sub, payload) {
+  const uaPub = b64u.dec(sub.keys.p256dh), authSecret = b64u.dec(sub.keys.auth);
+  const local = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', local.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, local.privateKey, 256));
+  const ikm = await hkdf(authSecret, shared, concat(enc.encode('WebPush: info\0'), uaPub, asPub), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, concat(enc.encode(payload), new Uint8Array([2]))));
+  const head = new Uint8Array(21); head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65;
+  return concat(head, asPub, ct);
+}
+async function vapidAuth(kv, endpoint, appUrl) {
+  const k = await vapidKeys(kv);
+  const key = await crypto.subtle.importKey('jwk', k.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const j = (o) => b64u.enc(enc.encode(JSON.stringify(o)));
+  const unsigned = j({ typ: 'JWT', alg: 'ES256' }) + '.' + j({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: appUrl.startsWith('https:') ? appUrl : 'mailto:noreply@example.com' });
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(unsigned));
+  return `vapid t=${unsigned}.${b64u.enc(sig)}, k=${k.pub}`;
+}
+async function sendWebPush(env, sub, msg) {
+  const body = await encryptPush(sub, JSON.stringify({ title: msg.title, body: msg.body, url: msg.url, link: msg.link || null }));
+  const r = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: { authorization: await vapidAuth(env.PRICE_KV, sub.endpoint, appCfg(env).appUrl), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '86400', urgency: 'normal' },
+    body,
+  });
+  if (r.status === 404 || r.status === 410) throw Object.assign(new Error('enheten finns inte längre'), { gone: true });
+  if (!r.ok) throw new Error('svarade ' + r.status);
 }

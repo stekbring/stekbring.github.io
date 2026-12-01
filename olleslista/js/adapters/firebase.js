@@ -73,6 +73,7 @@ export async function create(config) {
   const auth = {
     demo: false,
     current: () => wrap(a.currentUser),
+    token: () => (a.currentUser ? a.currentUser.getIdToken() : null),
     onChange: (cb) => { listeners.add(cb); const off = fb.onAuthStateChanged(a, (u) => cb(wrap(u))); return () => { listeners.delete(cb); off(); }; },
     google: () => popupOrLink(new fb.GoogleAuthProvider()),
     apple: () => { const p = new fb.OAuthProvider('apple.com'); p.addScope('email'); p.addScope('name'); p.setCustomParameters({ locale: 'sv' }); return popupOrLink(p); },

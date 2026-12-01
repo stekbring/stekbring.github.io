@@ -172,7 +172,7 @@ export function listView(container, listId, { owner, params }) {
   unsubs.push(api.watchItems(listId, (items) => {
     st.items = items;
     renderItems(); renderArchive(); renderHero();
-    if (owner) { fixCount(); linkChecks(); }
+    if (owner) { fixCount(); linkChecks(); syncPrices(); }
     if (st.openItemId) { const it = items.find((i) => i.id === st.openItemId); st.openItemId = null; if (it) setTimeout(() => open(it), 250); }
   }, () => {}));
   if (owner) unsubs.push(api.watchFollowers(listId, (f) => { st.followers = f; renderHero(); }));
@@ -203,8 +203,10 @@ export function listView(container, listId, { owner, params }) {
   function renderHero() {
     const l = st.list; if (!l) return;
     const n = openItems().length;
-    const kicker = l.forOther ? `Lista åt ${esc(l.forOther)}` : owner ? 'Önskelista' : `${esc(genitive(l.ownerName || ''))} önskelista`;
-    const meta = [`${n} ${n === 1 ? 'önskning' : 'önskningar'}`];
+    const buy = api.isBuy(l);
+    const kicker = buy ? (owner ? 'Inköpslista' : `${esc(genitive(l.ownerName || ''))} inköpslista`) : l.forOther ? `Lista åt ${esc(l.forOther)}` : owner ? 'Önskelista' : `${esc(genitive(l.ownerName || ''))} önskelista`;
+    const meta = [buy ? `${n} ${n === 1 ? 'sak' : 'saker'}` : `${n} ${n === 1 ? 'önskning' : 'önskningar'}`];
+    if (buy) { const sum = openItems().reduce((t, i) => t + (toLocal(i.price, i.currency) || 0) * (i.qty || 1), 0); if (sum) meta.push(`${fmtPrice(Math.round(sum))} kvar att köpa`); }
     if (l.date) meta.push(`${fmtDate(l.date)} · ${untilText(l.date)}`);
     if (owner && st.followers.length) meta.push(`följs av ${st.followers.length}`);
     if (owner && l.visibility === 'private') meta.push(`${icon('lock', 13)} privat`);
@@ -212,7 +214,7 @@ export function listView(container, listId, { owner, params }) {
     $s('hero').innerHTML = `<section class="hero ${cover ? 'has-cover' : ''} ${st.heroDone ? 'noanim' : ''}">
       ${cover ? imgTag(cover, { cls: 'cover', fit: 'cover', alt: '' }) : ''}
       <div class="hero-top"><div class="hero-title"><div class="kicker">${kicker}</div><h1>${esc(l.title)}</h1></div>
-      ${cover ? '' : '<img class="bobicon" src="icons/ikon-A-mork-transparent.png" alt="">'}</div>
+      ${cover ? '' : buy ? `<span class="bobicon bob-cart">${icon('cart', 64, 1.3)}</span>` : '<img class="bobicon" src="icons/ikon-A-mork-transparent.png" alt="">'}</div>
       ${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}
       <div class="meta">${meta.map((m) => `<span>${m}</span>`).join('<span aria-hidden="true">·</span>')}</div>
       <div class="hero-actions">
@@ -234,7 +236,8 @@ export function listView(container, listId, { owner, params }) {
 
   function renderBanner() {
     const l = st.list; let html = '';
-    if (owner) {
+    if (api.isBuy(l)) html = '';
+    else if (owner) {
       if (l.forOther) html = `${icon('eye', 17)} Lista åt ${esc(l.forOther)} – du ser vad som är reserverat.`;
       else if (l.revealAt && Date.now() > l.revealAt) html = `${icon('eye', 17)} Reservationerna är avslöjade – nu ser du vem som köpte vad. <button class="btn sm" data-thanks>Tacklista</button>`;
       else html = `${icon('eyeoff', 17)} Överraskningsläge: du ser inte vad som är reserverat${l.revealAt ? ` (visas ${fmtDate(l.revealAt)})` : ''}.`;
@@ -244,20 +247,21 @@ export function listView(container, listId, { owner, params }) {
     $('[data-thanks]', $s('banner'))?.addEventListener('click', thanksList);
   }
 
+  const sortLabel = (k) => (k === 'starred' && api.isBuy(st.list) ? 'Viktigast först' : SORTS[k]);
   const curSort = () => (owner ? st.list.sortMode : st.localSort || st.list.sortMode) || 'manual';
   const curLayout = () => (owner ? st.list.theme?.layout : st.localLayout || st.list.theme?.layout) || 'grid';
 
   function renderToolbar() {
     const lay = curLayout();
     $s('toolbar').innerHTML = `<div class="toolbar">
-      <div class="left"><button class="tb-btn" data-sort>${icon('sort', 16)} ${SORTS[curSort()]}</button></div>
+      <div class="left"><button class="tb-btn" data-sort>${icon('sort', 16)} ${sortLabel(curSort())}</button></div>
       <div class="right">
         ${LAYOUTS.map(([k, ic, lbl]) => `<button class="tb-btn icon" data-layout="${k}" aria-pressed="${lay === k}" aria-label="${lbl}" title="${lbl}">${icon(ic, 17)}</button>`).join('')}
         ${owner ? `<button class="tb-btn ${st.reorder ? '' : 'icon'}" data-reorder aria-pressed="${st.reorder}" aria-label="${st.reorder ? 'Klar' : 'Ändra ordning'}" title="Ändra ordning">${icon(st.reorder ? 'check' : 'drag', 16)}${st.reorder ? ' Klar' : ''}</button><button class="tb-btn icon" data-more aria-label="Fler val">${icon('more', 18)}</button>` : ''}
       </div></div>`;
     const tb = $s('toolbar');
     $('[data-sort]', tb).onclick = async () => {
-      const pick = await menu(Object.entries(SORTS).map(([k, label]) => ({ label: (curSort() === k ? '✓ ' : '') + label, k })));
+      const pick = await menu(Object.keys(SORTS).map((k) => ({ label: (curSort() === k ? '✓ ' : '') + sortLabel(k), k })));
       if (!pick) return;
       if (owner) await api.updateList(listId, { sortMode: pick.k }).catch(errorToast);
       else { st.localSort = pick.k; localStorage.setItem(lk('sort'), pick.k); renderToolbar(); renderItems(); }
@@ -283,9 +287,9 @@ export function listView(container, listId, { owner, params }) {
     if (st.reorder) { $s('filters').innerHTML = ''; return; }
     $s('filters').innerHTML = `<div class="filters" role="group" aria-label="Filter">
       <label class="search-chip">${icon('search', 14)}<input type="search" data-q value="${esc(st.q)}" placeholder="Sök" aria-label="Sök i listan" enterkeyhint="search"></label>
-      <button class="chip" data-pf="high" aria-pressed="${st.prio === 'high'}">${icon('starfill', 13)} Mest önskad</button>
-      <button class="chip" data-pf="nobonus" aria-pressed="${st.prio === 'nobonus'}">Dölj bonus</button>
-      ${owner ? '' : `${PRICES.map(([v, lbl]) => `<button class="chip" data-price="${v}" aria-pressed="${st.priceMax === v}">${lbl}</button>`).join('')}
+      <button class="chip" data-pf="high" aria-pressed="${st.prio === 'high'}">${icon('starfill', 13)} ${api.prioLabels(st.list).high}</button>
+      <button class="chip" data-pf="nobonus" aria-pressed="${st.prio === 'nobonus'}">Dölj ${api.prioLabels(st.list).low.toLowerCase()}</button>
+      ${owner || api.isBuy(st.list) ? '' : `${PRICES.map(([v, lbl]) => `<button class="chip" data-price="${v}" aria-pressed="${st.priceMax === v}">${lbl}</button>`).join('')}
       <button class="chip" data-hide aria-pressed="${st.hideReserved}">${icon('eyeoff', 14)} Dölj reserverade</button>`}</div>`;
     const f = $s('filters');
     $('[data-q]', f).oninput = (e) => { st.q = e.target.value; renderItems(); };
@@ -347,6 +351,13 @@ export function listView(container, listId, { owner, params }) {
     $$('[data-id]', box).forEach((a) => (a.onclick = (e) => {
       e.preventDefault();
       if (st.reorder) return;
+      const bought = e.target.closest('[data-bought]');
+      if (bought) { // inköpslista: bocka av direkt från kortet
+        e.stopPropagation();
+        const it = st.items.find((x) => x.id === bought.dataset.bought);
+        if (it) api.setItemStatus(listId, it, 'bought').then(() => toast(`${it.title} är köpt`, { action: 'Ångra', onAction: () => api.setItemStatus(listId, { ...it, status: 'bought' }, 'open') })).catch(errorToast);
+        return;
+      }
       const it = st.items.find((x) => x.id === a.dataset.id);
       if (it) open(it);
     }));
@@ -396,9 +407,20 @@ export function listView(container, listId, { owner, params }) {
     });
   }
 
-  async function fixCount() {
-    const n = openItems().length;
-    if (st.list && st.list.itemCount !== n && st.list.owner === api.uid()) api.updateList(listId, { itemCount: n }).catch(() => {});
+  let synced = false;
+  function syncPrices() {
+    if (synced || !api.isBuy(st.list) || !api.canWatch() || !st.items.some((i) => i.watch)) return;
+    synced = true;
+    api.syncWatches(st.list, st.items).catch((e) => console.warn('prisbevakning', e.message));
+  }
+  // rättar räknaren först när listan och önskningarna hunnit bli i fas (annars kan den skriva över pågående ändringar)
+  let fixT;
+  function fixCount() {
+    clearTimeout(fixT);
+    fixT = setTimeout(() => {
+      const n = openItems().length;
+      if (st.list && st.list.itemCount !== n && st.list.owner === api.uid()) api.updateList(listId, { itemCount: n }).catch(() => {});
+    }, 2000);
   }
   async function linkChecks() {
     if (st.checked || !api.cfg.workerUrl) return;
@@ -427,14 +449,17 @@ export function listView(container, listId, { owner, params }) {
 // ── kort, rader och lapp ──
 function pills(it, c, r) {
   const p = [];
-  if (it.starred) p.push(`<span class="pill star">${icon('starfill', 12)} Mest önskad</span>`);
-  else if (it.low) p.push(`<span class="pill low">Bonus</span>`);
+  const pl = api.prioLabels(c.list);
+  if (it.starred) p.push(`<span class="pill star">${icon('starfill', 12)} ${pl.high}</span>`);
+  else if (it.low) p.push(`<span class="pill low">${pl.low}</span>`);
   if (c.owner && it.linkCheck) {
     const lc = it.linkCheck;
     if (!lc.ok) p.push(`<span class="pill warn">${icon('info', 12)} Länken fungerar inte</span>`);
     else if (lc.avail === 'out_of_stock') p.push(`<span class="pill warn">Slut i lager</span>`);
     else if (lc.price != null && it.price != null && lc.price < it.price) p.push(`<span class="pill warn">Billigare nu</span>`);
   }
+  if (c.owner && it.status === 'open' && it.priceDrop && it.price === it.priceDrop.to && Date.now() - it.priceDrop.at < 14 * 864e5) p.push(`<span class="pill drop">${icon('down', 12)} ${fmtPrice(it.priceDrop.from - it.priceDrop.to, it.currency)} billigare</span>`);
+  else if (c.owner && it.watch && it.status === 'open') p.push(`<span class="pill watch" title="Priset bevakas">${icon('bell', 12)}</span>`);
   if ((it.qty || 1) > 1) p.push(`<span class="pill qty">${r ? r.left : it.qty} st</span>`);
   if (it.groupGift) p.push(`<span class="pill group">${icon('handshake', 12)} Gå ihop</span>`);
   return p.join('');
@@ -461,7 +486,7 @@ export function cardHtml(it, i, c, reorder = false) {
   // i "ändra ordning" är kortet ingen länk (annars visar telefonen länkförhandsvisning när man håller inne)
   const tag = reorder ? 'div' : 'a';
   return `<${tag} class="card" ${reorder ? '' : `href="#/l/${c.list.id}?item=${it.id}"`} data-id="${it.id}" style="--i:${Math.min(i, 14)}" aria-label="${esc(it.title)}">
-    <div class="img">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}${pills(it, c, r)}${overlay(it, c, r)}</div>
+    <div class="img">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}${pills(it, c, r)}${overlay(it, c, r)}${api.isBuy(c.list) && c.owner && !reorder ? `<button type="button" class="buy-check" data-bought="${it.id}" aria-label="Markera som köpt">${icon('check', 18)}</button>` : ''}</div>
     <div class="body"><div class="t">${esc(it.title)}</div>${tagsHtml(it, c)}${progressHtml(it, r)}
       ${price || store ? `<div class="row" style="justify-content:space-between;align-items:baseline;gap:6px"><span class="p">${price}</span><span class="s">${esc(store)}</span></div>` : ''}
       ${c.show.note !== false && it.note && c.display === 'text' ? `<div class="small muted" style="font-style:italic">${esc(it.note)}</div>` : ''}
@@ -477,9 +502,9 @@ export function rowHtml(it, i, c, archived = false) {
   const price = c.show.price !== false && it.price != null ? priceHtml(it.price, it.currency) : '';
   return `<a class="row-item" href="#/l/${c.list.id}?item=${it.id}" data-id="${it.id}" style="--i:${Math.min(i, 14)}">
     <div class="thumb">${imgTag(it.image, { alt: '', fit: it.imgFit === 'cover' ? 'cover' : null })}</div>
-    <div class="mid"><div class="t">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 13)}</span> ` : ''}${esc(it.title)}${it.low ? ' <span class="rtag low">Bonus</span>' : ''}</div>${tagsHtml(it, c, 4)}
+    <div class="mid"><div class="t">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 13)}</span> ` : ''}${esc(it.title)}${it.low ? ` <span class="rtag low">${api.prioLabels(c.list).low}</span>` : ''}</div>${tagsHtml(it, c, 4)}
       ${c.show.store !== false && it.links?.[0]?.store ? `<div class="tiny muted">${esc(it.links[0].store)}</div>` : ''}${progressHtml(it, r)}</div>
-    <div class="end"><span class="p">${price}</span>${tag}</div></a>`;
+    <div class="end"><span class="p">${price}</span>${tag}${api.isBuy(c.list) && c.owner && !archived ? `<button type="button" class="buy-check inline" data-bought="${it.id}" aria-label="Markera som köpt">${icon('check', 16)}</button>` : ''}</div></a>`;
 }
 export function noteHtml(items, c, anim = '') {
   const l = c.list;

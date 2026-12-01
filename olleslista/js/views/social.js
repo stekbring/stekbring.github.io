@@ -18,8 +18,8 @@ const needLogin = async (el, reason) => {
 const listCard = (l, i, extra = '') => {
   const c = l.coverColor || '#24453a';
   return `<a class="listcard ${l.cover ? 'has-cover' : ''}" href="#/l/${l.id || l.listId}" style="--i:${i};--c:${esc(c)};--oc:${contrastOn(c)}">
-    ${l.cover ? imgTag(l.cover, { cls: 'bg', fit: 'cover', alt: '' }) : '<img class="li" src="icons/ikon-A-mork-transparent.png" alt="">'}
-    ${extra}<div class="lt">${esc(l.title)}</div><div class="lm">${[l.ownerName ? esc(l.ownerName) : '', l.count != null ? `${l.count} önskningar` : '', l.date ? untilText(l.date) : ''].filter(Boolean).join(' · ')}</div></a>`;
+    ${l.cover ? imgTag(l.cover, { cls: 'bg', fit: 'cover', alt: '' }) : l.buy ? `<span class="li li-cart">${icon('cart', 44, 1.4)}</span>` : '<img class="li" src="icons/ikon-A-mork-transparent.png" alt="">'}
+    ${extra}<div class="lt">${esc(l.title)}</div><div class="lm">${[l.ownerName ? esc(l.ownerName) : '', l.count != null ? `${l.count} ${l.buy ? (l.count === 1 ? 'sak' : 'saker') : 'önskningar'}` : '', l.date ? untilText(l.date) : ''].filter(Boolean).join(' · ')}</div></a>`;
 };
 
 // ── Följer: aktivitet, påminnelser, listor och personer ──
@@ -175,7 +175,7 @@ export async function mePage(el) {
   };
   const renderLists = () => {
     const box = $('[data-mylists]', el); if (!box) return;
-    box.innerHTML = state.lists.length ? state.lists.map((l, i) => listCard({ id: l.id, title: l.title, cover: l.cover, coverColor: l.theme?.accent || l.coverColor, count: l.itemCount, date: l.date, ownerName: l.visibility === 'private' ? 'Privat' : l.visibility === 'link' ? 'Bara via länk' : 'På profilen' }, i)).join('') : '<p class="muted" style="grid-column:1/-1">Inga listor än.</p>';
+    box.innerHTML = state.lists.length ? state.lists.map((l, i) => listCard({ id: l.id, title: l.title, cover: l.cover, coverColor: l.theme?.accent || l.coverColor, count: l.itemCount, date: l.date, buy: api.isBuy(l), ownerName: api.isBuy(l) ? 'Inköpslista' : l.visibility === 'private' ? 'Privat' : l.visibility === 'link' ? 'Bara via länk' : 'På profilen' }, i)).join('') : '<p class="muted" style="grid-column:1/-1">Inga listor än.</p>';
     hydrate(box);
   };
   render(api.user);
@@ -338,6 +338,9 @@ export async function settingsPage(el, _m, _p, { setTheme }) {
       <label class="field"><span>Om dig (visas på profilen)</span><textarea class="input" data-bio rows="2">${esc(u.bio || '')}</textarea></label>
       <label class="field"><span>Födelsedag (dag och månad – följare får en påminnelse)</span><input class="input" type="date" data-bday value="${u.birthday ? '2000-' + esc(u.birthday) : ''}"></label>
       <label class="switch"><span>Notiser när appen är öppen i bakgrunden</span><input type="checkbox" data-notif ${typeof Notification !== 'undefined' && Notification.permission === 'granted' ? 'checked' : ''}></label>
+      ${api.canWatch() ? `<h3 style="margin:14px 0 0">Prisbevakning</h3>
+      <p class="small muted" style="margin:0">Välj hur du vill få veta när priset sjunker på något i en inköpslista.</p>
+      <div class="stack" data-pw><p class="small muted">Laddar…</p></div>` : ''}
       <p class="tiny muted" style="margin:0">Inloggad som ${esc(api.me?.email || u.email || '')}${api.isDemo() ? ' (demo)' : ''}. Profilkod ${esc(u.profileCode || '')}.</p>
     </div>`;
   bindBack(el, '#/profil');
@@ -352,11 +355,77 @@ export async function settingsPage(el, _m, _p, { setTheme }) {
   $('[data-bio]', el).onchange = (e) => save({ bio: e.target.value.trim() });
   $('[data-bday]', el).onchange = (e) => save({ birthday: e.target.value ? e.target.value.slice(5) : '' });
   $('[data-saveun]', el).onclick = () => api.setUsername($('[data-username]', el).value).then(() => toast('Användarnamnet är sparat')).catch(errorToast);
+  if ($('[data-pw]', el)) priceWatchSettings($('[data-pw]', el));
   $('[data-notif]', el).onchange = async (e) => {
     if (!e.target.checked || typeof Notification === 'undefined') return;
     const p = await Notification.requestPermission();
     if (p !== 'granted') { e.target.checked = false; toast('Notiser är inte tillåtna i webbläsaren'); }
   };
+}
+
+// ── prisbevakning: e-post, Pushover eller webbappens egna notiser ──
+async function priceWatchSettings(box) {
+  let s, here = null;
+  try { [s, here] = await Promise.all([api.getNotifySettings(), api.currentPushEndpoint().catch(() => null)]); }
+  catch (e) { box.innerHTML = `<p class="small muted">${esc(/PRICE_KV|501/.test(e.message) ? 'Prisbevakningen är inte påslagen i workern ännu.' : e.message)}</p>`; return; }
+  const draw = () => {
+    const onHere = !!here && s.push.devices.some((d) => d.endpoint === here);
+    const others = s.push.devices.filter((d) => d.endpoint !== here).map((d) => d.name || 'enhet');
+    box.innerHTML = `
+      <div class="notify-ch">
+        <label class="switch"><span>${icon('mail', 17)} E-post</span><input type="checkbox" data-ch="email" ${s.email.on ? 'checked' : ''}></label>
+        <div class="row more"><input class="input grow" type="email" data-email value="${esc(s.email.to)}" placeholder="din@adress.se"><button class="btn sm" data-save="email">Spara</button></div>
+        ${s.can.mail ? '' : '<p class="tiny muted" style="margin:6px 0 0">Workern saknar e-postskriptet (MAIL_SCRIPT_URL).</p>'}
+      </div>
+      <div class="notify-ch">
+        <label class="switch"><span>${icon('phone', 17)} Pushover</span><input type="checkbox" data-ch="pushover" ${s.pushover.on ? 'checked' : ''}></label>
+        <div class="stack more" style="gap:8px">
+          <input class="input" data-pouser placeholder="${s.pushover.user ? 'User key ' + esc(s.pushover.user) + ' – skriv för att byta' : 'Din User key från pushover.net'}">
+          ${s.can.pushover ? '' : `<input class="input" data-potoken placeholder="${s.pushover.ownToken ? 'API-token sparad – skriv för att byta' : 'API-token för din Pushover-app'}">`}
+          <div class="row" style="justify-content:flex-end"><button class="btn sm" data-save="pushover">Spara</button></div>
+        </div>
+      </div>
+      <div class="notify-ch">
+        <label class="switch"><span>${icon('bell', 17)} Appnotiser på den här enheten</span><input type="checkbox" data-ch="push" ${onHere ? 'checked' : ''}></label>
+        ${!api.pushSupported() ? `<p class="tiny muted" style="margin:6px 0 0">${api.isIosBrowser() ? 'På iPhone: lägg till sidan på hemskärmen via Safari (Dela → Lägg till på hemskärmen) och slå på det härifrån i appen.' : 'Den här webbläsaren kan inte ta emot notiser.'}</p>` : ''}
+        ${others.length ? `<p class="tiny muted" style="margin:6px 0 0">Även påslaget på: ${esc(others.join(', '))}</p>` : ''}
+      </div>
+      <div class="row"><button class="btn" data-test>${icon('bell', 16)} Skicka testnotis</button></div>`;
+    const saveEmail = async (on) => {
+      const to = $('[data-email]', box).value.trim();
+      if (on && !to) { $('[data-email]', box).focus(); toast('Skriv in en e-postadress'); return draw(); }
+      s = await api.saveNotifySettings({ email: { on, to } }); toast('Sparat'); draw();
+    };
+    const savePo = async (on) => {
+      const user = $('[data-pouser]', box).value.trim() || undefined, token = $('[data-potoken]', box)?.value.trim() || undefined;
+      if (on && !user && !s.pushover.user) { $('[data-pouser]', box).focus(); toast('Skriv in din User key'); return draw(); }
+      if (on && !s.can.pushover && !token && !s.pushover.ownToken) { $('[data-potoken]', box).focus(); toast('Skriv in API-token för din Pushover-app'); return draw(); }
+      s = await api.saveNotifySettings({ pushover: { on, user, token } }); toast('Sparat'); draw();
+    };
+    $$('[data-ch]', box).forEach((c) => (c.onchange = async () => {
+      try {
+        if (c.dataset.ch === 'email') await saveEmail(c.checked);
+        if (c.dataset.ch === 'pushover') await savePo(c.checked);
+        if (c.dataset.ch === 'push') {
+          if (c.checked) { s = await api.enablePush(); here = await api.currentPushEndpoint(); toast('Appnotiser är påslagna'); }
+          else { s = await api.disablePush(); here = null; }
+          draw();
+        }
+      } catch (e) { errorToast(e); draw(); }
+    }));
+    $('[data-save="email"]', box).onclick = () => saveEmail(true).catch(errorToast);
+    $('[data-save="pushover"]', box).onclick = () => savePo(true).catch(errorToast);
+    $('[data-test]', box).onclick = async (e) => {
+      e.target.disabled = true;
+      try {
+        const r = await api.testNotify();
+        if (r.sent.length) toast('Skickat: ' + r.sent.join(', ') + (r.errors.length ? ' · fel: ' + r.errors.join(', ') : ''));
+        else toast(r.errors.join(', ') || 'Inget skickades');
+      } catch (err) { errorToast(err); }
+      e.target.disabled = false;
+    };
+  };
+  draw();
 }
 
 // ── hjälp: hemskärm och genvägar ──

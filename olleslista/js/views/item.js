@@ -1,7 +1,7 @@
 // En önskning: detaljvy, reservation, gå ihop, och redigeraren (länk, bild, manuellt, flera länkar, import).
 import * as api from '../api.js';
 import { state, go } from '../state.js';
-import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, toLocal, parsePrice, compressImage, pickFile, burst, menu, copyText } from '../ui.js';
+import { $, $$, esc, icon, toast, errorToast, openSheet, confirmBox, promptBox, imgTag, hydrate, fmtPrice, priceHtml, priceText, localText, toLocal, parsePrice, compressImage, pickFile, burst, menu, copyText, timeAgo, fmtDate } from '../ui.js';
 import { requireLogin } from './auth.js';
 
 const CURRENCIES = ['SEK', 'EUR', 'USD', 'NOK', 'DKK', 'GBP'];
@@ -39,15 +39,28 @@ export function openItem(it, { list, owner, res, allRes }) {
   }
   const group = it.groupGift && it.price ? `<div class="stack" style="gap:6px;margin-top:14px"><div class="row" style="justify-content:space-between"><span class="small">${icon('handshake', 15)} Flera kan gå ihop</span><span class="small muted">${r ? fmtPrice(r.partSum) : '–'} av ${fmtPrice(it.price, it.currency)}</span></div><div class="progress"><i style="width:${r ? Math.min(100, (r.partSum / it.price) * 100) : 0}%"></i></div></div>` : '';
 
+  // inköpslista: prisbevakning
+  const watchable = owner && !archived && api.isBuy(list) && api.canWatch() && !!api.watchUrl(it);
+  const w = it.watch;
+  const drop = it.priceDrop && Date.now() - it.priceDrop.at < 30 * 864e5 ? `<span class="small">Sänkt från ${fmtPrice(it.priceDrop.from, it.currency)} till ${fmtPrice(it.priceDrop.to, it.currency)} ${fmtDate(it.priceDrop.at)}</span>` : '';
+  const watchHtml = watchable ? `<div class="watch-box${w ? ' on' : ''}">
+      <span class="wi">${icon('bell', 18)}</span>
+      <div class="grow stack" style="gap:2px">
+        <b>${w ? 'Priset bevakas' : 'Prisbevakning'}</b>
+        <span class="small muted">${w ? (w.target != null ? `Notis när priset är under ${fmtPrice(w.target, it.currency)}` : 'Notis när priset sjunker') + (w.checkedAt ? ` · kollat ${timeAgo(w.checkedAt)}` : '') + (w.status === 'noprice' ? ' · hittar inget pris på sidan' : w.status === 'gone' ? ' · sidan finns inte längre' : '') : 'Få en notis när priset sjunker'}</span>
+        ${drop}
+      </div>
+      <button class="btn sm${w ? '' : ' primary'}" data-watch>${w ? 'Ändra' : 'Bevaka'}</button>
+    </div>` : '';
   const viewerBtns = !owner && !archived ? `
     ${mine ? `<button class="btn block" data-unres>${icon('x', 18)} Ångra min ${mine.kind === 'part' ? 'del' : 'reservation'}</button>`
       : !r?.full ? `<button class="btn primary block" data-res>${icon('gift', 18)} Reservera${(it.qty || 1) > 1 ? ` (${r ? r.left : it.qty} kvar)` : ''}</button>${it.groupGift ? `<button class="btn block" data-part>${icon('handshake', 18)} Gå ihop med andra</button>` : ''}` : ''}
     <button class="btn ghost block" data-copy>${icon('copy', 18)} Kopiera till min lista</button>` : '';
   const ownerBtns = owner ? `<div class="d-owner">
       <button class="btn" data-edit>${icon('edit', 17)} Redigera</button>
-      <button class="btn" data-star>${icon(it.starred ? 'starfill' : 'star', 17)} ${api.PRIO[api.prioOf(it)]}</button>
+      <button class="btn" data-star>${icon(it.starred ? 'starfill' : 'star', 17)} ${api.prioLabels(list)[api.prioOf(it)]}</button>
       <button class="btn" data-move>${icon('box', 17)} Flytta/kopiera</button>
-      ${archived ? `<button class="btn" data-reopen>${icon('restore', 17)} Önska igen</button>` : `<button class="btn" data-got>${icon('check', 17)} Har fått/köpt</button>`}
+      ${archived ? `<button class="btn" data-reopen>${icon('restore', 17)} ${api.isBuy(list) ? 'Lägg tillbaka' : 'Önska igen'}</button>` : `<button class="btn" data-got>${icon('check', 17)} ${api.isBuy(list) ? 'Köpt' : 'Har fått/köpt'}</button>`}
       ${api.cfg.workerUrl && links[0] ? `<button class="btn" data-check>${icon('refresh', 17)} Kolla länken</button>` : ''}
       <button class="btn" data-del style="color:var(--danger)">${icon('trash', 17)} Ta bort</button>
     </div>` : '';
@@ -57,12 +70,13 @@ export function openItem(it, { list, owner, res, allRes }) {
       <div class="detail-img">${imgTag(imgs[0], { alt: it.title, fit })}</div>
       ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((src, i) => `<button data-img="${i}" aria-pressed="${i === 0}" aria-label="Bild ${i + 1}">${imgTag(src, { alt: '' })}</button>`).join('')}</div>` : ''}
       <h2 class="d-title">${it.starred ? `<span style="color:var(--acc)">${icon('starfill', 22)}</span> ` : ''}${esc(it.title)}</h2>
-      ${it.price != null ? `<div class="d-price">${priceHtml(it.price, it.currency)}${(it.qty || 1) > 1 ? ` <span class="small muted">· önskar ${it.qty} st</span>` : ''}</div>` : ''}
-      ${it.low ? `<div class="d-fields"><span class="tag low">Bonus – kul om det blir</span></div>` : ''}
+      ${it.price != null ? `<div class="d-price">${priceHtml(it.price, it.currency)}${(it.qty || 1) > 1 ? ` <span class="small muted">· ${api.isBuy(list) ? '' : 'önskar '}${it.qty} st</span>` : ''}</div>` : ''}
+      ${it.low ? `<div class="d-fields"><span class="tag low">${api.isBuy(list) ? 'Kan vänta' : 'Bonus – kul om det blir'}</span></div>` : ''}
       ${it.fields?.length ? `<div class="d-fields">${it.fields.filter((f) => f.v).map((f) => `<span class="tag">${f.k ? esc(f.k) + ': ' : ''}<b>${esc(f.v)}</b></span>`).join('')}</div>` : ''}
       ${bundleHtml(it)}
       ${it.note ? `<div class="d-note">${esc(it.note)}</div>` : ''}
       ${group}
+      ${watchHtml}
       ${storesHtml(links, it)}
       <div class="d-actions">${statusHtml}${viewerBtns}</div>
       ${ownerBtns}`,
@@ -104,7 +118,8 @@ export function openItem(it, { list, owner, res, allRes }) {
       $('[data-edit]', el)?.addEventListener('click', () => { close(); openEditor({ list, item: it }); });
       $('[data-star]', el)?.addEventListener('click', async (e) => {
         e.currentTarget.querySelector('svg')?.classList.add('star-pop');
-        const pick = await menu([{ label: 'Mest önskad', k: 'high', icon: 'starfill' }, { label: 'Önskad', k: 'normal', icon: 'gift' }, { label: 'Bonus – kul om det blir', k: 'low', icon: 'plus' }]);
+        const pl = api.prioLabels(list);
+        const pick = await menu([{ label: pl.high, k: 'high', icon: 'starfill' }, { label: pl.normal, k: 'normal', icon: 'gift' }, { label: api.isBuy(list) ? pl.low : 'Bonus – kul om det blir', k: 'low', icon: 'plus' }]);
         if (!pick) return;
         try { await api.updateItem(list.id, it.id, { starred: pick.k === 'high', low: pick.k === 'low' }); setTimeout(close, 250); } catch (err) { errorToast(err); }
       });
@@ -120,8 +135,31 @@ export function openItem(it, { list, owner, res, allRes }) {
           toast(how.k === 'move' ? 'Flyttad' : 'Kopierad'); close();
         } catch (e) { errorToast(e); }
       });
+      $('[data-watch]', el)?.addEventListener('click', async () => {
+        const askTarget = async () => {
+          const v = await promptBox({ title: 'Prisbevakning', label: 'Bara när priset är under (valfritt)', value: w?.target != null ? String(w.target) : '', placeholder: it.price ? `t.ex. ${Math.round(it.price * 0.85)}` : 'kr', type: 'text', ok: w ? 'Spara' : 'Bevaka', text: 'Lämna tomt för att få en notis varje gång priset sjunker.' });
+          if (v === null) return undefined;
+          const n = parsePrice(v);
+          return v === '' || n == null ? null : n;
+        };
+        try {
+          if (!w) {
+            const target = await askTarget();
+            if (target === undefined) return;
+            await api.watchItem(list, it, target);
+            close();
+            const s = await api.getNotifySettings().catch(() => null);
+            if (s && !s.email.on && !s.pushover.on && !s.push.on) toast('Priset bevakas – välj hur du vill få notisen', { action: 'Inställningar', onAction: () => go('#/installningar') });
+            else toast('Priset bevakas');
+            return;
+          }
+          const pick = await menu([{ label: 'Ändra målpris', k: 'target', icon: 'edit' }, { label: 'Sluta bevaka', k: 'stop', icon: 'x' }]);
+          if (pick?.k === 'target') { const target = await askTarget(); if (target === undefined) return; await api.watchItem(list, it, target); close(); toast('Sparat'); }
+          if (pick?.k === 'stop') { await api.unwatchItem(list.id, it); close(); toast('Bevakningen är borttagen'); }
+        } catch (e) { errorToast(e); }
+      });
       $('[data-got]', el)?.addEventListener('click', async () => {
-        const pick = await menu([{ label: 'Jag fick den i present', k: 'received', icon: 'gift' }, { label: 'Jag köpte den själv', k: 'bought', icon: 'cart' }]);
+        const pick = api.isBuy(list) ? { k: 'bought' } : await menu([{ label: 'Jag fick den i present', k: 'received', icon: 'gift' }, { label: 'Jag köpte den själv', k: 'bought', icon: 'cart' }]);
         if (!pick) return;
         try { await api.setItemStatus(list.id, it, pick.k); toast('Flyttad till arkivet', { action: 'Ångra', onAction: () => api.setItemStatus(list.id, { ...it, status: pick.k }, 'open') }); close(); } catch (e) { errorToast(e); }
       });
@@ -139,7 +177,7 @@ export function openItem(it, { list, owner, res, allRes }) {
         try { await api.updateItem(list.id, it.id, { price: it.linkCheck.price, links: (it.links || []).map((l, i) => (i === 0 ? { ...l, price: it.linkCheck.price } : l)) }); toast('Priset är uppdaterat'); close(); } catch (e) { errorToast(e); }
       });
       $('[data-del]', el)?.addEventListener('click', async () => {
-        try { await api.deleteItem(list.id, it.id); close(); toast('Borttagen', { action: 'Ångra', onAction: () => api.restoreItem(list.id, it.id) }); } catch (e) { errorToast(e); }
+        try { await api.deleteItem(list.id, it.id, it); close(); toast('Borttagen', { action: 'Ångra', onAction: () => api.restoreItem(list.id, it.id) }); } catch (e) { errorToast(e); }
       });
     },
   });
@@ -544,7 +582,7 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
   </div>`;
 
   openSheet({
-    title: editing ? 'Redigera önskning' : 'Ny önskning',
+    title: api.isBuy(list) ? (editing ? 'Redigera' : 'Ny sak') : editing ? 'Redigera önskning' : 'Ny önskning',
     wide: true,
     onClose() { cleanup(); },
     html: `${tabs}
@@ -585,8 +623,8 @@ export function openEditor({ list, item = null, url = '', tab = null, prefill = 
           <span class="label">Antal</span>
           <div class="stepper"><button type="button" data-qty="-1" aria-label="Färre">−</button><span data-qtyv>${d.qty || 1}</span><button type="button" data-qty="1" aria-label="Fler">+</button></div>
         </div>
-        <div class="field"><span>Prioritet</span><div class="seg" data-prio>${[['high', `${icon('starfill', 14)} Mest önskad`], ['normal', 'Önskad'], ['low', 'Bonus']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${api.prioOf(d) === k}">${l}</button>`).join('')}</div></div>
-        <label class="switch"><span>${icon('handshake', 17)} Flera kan gå ihop</span><input type="checkbox" name="groupGift" ${d.groupGift ? 'checked' : ''}></label>
+        <div class="field"><span>Prioritet</span><div class="seg" data-prio>${[['high', `${icon('starfill', 14)} ${api.prioLabels(list).high}`], ['normal', api.prioLabels(list).normal], ['low', api.prioLabels(list).low]].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${api.prioOf(d) === k}">${l}</button>`).join('')}</div></div>
+        ${api.isBuy(list) ? '' : `<label class="switch"><span>${icon('handshake', 17)} Flera kan gå ihop</span><input type="checkbox" name="groupGift" ${d.groupGift ? 'checked' : ''}></label>`}
         <label class="field"><span>Anteckning</span><textarea class="input" name="note" rows="2">${esc(d.note || '')}</textarea></label>
         ${!editing && state.lists.length > 1 ? `<label class="field"><span>Lista</span><select class="input" name="list">${state.lists.map((l) => `<option value="${l.id}" ${l.id === list.id ? 'selected' : ''}>${esc(l.title)}</option>`).join('')}</select></label>` : ''}
         <div class="row-btns"><button type="button" class="btn ghost" data-close>Avbryt</button><button class="btn primary">${icon('check', 18)} ${editing ? 'Spara' : 'Lägg till'}</button></div>

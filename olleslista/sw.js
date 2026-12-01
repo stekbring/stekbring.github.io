@@ -1,5 +1,5 @@
 // Service worker: gör att appen startar snabbt och fungerar offline.
-const VERSION = 'ol-v3';
+const VERSION = 'ol-v4';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/api.js', 'js/ui.js', 'js/state.js', 'js/config.js', 'js/share.js',
@@ -33,4 +33,22 @@ self.addEventListener('fetch', (e) => {
     if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
     return r;
   }).catch(() => caches.match(req).then((r) => r || caches.match('index.html'))));
+});
+
+// Notiser från prisbevakningen (skickas av workern)
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Olles lista', body: e.data?.text() || '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Olles lista', {
+    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.url || undefined, data: { url: d.url || './', link: d.link || null },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = e.notification.data?.url || './';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const win = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (win) { win.navigate ? win.navigate(url).catch(() => {}) : null; return win.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });

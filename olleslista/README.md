@@ -47,6 +47,21 @@ Vill du lägga upp den själv någon gång: dra in *innehållet* i mappen (allts
 
 Gratisnivån räcker gott (100 000 anrop per dag).
 
+### Prisbevakning för inköpslistor (worker-version 6)
+
+Workern kollar varje timme de fem bevakade varor som väntat längst, och skickar en notis när priset sjunker. Med upp till 15 bevakade varor kollas alltså var och en ungefär var tredje timme. Allt ryms i Cloudflares gratisnivå: körningen räknas som ett anrop i timmen, och KV-lagringen används för ett par hundra skrivningar per dag av 1 000 gratis.
+
+1. **Storage & Databases → KV** → *Create* → döp den till `olleslista-pris`.
+2. Workern → **Settings → Bindings** → *Add* → *KV namespace*. Variabelnamn: `PRICE_KV`, välj `olleslista-pris`.
+3. Workern → **Settings → Trigger Events** → *Add* → *Cron Triggers* → `17 * * * *` (varje timme).
+4. Klistra in den nya `worker/worker.js` → **Deploy**. `/api/version` ska nu svara `"v":6` och `"watch":true`.
+
+Notiskanaler (välj en eller flera under **Inställningar → Prisbevakning** i appen):
+
+- **Appnotiser:** inget att ställa in i Cloudflare. På Android fungerar det direkt i Chrome. På iPhone måste sidan först läggas till på hemskärmen från Safari, och slås på inifrån hemskärmsappen.
+- **Pushover:** skapa en app på pushover.net (*Your Applications → Create*) och kopiera dess API-token. Den kan antingen skrivas in i appen, eller läggas in som Secret `PUSHOVER_TOKEN` i workern. Din *User key* står på startsidan på pushover.net. Pushover kostar en engångssumma efter 30 dagars provperiod.
+- **E-post:** skickas från din egen Gmail via ett Google Apps Script. Följ stegen överst i `worker/mail-script.gs`, och lägg sedan in `MAIL_SCRIPT_URL` (webbappens adress) och `MAIL_SCRIPT_SECRET` (samma lösenord som i skriptet, som *Secret*) i workern. Gmail tillåter 100 mottagare per dag.
+
 **Kortare länk senare:** lägg en egen domän på Cloudflare och koppla den till Workern under *Settings → Domains & Routes*. Byt sedan `workerUrl` i `js/config.js`. Då blir länkarna t.ex. `lista.dindoman.se/l/K7PQ2MX`.
 
 ## 4. Appen på telefonen

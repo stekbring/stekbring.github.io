@@ -189,6 +189,7 @@ function makeUser({ name, email, anonymous }) {
 export const auth = {
   demo: true,
   current: () => current,
+  async token() { return current ? 'demo.' + current.uid : null; },
   onChange(cb) { authCbs.add(cb); setTimeout(() => safe(cb, current), 0); return () => authCbs.delete(cb); },
   async google() { setCurrent(makeUser({ name: 'Olle Ekbring', email: 'olle@demo.se' })); },
   async apple() { setCurrent(makeUser({ name: 'Olle Ekbring', email: 'olle@demo.se' })); },
