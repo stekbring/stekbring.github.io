@@ -16,7 +16,7 @@ Potatis på prenumeration från Åseda. Sajten ligger på `stekbring.github.io/k
 ## Demoläge (nu)
 
 Så länge `firebase: null` i `js/config.js` körs allt i **demoläge**: konton och prenumerationer sparas bara i webbläsaren.
-Alla som är inloggade får öppna adminsidan. Under **Admin → Inställningar** finns knappen *Skapa 16 testkunder* för att testa rutter.
+Alla som är inloggade får öppna adminsidan. Under **Admin → Inställningar** finns knappen *Skapa 18 testkunder* för att testa rutter och samfrakt.
 
 ## Koppla på Firebase (gratisplanen räcker)
 
@@ -58,6 +58,16 @@ Vill ni automatisera senare: Firebase-tillägget *Trigger Email* (kräver Blaze)
 * **Recept**: alla med ett konto kan betygsätta ett recept. Receptboken kan sorteras på betyg, antal recensioner eller båda.
 * Olämpliga recensioner tas bort under **Admin → Recensioner**.
 * Reglerna i `firestore.rules` ser till att ingen kan recensera prenumerationen utan betald leverans.
+
+## Samfrakt
+
+* En kund skapar en **samfraktskod** på sitt potatiskonto och skickar koden eller länken till en granne.
+  Grannen anger koden när prenumerationen startas, eller på sitt eget konto.
+* Frakten delas lika i gruppen: 2 = halva frakten var, 3 = en tredjedel var, och så vidare. Pausade räknas inte.
+* En ny granne måste bo inom radien från någon som redan är med. Radie och om den mäts på väg eller fågelvägen ställs in under **Admin → Inställningar → Samfrakt**.
+* Den som säger upp sig lämnar gruppen. Resten fortsätter dela även om kedjan bryts.
+* **Admin → Samfrakt** visar grupperna. Där kan du lägga till och ta bort kunder, skapa och lösa upp grupper, och kontrollera att alla bor inom radien.
+* Avståndet kontrolleras i kundens webbläsare. Reglerna gör att en kund bara kan ändra sig själv i en grupp, men inte kontrollera avståndet. Därför finns knappen *Kontrollera avstånd* i admin.
 
 ## Ändra saker
 

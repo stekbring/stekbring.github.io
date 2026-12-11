@@ -73,6 +73,11 @@
           <div class="field" style="grid-column:1/-1"><label for="boxPlace">Var ska lådan stå? <small>T.ex. vid garaget eller på trappan</small></label><textarea id="boxPlace" required></textarea></div>
         </div>
         <p id="ship-info" class="small" style="margin-top:10px" aria-live="polite"></p>
+        <div id="co-box" class="stack" hidden style="gap:6px;margin-top:14px;border-top:1px dashed var(--line);padding-top:14px">
+          <label for="co-code" style="font-weight:700">Samfraktskod från en granne <small>(frivilligt)</small></label>
+          <input id="co-code" type="text" maxlength="7" autocomplete="off" placeholder="T.ex. K7P3QX" style="max-width:180px;text-transform:uppercase;letter-spacing:2px">
+          <p id="co-info" class="small" aria-live="polite"></p>
+        </div>
       </section>
 
       <!-- 4 påminnelse -->
@@ -126,14 +131,17 @@
 </main>
 
 <script type="module">
-import { getSettings, onUser, getSub, saveSub, signUp } from './js/store.js';
+import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup } from './js/store.js';
 import { varietyPicker, cleanVarieties, varietyText } from './js/varieties.js';
+import { coOn, cleanCode, validCode, nearestMember, shareOf, activeCount, radiusText, shareWord, joinGroup, myGroup, syncMember, members } from './js/coship.js';
 import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
 
 chrome('prenumerera.html');
 const s = await getSettings();
 const P = new URLSearchParams(location.search);
 let user = null, existing = null, ship = null, lastAddr = '';
+let exGroup = null; // gruppen en befintlig kund redan delar frakt i
+let co = null; // { code, group, near } när koden gäller för adressen
 
 const kgIn = $('#kg'), range = $('#kg-range');
 [kgIn, range].forEach((i) => { i.min = s.minKg; i.max = s.maxKg; });
@@ -158,9 +166,10 @@ function render() {
   $('#s-dep').textContent = kr(dep); $('#s-boxes').textContent = boxText(boxesFor(k, s));
   $('#consent-box').textContent = kr(dep);
   if (ship && ship.inside) {
-    $('#s-ship').textContent = kr(ship.price);
-    $('#s-total').textContent = kr(k * s.pricePerKg + ship.price);
-    $('#consent-sum').textContent = kr(k * s.pricePerKg + ship.price);
+    const sp = shipNow();
+    $('#s-ship').textContent = sp < ship.price ? `${kr(sp)} (samfrakt)` : kr(sp);
+    $('#s-total').textContent = kr(k * s.pricePerKg + sp);
+    $('#consent-sum').textContent = kr(k * s.pricePerKg + sp);
   } else {
     $('#s-ship').textContent = ship ? 'utanför området' : 'beräknas efter adress';
     $('#s-total').textContent = kr(k * s.pricePerKg) + ' + frakt';
@@ -172,6 +181,44 @@ kgIn.addEventListener('input', () => { range.value = kgIn.value; render(); });
 kgIn.addEventListener('change', () => { kgIn.value = range.value = kg(); render(); });
 range.addEventListener('input', () => { kgIn.value = range.value; render(); });
 $$('input[name=size]').forEach((r) => r.addEventListener('change', render));
+
+/* ── samfrakt ── */
+// Frakt med samfrakt: n = aktiva i gruppen + en själv
+const coN = () => (co && co.near && co.near.ok ? activeCount(co.group) + (co.group.m[user?.uid] ? 0 : 1) : 1);
+function shipNow() {
+  if (!ship || !ship.inside) return 0;
+  if (exGroup && members(exGroup).length > 1) return shareOf(ship.price, Math.max(1, activeCount(exGroup)));
+  return shareOf(ship.price, coN());
+}
+let coSeq = 0;
+async function checkCo() {
+  const info = $('#co-info'), code = cleanCode($('#co-code').value), my = ++coSeq;
+  co = null; info.className = 'small'; info.textContent = '';
+  if (!code) { render(); return; }
+  if (code.length < 6) { render(); return; }
+  if (!validCode(code)) { info.className = 'small error'; info.textContent = 'Koden ska vara sex tecken, t.ex. K7P3QX.'; render(); return; }
+  let g = null;
+  try { g = await getCoGroup(code); } catch {}
+  if (my !== coSeq) return;
+  if (!g || !members(g).length) { info.className = 'small error'; info.textContent = 'Koden finns inte. Kontrollera stavningen.'; render(); return; }
+  co = { code, group: g, near: null };
+  const names = members(g).filter((e) => e.uid !== user?.uid).map((e) => e.n);
+  if (!ship || ship.lat == null) { info.textContent = `Koden gäller grupp med ${names.join(', ')}. Fyll i adressen så kontrollerar vi avståndet (max ${radiusText(s)}).`; render(); return; }
+  info.textContent = 'Kontrollerar avståndet till grannarna…';
+  const near = await nearestMember(g, ship, s, user?.uid);
+  if (my !== coSeq) return;
+  co.near = near;
+  if (near && near.ok) {
+    const n = coN();
+    info.className = 'small ok';
+    info.textContent = ship.inside ? `Samfrakt med ${names.join(', ')}. Ni blir ${n} och delar frakten: ${kr(shareOf(ship.price, n))} i stället för ${kr(ship.price)} (${shareWord(n)}).` : `Samfrakt med ${names.join(', ')}.`;
+  } else {
+    info.className = 'small error';
+    info.textContent = `Adressen ligger för långt från gruppen (ca ${near ? near.km.toFixed(1).replace('.', ',') : '?'} km ${near && near.road ? 'på väg' : 'fågelvägen'} till närmaste). Samfrakt gäller inom ${radiusText(s)}. Du kan ändå starta prenumerationen med vanlig frakt.`;
+  }
+  render();
+}
+$('#co-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); if (e.target.value.length === 6 || !e.target.value) checkCo(); });
 
 async function checkAddress() {
   const st = $('#street').value.trim(), pn = cleanPostnr($('#postnr').value), city = $('#city').value.trim();
@@ -191,6 +238,7 @@ async function checkAddress() {
     else { info.className = 'small error'; info.textContent = `Ca ${mil} från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
   } catch (e) { ship = null; info.className = 'small error'; info.textContent = e.message; }
   render();
+  if (cleanCode($('#co-code').value)) await checkCo();
   return ship;
 }
 ['street', 'postnr', 'city'].forEach((id) => $('#' + id).addEventListener('change', checkAddress));
@@ -198,6 +246,7 @@ async function checkAddress() {
 onUser(async (u) => {
   user = u;
   $('#account-box').hidden = !!u;
+  showCo();
   if (!u) return;
   existing = await getSub(u.uid);
   if (existing) {
@@ -218,8 +267,17 @@ onUser(async (u) => {
       ship = { km: existing.km, lat: existing.lat, lng: existing.lng, inside: !!r, price: r ? r.price : null };
     }
   } else if (u.name) $('#name').value = u.name;
+  await showCo();
   render();
 });
+// Kodfältet visas för nya kunder och för den som inte redan delar frakt med någon
+async function showCo() {
+  let show = coOn(s);
+  if (show && existing) { const g = await myGroup(existing); exGroup = g; show = !g || members(g).length <= 1; }
+  $('#co-box').hidden = !show;
+  if (!show) { $('#co-code').value = ''; co = null; }
+  else if (P.get('samfrakt') && !$('#co-code').value) { $('#co-code').value = cleanCode(P.get('samfrakt')); checkCo(); }
+}
 
 $('#f').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -241,13 +299,21 @@ $('#f').addEventListener('submit', async (e) => {
       street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
       boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
       kg: k, size: size(), varieties: cleanVarieties(picker.value()), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
-      shipping: sh.price, monthlyPrice: k * s.pricePerKg + sh.price, pricePerKg: s.pricePerKg,
+      shipping: sh.price, monthlyPrice: k * s.pricePerKg + (exGroup && members(exGroup).length > 1 ? shipNow() : sh.price), pricePerKg: s.pricePerKg,
       boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),
       status: existing ? existing.status || 'aktiv' : 'aktiv', skip: existing ? existing.skip || [] : [],
       createdAt: existing ? existing.createdAt : new Date().toISOString(), consentAt: new Date().toISOString(),
     });
-    toast(existing ? 'Ändringarna är sparade' : 'Prenumerationen är startad');
-    setTimeout(() => location.href = 'konto.html', 700);
+    let coMsg = '';
+    const saved = await getSub(user.uid);
+    if (existing) await syncMember(saved); // ny adress eller nytt namn i samfrakten
+    if (co && co.near && co.near.ok && !$('#co-box').hidden) {
+      try { const r = await joinGroup(saved, co.code, s); coMsg = ` Du delar frakten med ${r.near.name}.`; }
+      catch (ex) { coMsg = ' Samfrakten kunde inte kopplas: ' + ex.message; }
+      if (coMsg.startsWith(' Du')) await saveSub(user.uid, { monthlyPrice: k * s.pricePerKg + shipNow() });
+    }
+    toast((existing ? 'Ändringarna är sparade.' : 'Prenumerationen är startad.') + coMsg, 4000);
+    setTimeout(() => location.href = 'konto.html', coMsg ? 2200 : 700);
   } catch (ex) {
     err.textContent = ex.message; btn.disabled = false; btn.textContent = existing ? 'Spara ändringar' : 'Starta prenumeration';
   }

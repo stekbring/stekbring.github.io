@@ -102,6 +102,25 @@
         </div>
       </div>
 
+      <!-- samfrakt -->
+      <div id="co" class="card stack" hidden style="gap:14px">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="font-size:28px">Samfrakt med grannar</h2>
+          <span id="co-badge" class="badge" hidden></span>
+        </div>
+        <p id="co-text"></p>
+        <div id="co-code" class="stack" style="gap:8px"></div>
+        <form id="co-join" class="stack" style="gap:8px" novalidate>
+          <label for="co-in" style="font-weight:700">Har du fått en kod av en granne?</label>
+          <div class="row" style="gap:8px">
+            <input id="co-in" type="text" maxlength="7" autocomplete="off" placeholder="T.ex. K7P3QX" style="max-width:180px;text-transform:uppercase;letter-spacing:2px">
+            <button class="btn" id="co-join-btn">Gå med</button>
+          </div>
+        </form>
+        <p id="co-err" class="error small" aria-live="assertive"></p>
+        <button type="button" class="btn btn-small" id="co-leave" hidden style="align-self:flex-start">Lämna samfrakten</button>
+      </div>
+
       <!-- statistik -->
       <div class="stack">
         <h2 style="font-size:30px">Statistik</h2>
@@ -137,11 +156,12 @@ import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSet
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
 import { varietyPicker, cleanVarieties } from './js/varieties.js';
+import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText, createMyCode, joinGroup, leaveGroup, syncMember, shareLink, cleanCode } from './js/coship.js';
 
 chrome('konto.html');
 const s = await getSettings();
 const next = new URLSearchParams(location.search).get('next');
-let mode = 'in', user = null, sub = null, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
+let mode = 'in', user = null, sub = null, cog = null, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
 
 /* ── inloggning ── */
 $$('[data-t]').forEach((b) => b.addEventListener('click', () => {
@@ -172,11 +192,12 @@ onUser(async (u) => {
   if (!u) return;
   $('#hello').textContent = 'Hej ' + (u.name || u.email.split('@')[0]) + '!';
   [sub, udoc] = await Promise.all([getSub(u.uid), getUserDoc(u.uid)]);
+  cog = await myGroup(sub);
   drawSub(); drawRecipes();
 });
 
 /* ── prenumeration ── */
-function shippingOf(x) { const r = ringFor(x.km || 0, s); return r ? r.price : (x.shipping || 0); }
+function shippingOf(x) { return myShipping(x, s, cog).price; }
 function drawSub() {
   $('#no-sub').hidden = !!sub; $('#sub').hidden = !sub;
   if (!sub) return;
@@ -209,8 +230,61 @@ function drawSub() {
   $('#st-since').textContent = fmtDate(sub.createdAt);
   const h = [...(sub.history || [])].reverse();
   $('#history').innerHTML = h.length ? h.map((x) => `<div class="price-row"><span>${fmtDate(x.date)}</span><strong>${kgFmt(x.kg)}</strong></div>`).join('') : '<p class="small muted">Inga leveranser registrerade än.</p>';
-  drawKg();
+  drawKg(); drawCo();
 }
+
+/* ── samfrakt ── */
+function drawCo() {
+  $('#co').hidden = !coOn(s) || sub.status === 'uppsagd';
+  if ($('#co').hidden) return;
+  const ms = members(cog), n = activeCount(cog), others = ms.filter((e) => e.uid !== user.uid), sh = myShipping(sub, s, cog);
+  const inGroup = others.length > 0;
+  $('#co-badge').hidden = !inGroup;
+  $('#co-badge').className = 'badge badge-green'; $('#co-badge').textContent = n > 1 ? `Ni delar ${n}` : 'Med i grupp';
+  if (inGroup) {
+    const names = others.map((e) => esc(e.n) + (e.a === false ? ' <span class="muted">(pausad)</span>' : ''));
+    $('#co-text').innerHTML = `Du delar frakten med ${names.length > 1 ? names.slice(0, -1).join(', ') + ' och ' + names[names.length - 1] : names[0]}. `
+      + (sh.n > 1 ? `Din frakt är <strong>${kr(sh.price)}</strong> i stället för ${kr(sh.full)} (${shareWord(sh.n)}).` : 'Just nu är ingen annan i gruppen aktiv, så du betalar hela frakten.')
+      + ` <span class="small muted">Pausade räknas inte.</span>`;
+  } else {
+    $('#co-text').innerHTML = `Bor en granne nära? Gå ihop och dela på frakten. Två grannar betalar halva frakten var, tre betalar en tredjedel var, och så vidare. Grannen ska bo inom ${radiusText(s)} från någon i gruppen.`;
+  }
+  if (sub.coGroup && cog) {
+    const link = shareLink(sub.coGroup);
+    $('#co-code').innerHTML = `<div class="row" style="gap:10px;align-items:center"><span>${inGroup ? 'Fler grannar kan gå med med koden' : 'Din samfraktskod'}</span><strong class="display" style="font-size:26px;letter-spacing:3px;color:var(--red)">${sub.coGroup}</strong></div>
+      <div class="row" style="gap:8px"><button type="button" class="btn btn-small" id="co-copy">Kopiera länk</button>${navigator.share ? '<button type="button" class="btn btn-small" id="co-sharebtn">Dela</button>' : ''}</div>
+      <p class="small muted">Skicka länken eller koden till grannen. Grannen anger koden när prenumerationen startas, eller på sitt potatiskonto.</p>`;
+    $('#co-copy').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Länken är kopierad'); } catch { prompt('Kopiera länken:', link); } };
+    if ($('#co-sharebtn')) $('#co-sharebtn').onclick = () => navigator.share({ title: 'Dela frakten på potatisen', text: `Vi kan dela på frakten för potatisen från Åseda. Min samfraktskod: ${sub.coGroup}`, url: link }).catch(() => {});
+  } else {
+    $('#co-code').innerHTML = '<button type="button" class="btn btn-primary" id="co-create" style="align-self:flex-start">Skapa min samfraktskod</button>';
+    $('#co-create').onclick = async (e) => {
+      e.target.disabled = true; $('#co-err').textContent = '';
+      try { await createMyCode(sub); cog = await myGroup(sub); drawCo(); } catch (ex) { $('#co-err').textContent = ex.message; e.target.disabled = false; }
+    };
+  }
+  $('#co-join').hidden = inGroup;
+  $('#co-leave').hidden = !inGroup;
+}
+$('#co-join').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#co-join-btn'); $('#co-err').textContent = '';
+  if (!sub.lat) { $('#co-err').textContent = 'Lägg till din adress först.'; return; }
+  btn.disabled = true; btn.textContent = 'Kontrollerar…';
+  try {
+    const r = await joinGroup(sub, $('#co-in').value, s);
+    cog = r.group; $('#co-in').value = '';
+    await patch({}, `Klart! Du delar frakten med ${r.near.name}.`);
+  } catch (ex) { $('#co-err').textContent = ex.message; }
+  btn.disabled = false; btn.textContent = 'Gå med';
+});
+$('#co-in').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
+$('#co-leave').addEventListener('click', async () => {
+  if (!confirm('Lämna samfrakten? Du betalar då hela frakten själv.')) return;
+  await leaveGroup(sub); cog = null;
+  await patch({}, 'Du har lämnat samfrakten');
+});
+
 function drawKg() {
   $$('#sizes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === newSize));
   $('#kg-info').textContent = `≈ ${potatoes(newKg, newSize, s)} potatisar · ${boxText(boxesFor(newKg, s))}`;
@@ -228,6 +302,7 @@ async function patch(p, msg) {
   Object.assign(sub, p);
   sub.monthlyPrice = sub.kg * s.pricePerKg + shippingOf(sub);
   await saveSub(user.uid, Object.assign({}, p, { monthlyPrice: sub.monthlyPrice }));
+  if ('status' in p) { await syncMember(sub); cog = await myGroup(sub); }
   drawSub(); if (msg) toast(msg);
 }
 $('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, varieties: cleanVarieties(picker.value()), boxes: boxText(boxesFor(newKg, s)) }, 'Sparat. Gäller från nästa leverans.'));
@@ -241,7 +316,10 @@ $('#remind').addEventListener('change', (e) => patch({ remind: e.target.checked 
 $('#remindSms').addEventListener('change', (e) => patch({ remindSms: e.target.checked }, e.target.checked ? 'Du får SMS dagen innan' : 'Inga SMS-påminnelser'));
 $('#cancel').addEventListener('click', () => {
   if (!confirm(`Vill du säga upp prenumerationen? Ställ ut den tomma lådan vid nästa leverans, så hämtar vi den och betalar tillbaka panten (${kr(sub.deposit || 0)}).`)) return;
-  patch({ status: 'uppsagd', cancelledAt: new Date().toISOString() }, 'Uppsagd. Ställ ut lådan så hämtar vi den.');
+  (async () => {
+    if (sub.coGroup) { await leaveGroup(sub); cog = null; } // uppsagda lämnar samfrakten
+    patch({ status: 'uppsagd', cancelledAt: new Date().toISOString() }, 'Uppsagd. Ställ ut lådan så hämtar vi den.');
+  })();
 });
 
 /* ── receptbok ── */

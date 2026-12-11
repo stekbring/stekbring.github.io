@@ -48,6 +48,10 @@ export const CONFIG = {
       { toKm: 50, price: 59 },
       { toKm: 100, price: 99 },
     ],
+    // Samfrakt: grannar som går ihop delar på frakten (2 = halva var, 3 = en tredjedel …).
+    // En ny granne måste bo inom radiusKm från någon som redan är med i gruppen.
+    // mode: 'bil' = körsträcka på väg, 'fagel' = fågelvägen. Ändras på adminsidan.
+    coShip: { on: true, radiusKm: 3, mode: 'bil' },
     // Lådor. Engångskostnad första gången – sen byts tom mot full.
     boxes: [
       { id: 'liten', name: 'Liten låda', maxKg: 5, price: 99 },

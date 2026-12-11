@@ -141,6 +141,53 @@ export async function adminDeleteSub(uid) {
   await fs.deleteDoc(fs.doc(D, 'subscriptions', uid));
 }
 
+/* ───────── samfrakt ─────────
+   coGroups/{kod}: { m: { uid: { n: förnamn, p: 'lat,lng' (avrundat), a: aktiv, at } }, createdAt }
+   Koden är dokument-id. Kunden kan bara lägga till, ändra eller ta bort sig själv. */
+export async function getCoGroup(gid) {
+  if (!gid) return null;
+  if (DEMO) { const g = (ddb().coGroups || {})[gid]; return g ? Object.assign({ id: gid }, clone(g)) : null; }
+  const { fs, D } = await initFb();
+  const s = await fs.getDoc(fs.doc(D, 'coGroups', gid));
+  return s.exists() ? Object.assign({ id: gid }, s.data()) : null;
+}
+export async function createCoGroup(gid, uid, entry) {
+  const doc = { m: { [uid]: entry }, createdAt: new Date().toISOString() };
+  if (DEMO) { const d = ddb(); d.coGroups = d.coGroups || {}; if (d.coGroups[gid]) throw new Error('Koden finns redan'); d.coGroups[gid] = doc; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'coGroups', gid), doc);
+}
+// Lägg till eller uppdatera en medlem (entry = null tar bort medlemmen)
+export async function setCoMember(gid, uid, entry) {
+  if (DEMO) {
+    const d = ddb(), g = (d.coGroups || {})[gid];
+    if (!g) throw new Error('Koden finns inte.');
+    if (entry) g.m[uid] = entry; else delete g.m[uid];
+    if (!Object.keys(g.m).length) delete d.coGroups[gid];
+    dsave(d); return;
+  }
+  const { fs, D } = await initFb();
+  const ref = fs.doc(D, 'coGroups', gid);
+  if (entry) { await fs.updateDoc(ref, { ['m.' + uid]: entry }); return; }
+  const s = await fs.getDoc(ref);
+  if (!s.exists()) return;
+  const keys = Object.keys(s.data().m || {});
+  if (keys.length <= 1 && keys.includes(uid)) await fs.deleteDoc(ref);
+  else await fs.updateDoc(ref, { ['m.' + uid]: fs.deleteField() });
+}
+// Admin
+export async function listCoGroups() {
+  if (DEMO) return Object.entries(ddb().coGroups || {}).map(([id, g]) => Object.assign({ id }, g));
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'coGroups'));
+  return q.docs.map((x) => Object.assign({ id: x.id }, x.data()));
+}
+export async function adminDeleteCoGroup(gid) {
+  if (DEMO) { const d = ddb(); if (d.coGroups) delete d.coGroups[gid]; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.deleteDoc(fs.doc(D, 'coGroups', gid));
+}
+
 /* ───────── användardata (egen receptbok) ───────── */
 export async function getUserDoc(uid) {
   if (DEMO) return ddb().users[uid] || { recipes: {} };
@@ -201,7 +248,7 @@ export async function deleteRecipeReview(recipeId, uid) {
 }
 
 /* ───────── demo: testkunder ───────── */
-export function demoSeed(settings) {
+export function demoSeed(settings) { // 16 + 2 grannar
   if (!DEMO) return;
   const d = ddb();
   const o = settings.origin;
@@ -223,6 +270,21 @@ export function demoSeed(settings) {
       stats: { deliveredKg: kg * n, deliveries: n, paidDeliveries: n, firstDeliveryMs: n ? Date.now() - n * 30 * 864e5 : null }, history: [],
     };
   }
+  // Två grannar nära Testkund 1 som delar frakt med varandra (grupp GRANNE)
+  const t0 = d.subs['test-0'], gm = {};
+  [0, 16, 17].forEach((i, j) => {
+    const uid = 'test-' + i;
+    if (i) {
+      d.subs[uid] = Object.assign(clone(t0), {
+        uid, name: 'Testkund ' + (i + 1), email: 'testkund' + (i + 1) + '@exempel.se', phone: '070-000 00 ' + i, street: 'Testvägen ' + (i + 1),
+        lat: t0.lat + 0.006 * j, lng: t0.lng + 0.008 * j, kg: 5, stats: { deliveredKg: 0, deliveries: 0, paidDeliveries: 0, firstDeliveryMs: null }, history: [],
+      });
+    }
+    const x = d.subs[uid];
+    x.coGroup = 'GRANNE';
+    gm[uid] = { n: 'Testkund', p: x.lat.toFixed(3) + ',' + x.lng.toFixed(3), a: true, at: new Date().toISOString() };
+  });
+  d.coGroups = Object.assign(d.coGroups || {}, { GRANNE: { m: gm, createdAt: new Date().toISOString() } });
   // Några påhittade recensioner
   const texts = ['Bra potatis och smidigt med lådan.', '', 'Jämn kvalitet varje månad.', 'Lite för stora för min smak, men goda.', ''];
   const rIds = ['ugnspommes', 'mos', 'hasselback', 'gratang', 'raggmunk', 'chips'];

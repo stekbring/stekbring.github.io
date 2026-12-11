@@ -45,6 +45,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="subs" aria-selected="true">Prenumeranter</button>
       <button role="tab" data-tab="route" aria-selected="false">Utkörning & rutt</button>
+      <button role="tab" data-tab="co" aria-selected="false">Samfrakt</button>
       <button role="tab" data-tab="reviews" aria-selected="false">Recensioner</button>
       <button role="tab" data-tab="settings" aria-selected="false">Inställningar</button>
     </div>
@@ -85,6 +86,19 @@
       <div id="rounds" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
     </section>
 
+    <!-- SAMFRAKT -->
+    <section id="tab-co" class="tab-panel stack" hidden>
+      <p class="small" id="co-sum"></p>
+      <div class="row no-print" style="align-items:flex-end">
+        <div class="field"><label for="co-new">Ny grupp med kund</label><select id="co-new" style="width:auto"></select></div>
+        <button class="btn" id="co-create">Skapa grupp</button>
+        <button class="btn" id="co-check">Kontrollera avstånd</button>
+      </div>
+      <p id="co-msg" class="small" aria-live="polite"></p>
+      <div id="co-groups" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))"></div>
+      <p id="co-solo" class="small muted"></p>
+    </section>
+
     <!-- RECENSIONER -->
     <section id="tab-reviews" class="tab-panel stack" hidden>
       <p class="small muted">Kunder kan recensera prenumerationen när minst en leverans är markerad som <strong>Levererad</strong> och <strong>Betald</strong>. Här kan du ta bort olämpliga recensioner.</p>
@@ -113,6 +127,15 @@
         <div class="row" style="align-items:center"><button class="btn btn-small" id="recalc-km">Räkna om kundernas avstånd</button><span class="small muted" id="recalc-msg" aria-live="polite"></span></div>
       </div>
       <div class="card stack">
+        <h2 style="font-size:26px">Samfrakt</h2>
+        <label class="check"><input type="checkbox" id="co-on"><span>Kunder kan gå ihop med grannar och dela på frakten</span></label>
+        <div class="form-grid">
+          <div class="field"><label for="co-radius">Radie till närmaste granne i gruppen (km)</label><input id="co-radius" type="number" min="0.1" step="0.1"></div>
+          <div class="field"><label for="co-mode">Radien mäts</label><select id="co-mode"><option value="bil">På väg (körsträcka)</option><option value="fagel">Fågelvägen</option></select></div>
+        </div>
+        <p class="small muted">Frakten delas lika: 2 i gruppen betalar halva var, 3 en tredjedel var. En ny granne måste bo inom radien från någon som redan är med. Pausade räknas inte. Den som säger upp sig lämnar gruppen, och resten fortsätter dela.</p>
+      </div>
+      <div class="card stack">
         <h2 style="font-size:26px">Lådor och pant</h2>
         <div class="table-wrap"><table class="set-table"><thead><tr><th>Namn</th><th>Rymmer kg</th><th>Pant kr</th><th></th></tr></thead><tbody id="boxes"></tbody></table></div>
         <button class="btn btn-small" id="add-box" style="align-self:flex-start">+ Lägg till låda</button>
@@ -132,7 +155,7 @@
       <div class="card stack" id="demo-tools" hidden>
         <h2 style="font-size:26px">Demoläge</h2>
         <p class="small">Lägg in påhittade testkunder runt Åseda för att testa rutter och listor.</p>
-        <div class="row"><button class="btn" id="seed">Skapa 16 testkunder</button><button class="btn" id="reset">Töm all demodata</button></div>
+        <div class="row"><button class="btn" id="seed">Skapa 18 testkunder</button><button class="btn" id="reset">Töm all demodata</button></div>
       </div>
     </section>
   </div>
@@ -146,10 +169,12 @@ import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
 import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
+import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup } from '../koppotatis/js/store.js';
+import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf } from '../koppotatis/js/coship.js';
 
 chrome('admin', '../koppotatis/');
 let s = await getSettings();
-let subs = [], map = null, layers = null, K = 1, lastRounds = [];
+let subs = [], groups = {}, map = null, layers = null, K = 1, lastRounds = [];
 const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
 
 onUser(async (u) => {
@@ -163,7 +188,9 @@ onUser(async (u) => {
 async function load() {
   s = await getSettings();
   subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
+  groups = Object.fromEntries((await listCoGroups().catch(() => [])).map((g) => [g.id, g]));
   drawTiles(); drawRows(); fillSettings();
+  if (!$('#tab-co').hidden) drawCo();
   $('#ddate').value = s.nextDelivery || '';
   if (!$('#tab-route').hidden) drawRouteBase();
 }
@@ -172,13 +199,24 @@ $('#reload').addEventListener('click', load);
 /* ── flikar ── */
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  ['subs', 'route', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  ['subs', 'route', 'co', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
   if (b.dataset.tab === 'route') drawRouteBase();
+  if (b.dataset.tab === 'co') drawCo();
   if (b.dataset.tab === 'reviews') drawReviews();
 }));
 
 /* ── siffror ── */
-const priceOf = (x) => x.kg * s.pricePerKg + (ringFor(x.km || 0, s)?.price ?? x.shipping ?? 0);
+// Samfrakt: antal aktiva kunder i kundens grupp (räknat från prenumerationerna, inte från kundens egen uppgift)
+const subById = (uid) => subs.find((y) => y.uid === uid);
+function coCount(g) { return members(g).filter((e) => { const y = subById(e.uid); return y && y.coGroup === g.id && (y.status || 'aktiv') === 'aktiv'; }).length; }
+function coOf(x) {
+  const g = coOn(s) && x.coGroup && groups[x.coGroup];
+  if (!g || !g.m || !g.m[x.uid]) return { g: null, n: 1 };
+  return { g, n: Math.max(1, coCount(g)) };
+}
+const fullShip = (x) => ringFor(x.km || 0, s)?.price ?? x.shipping ?? 0;
+const shipOf = (x) => shareOf(fullShip(x), coOf(x).n);
+const priceOf = (x) => x.kg * s.pricePerKg + shipOf(x);
 const inThisDelivery = (x) => (x.status || 'aktiv') === 'aktiv' && !(x.skip || []).includes(deliveryMonth(s)) && x.lat;
 function drawTiles() {
   const act = subs.filter((x) => (x.status || 'aktiv') === 'aktiv');
@@ -217,7 +255,7 @@ function drawRows() {
     <td><strong>${kgFmt(x.kg)}</strong></td>
     <td class="wrap-cell small">${esc(SIZES[x.size] || '–')}<br><span class="muted">${esc(varietyText(x.varieties)).replace(/, /g, '<br>')}</span></td>
     <td class="wrap-cell small">${esc(x.boxes || '')}</td>
-    <td>${kr(priceOf(x))}</td>
+    <td>${kr(priceOf(x))}${coOf(x).n > 1 ? `<br><span class="small muted">samfrakt 1/${coOf(x).n}</span>` : ''}</td>
     <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind !== false || x.remindSms ? `<br><span class="small muted">påminn: ${[x.remind !== false ? 'mejl' : '', x.remindSms ? 'SMS' : ''].filter(Boolean).join(' + ')}</span>` : ''}</td>
     <td>${statusBadge(x)}</td>
     <td>${kgFmt(x.stats?.deliveredKg || 0)}<br><span class="small muted">${x.stats?.deliveries || 0} ggr · ${x.stats?.paidDeliveries || 0} betalda</span></td>
@@ -247,11 +285,96 @@ async function act(a, uid) {
     await adminUpdateSub(uid, { stats, history }); Object.assign(x, { stats, history });
     toast(`${x.name}: leverans markerad som betald`);
   }
-  if (a === 'toggle') { x.status = (x.status || 'aktiv') === 'aktiv' ? 'pausad' : 'aktiv'; await adminUpdateSub(uid, { status: x.status }); }
+  if (a === 'toggle') { x.status = (x.status || 'aktiv') === 'aktiv' ? 'pausad' : 'aktiv'; await adminUpdateSub(uid, { status: x.status }); await syncCo(x); }
   if (a === 'refund') { x.depositRefunded = true; await adminUpdateSub(uid, { depositRefunded: true }); toast('Pant markerad som återbetald'); }
-  if (a === 'del') { if (!confirm(`Ta bort ${x.name} helt?`)) return; await adminDeleteSub(uid); subs = subs.filter((y) => y.uid !== uid); }
+  if (a === 'del') { if (!confirm(`Ta bort ${x.name} helt?`)) return; await coRemove(x); await adminDeleteSub(uid); subs = subs.filter((y) => y.uid !== uid); }
   drawTiles(); drawRows();
 }
+/* ── samfrakt ── */
+async function refreshGroup(gid) { const g = await getCoGroup(gid); if (g) groups[gid] = g; else delete groups[gid]; }
+async function syncCo(x) {
+  const g = x.coGroup && groups[x.coGroup];
+  if (g && g.m && g.m[x.uid]) { await setCoMember(g.id, x.uid, memberEntry(x)); await refreshGroup(g.id); }
+}
+async function coRemove(x) {
+  if (x.coGroup && groups[x.coGroup]) { await setCoMember(x.coGroup, x.uid, null); await refreshGroup(x.coGroup); }
+  if (subById(x.uid)) { await adminUpdateSub(x.uid, { coGroup: '' }); x.coGroup = ''; }
+}
+async function coAdd(gid, x) {
+  if (x.coGroup && x.coGroup !== gid) await coRemove(x);
+  await setCoMember(gid, x.uid, memberEntry(x)); await adminUpdateSub(x.uid, { coGroup: gid }); x.coGroup = gid;
+  await refreshGroup(gid);
+}
+let coDistCache = {};
+function drawCo() {
+  const cs = coSettings(s), all = Object.values(groups);
+  const real = all.filter((g) => members(g).length > 1).sort((a, b) => members(b).length - members(a).length);
+  const solo = all.filter((g) => members(g).length === 1);
+  const inReal = new Set(real.flatMap((g) => members(g).map((e) => e.uid)));
+  $('#co-sum').innerHTML = cs.on
+    ? `Samfrakt är <strong>på</strong>. Radie ${radiusText(s)} till närmaste granne i gruppen. ${real.length} grupper med ${inReal.size} kunder.`
+    : 'Samfrakt är <strong>avstängd</strong> (slå på under Inställningar). Alla betalar full frakt.';
+  const choosable = subs.filter((x) => x.lat && x.status !== 'uppsagd' && !inReal.has(x.uid)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'sv'));
+  const opts = choosable.map((x) => `<option value="${esc(x.uid)}">${esc(x.name)}, ${esc(x.city)}</option>`).join('');
+  $('#co-new').innerHTML = opts || '<option value="">Inga lediga kunder</option>';
+  $('#co-groups').innerHTML = real.map((g) => {
+    const n = Math.max(1, coCount(g));
+    return `<div class="card stack" style="gap:8px">
+      <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:22px;font-weight:400;letter-spacing:2px">${esc(g.id)}</h3>${n > 1 ? `<span class="badge badge-green">${n} delar · 1/${n} var</span>` : '<span class="badge badge-gray">Färre än 2 aktiva · full frakt</span>'}</div>
+      <div>${members(g).map((e) => {
+        const x = subById(e.uid), st = x ? (x.status || 'aktiv') : null, d = coDistCache[g.id + e.uid];
+        const flag = !x ? '<span class="small error">kunden finns inte</span>' : x.coGroup !== g.id ? '<span class="small error">kunden har en annan kod</span>' : '';
+        const dist = d ? `<span class="small ${d.ok ? 'muted' : 'error'}">${d.km.toFixed(1).replace('.', ',')} km ${d.road ? 'på väg' : 'fågelvägen'} till ${esc(subById(d.uid)?.name || d.name)}${d.ok ? '' : ' – utanför radien'}</span>` : '';
+        return `<div class="stop" style="grid-template-columns:1fr auto"><div><strong>${esc(x ? x.name : e.n)}</strong> ${st && st !== 'aktiv' ? `<span class="badge badge-gray">${st}</span>` : ''}<br>
+          <span class="small">${x ? esc(x.street) + ', ' + esc(x.city) + ' · frakt ' + kr(shipOf(x)) + ' av ' + kr(fullShip(x)) : ''}</span><br>${dist} ${flag}</div>
+          <button class="btn btn-small" data-co-rm="${esc(g.id)}" data-u="${esc(e.uid)}">Ta bort</button></div>`;
+      }).join('')}</div>
+      <div class="row no-print" style="gap:6px"><select data-co-sel="${esc(g.id)}" style="width:auto;flex:1">${opts || '<option value="">Inga lediga kunder</option>'}</select><button class="btn btn-small" data-co-add="${esc(g.id)}" ${opts ? '' : 'disabled'}>Lägg till</button></div>
+      <button class="btn btn-small no-print" data-co-del="${esc(g.id)}" style="align-self:flex-start">Lös upp gruppen</button>
+    </div>`;
+  }).join('') || '<p class="muted">Inga grupper än. Kunderna skapar en kod på sitt potatiskonto och skickar den till grannen.</p>';
+  $('#co-solo').textContent = solo.length ? `${solo.length} ${solo.length === 1 ? 'kund har' : 'kunder har'} en kod men ingen granne har gått med än: ${solo.map((g) => { const e = members(g)[0], x = subById(e.uid); return (x ? x.name : e.n) + ' (' + g.id + ')'; }).join(', ')}.` : '';
+  $$('[data-co-rm]').forEach((b) => b.onclick = async () => {
+    const gid = b.dataset.coRm, uid = b.dataset.u, x = subById(uid);
+    if (!confirm(`Ta bort ${x ? x.name : 'kunden'} ur gruppen ${gid}?`)) return;
+    if (x) await coRemove(x); else { await setCoMember(gid, uid, null); await refreshGroup(gid); }
+    toast('Borttagen ur gruppen'); drawCo(); drawRows(); drawTiles();
+  });
+  $$('[data-co-add]').forEach((b) => b.onclick = async () => {
+    const gid = b.dataset.coAdd, x = subById($(`[data-co-sel="${gid}"]`).value); if (!x) return;
+    const near = await nearestMember(groups[gid], { lat: x.lat, lng: x.lng }, s, x.uid);
+    if (near && !near.ok && !confirm(`${x.name} bor ca ${near.km.toFixed(1).replace('.', ',')} km från närmaste i gruppen, alltså utanför radien. Lägga till ändå?`)) return;
+    await coAdd(gid, x); toast(`${x.name} är tillagd`); drawCo(); drawRows(); drawTiles();
+  });
+  $$('[data-co-del]').forEach((b) => b.onclick = async () => {
+    const gid = b.dataset.coDel;
+    if (!confirm(`Lösa upp gruppen ${gid}? Alla i gruppen betalar då full frakt.`)) return;
+    for (const e of members(groups[gid])) { const x = subById(e.uid); if (x && x.coGroup === gid) { await adminUpdateSub(x.uid, { coGroup: '' }); x.coGroup = ''; } }
+    await adminDeleteCoGroup(gid); delete groups[gid];
+    toast('Gruppen är upplöst'); drawCo(); drawRows(); drawTiles();
+  });
+}
+$('#co-create').onclick = async () => {
+  const x = subById($('#co-new').value); if (!x) return;
+  if (x.coGroup && groups[x.coGroup]) { toast(`${x.name} har redan koden ${x.coGroup}`); return; }
+  let gid = newCode(); while (groups[gid] || await getCoGroup(gid)) gid = newCode();
+  await createCoGroup(gid, x.uid, memberEntry(x)); await adminUpdateSub(x.uid, { coGroup: gid }); x.coGroup = gid; await refreshGroup(gid);
+  toast(`Grupp ${gid} skapad. Lägg till grannar i den.`); drawCo();
+};
+// Avstånd till närmaste andra medlem, för att se om någon hamnat utanför radien
+$('#co-check').onclick = async () => {
+  const real = Object.values(groups).filter((g) => members(g).length > 1);
+  $('#co-msg').textContent = 'Räknar…'; coDistCache = {};
+  let out = 0;
+  for (const g of real) for (const e of members(g)) {
+    const pt = ptOf(e.p); if (!pt) continue;
+    const d = await nearestMember(g, pt, s, e.uid);
+    if (d) { coDistCache[g.id + e.uid] = d; if (!d.ok) out++; }
+  }
+  $('#co-msg').textContent = real.length ? (out ? `${out} kunder bor utanför radien från alla andra i sin grupp. Du kan ta bort dem eller låta dem vara kvar.` : 'Alla bor inom radien.') : '';
+  drawCo();
+};
+
 /* ── recensioner ── */
 async function drawReviews() {
   const [rv, rr] = await Promise.all([listReviews().catch(() => []), listRecipeReviews().catch(() => [])]);
@@ -266,7 +389,7 @@ async function drawReviews() {
 $('#csv').addEventListener('click', () => {
   const cols = ['name', 'email', 'phone', 'street', 'postnr', 'city', 'boxPlace', 'km', 'kg', 'size', 'boxes', 'payment', 'status', 'remind', 'deposit'];
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [cols.concat('sorter', 'krPerManad', 'levereratKg').join(';')].concat(filtered().map((x) => cols.map((c) => q(x[c])).concat(q(varietyText(x.varieties)), Math.round(priceOf(x)), x.stats?.deliveredKg || 0).join(';')));
+  const rows = [cols.concat('sorter', 'fraktKr', 'samfraktKod', 'samfraktAntal', 'krPerManad', 'levereratKg').join(';')].concat(filtered().map((x) => cols.map((c) => q(x[c])).concat(q(varietyText(x.varieties)), shipOf(x), coOf(x).g ? x.coGroup : '', coOf(x).n, Math.round(priceOf(x)), x.stats?.deliveredKg || 0).join(';')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv' }));
   a.download = 'prenumeranter.csv'; a.click();
@@ -491,6 +614,7 @@ function fillSettings() {
   $('#boxes').innerHTML = [...s.boxes].sort((a, b) => a.maxKg - b.maxKg).map(boxRow).join('');
   $('#g-sma').value = s.gramsPerPotato.sma; $('#g-ingen').value = s.gramsPerPotato.ingen; $('#g-stora').value = s.gramsPerPotato.stora;
   $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng; $('#s-info').value = s.deliveryInfo || '';
+  const cs = coSettings(s); $('#co-on').checked = !!cs.on; $('#co-radius').value = cs.radiusKm; $('#co-mode').value = cs.mode;
   bindRm();
 }
 function distHelp() {
@@ -530,6 +654,7 @@ $('#save-settings').addEventListener('click', async () => {
     pricePerKg: +$('#s-price').value, minKg: +$('#s-min').value, maxKg: +$('#s-max').value, maxKm, rings, boxes, distanceMode: $('#s-dist').value,
     gramsPerPotato: { sma: +$('#g-sma').value, ingen: +$('#g-ingen').value, stora: +$('#g-stora').value },
     origin: { name: s.origin.name || 'Åseda', lat: +$('#o-lat').value, lng: +$('#o-lng').value }, deliveryInfo: $('#s-info').value.trim(),
+    coShip: { on: $('#co-on').checked, radiusKm: Math.max(0.1, +$('#co-radius').value || 3), mode: $('#co-mode').value === 'fagel' ? 'fagel' : 'bil' },
   });
   const btn = $('#save-settings');
   // Vid bilväg räknas zonerna ut en gång här och sparas, så att kunderna slipper vänta på kartan
@@ -545,7 +670,7 @@ $('#save-settings').addEventListener('click', async () => {
     load();
   } catch (e) { toast('Kunde inte spara: ' + e.message); }
 });
-$('#seed').onclick = async () => { demoSeed(s); toast('16 testkunder skapade'); load(); };
+$('#seed').onclick = async () => { demoSeed(s); toast('18 testkunder skapade (tre av dem delar frakt)'); load(); };
 $('#reset').onclick = () => { if (confirm('Tömma all demodata, även testkonton?')) { demoReset(); location.reload(); } };
 </script>
 </body>
