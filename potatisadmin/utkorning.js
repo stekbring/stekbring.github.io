@@ -2,6 +2,11 @@
    Läget sparas i webbläsaren, så att man kan fortsätta om sidan laddas om. */
 import { esc, kgFmt, kr, boxesFor, depositFor, SIZES, intlPhone } from '../koppotatis/js/common.js';
 import { varietyText } from '../koppotatis/js/varieties.js';
+import { cap } from '../koppotatis/js/coship.js';
+
+// "olle ahlgren" / "OLLE AHLGREN" → "Olle Ahlgren". Namn med blandade bokstäver (McDonald, von Essen) lämnas som de är.
+const nice = (v) => { const w = String(v || '').trim(); return w && (w === w.toLocaleLowerCase('sv') || w === w.toLocaleUpperCase('sv')) ? cap(w) : w; };
+const cap1 = (v) => { const w = String(v || '').trim(); return w.charAt(0).toLocaleUpperCase('sv') + w.slice(1); };
 
 const KEY = 'potatis_utkorning';
 let opt = null, st = null, el = null, lock = null, busy = false, fsAgain = false, msg = null;
@@ -121,7 +126,7 @@ async function onClick(e) {
       const h = await opt.deliver(x);
       st.done[uid] = { at: h.date, kg: h.kg };
       delete st.skipped[uid]; save();
-      msg = { ok: true, t: `✓ ${x.name}: ${kgFmt(h.kg)} registrerat på kontot` };
+      msg = { ok: true, t: `✓ ${nice(x.name)}: ${kgFmt(h.kg)} registrerat` };
       el.querySelector('.dv-main')?.classList.add('dv-flash');
       await new Promise((ok) => setTimeout(ok, 450));
       st.idx = firstOpen(st.idx + 1); save();
@@ -129,9 +134,9 @@ async function onClick(e) {
     busy = false; return draw();
   }
   if (a === 'undo' && x && st.done[uid]) {
-    if (!confirm(`Ta bort leveransen till ${x.name} från kundens konto?`)) return;
+    if (!confirm(`Ta bort leveransen till ${nice(x.name)} från kundens konto?`)) return;
     busy = true;
-    try { await opt.undo(x, st.done[uid]); delete st.done[uid]; st.finished = false; save(); msg = { t: `Leveransen till ${x.name} är borttagen från kontot` }; }
+    try { await opt.undo(x, st.done[uid]); delete st.done[uid]; st.finished = false; save(); msg = { ok: true, t: `Leveransen till ${nice(x.name)} är borttagen` }; }
     catch (err) { msg = { t: 'Kunde inte ångra: ' + err.message }; }
     busy = false; return draw();
   }
@@ -139,7 +144,9 @@ async function onClick(e) {
 
 function draw() {
   if (!st) return;
-  const m = msg ? `<p class="dv-msg ${msg.ok ? 'dv-msg-ok' : ''}" role="status">${esc(msg.t)}</p>` : ''; msg = null;
+  const m = msg && !msg.ok ? `<p class="dv-msg" role="alert">${esc(msg.t)}</p>` : '';
+  const okMsg = msg && msg.ok ? `<span class="dv-topmsg" role="status">${esc(msg.t)}</span>` : '';
+  msg = null;
   const s = opt.getSettings();
   // Flera rundor: välj runda först
   if (!st.picked && st.rounds.length > 1) {
@@ -148,19 +155,20 @@ function draw() {
         const kg = r.reduce((t, u) => t + (subOf(u)?.kg || 0), 0);
         return `<button class="btn btn-lg ${doneIn(r) === r.length ? '' : 'btn-green'}" data-d="round" data-i="${i}">Runda ${i + 1}<small>${r.length} stopp · ${kgFmt(kg)}${doneIn(r) ? ` · ${doneIn(r)} klara` : ''}</small></button>`;
       }).join('')}</div></div>`;
-    return;
+    return fit();
   }
   const r = stops(), n = r.length, i = st.idx, nDone = doneIn(r);
   const top = `<div class="dv-top">
       <span class="dv-where">${st.rounds.length > 1 ? `<button class="dv-link" data-d="pick">Runda ${st.round + 1}</button> · ` : ''}${i < n ? `<b>${i + 1}</b>/${n}` : `${n}/${n}`}</span>
-      <div class="dv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nDone}" aria-label="${nDone} av ${n} klara"><i style="width:${n ? (nDone / n) * 100 : 0}%"></i></div>
-      <button class="dv-x" data-d="close" aria-label="Stäng">✕</button></div>`;
+      ${okMsg}
+      <button class="dv-x" data-d="close" aria-label="Stäng">✕</button>
+      <div class="dv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nDone}" aria-label="${nDone} av ${n} klara"><i style="width:${n ? (nDone / n) * 100 : 0}%"></i></div></div>`;
 
   // Sammanfattning när alla stopp i rundan är klara (eller man bläddrat förbi sista)
   if (i >= n) {
     const done = r.filter((u) => st.done[u]), skipped = r.filter((u) => st.skipped[u] && !st.done[u]), left = r.filter((u) => !handled(u));
     const kg = done.reduce((t, u) => t + st.done[u].kg, 0);
-    const list = (arr) => arr.map((u) => `<button class="dv-row" data-d="goto" data-i="${r.indexOf(u)}">${r.indexOf(u) + 1}. ${esc(subOf(u)?.name || 'Okänd kund')}<span>${esc(subOf(u)?.city || '')}</span></button>`).join('');
+    const list = (arr) => arr.map((u) => `<button class="dv-row" data-d="goto" data-i="${r.indexOf(u)}">${r.indexOf(u) + 1}. ${esc(nice(subOf(u)?.name) || 'Okänd kund')}<span>${esc(nice(subOf(u)?.city))}</span></button>`).join('');
     const nextRound = st.rounds.findIndex((rr, j) => j !== st.round && doneIn(rr) < rr.length);
     const allDone = st.rounds.every((rr) => doneIn(rr) === rr.length);
     if (allDone) { st.finished = true; save(); }
@@ -172,23 +180,25 @@ function draw() {
       </div>
       <div class="dv-act">
         <button class="btn btn-lg dv-nav" data-d="prev" aria-label="Tillbaka">‹</button>
-        ${nextRound >= 0 ? `<button class="btn btn-lg btn-green dv-main-btn" data-d="round" data-i="${nextRound}">Runda ${nextRound + 1} ›</button>`
-          : `<a class="btn btn-lg btn-green dv-main-btn" href="${navUrl(`${s.origin.lat},${s.origin.lng}`)}" target="_blank" rel="noopener">Kör hem</a>`}
+        ${nextRound >= 0 ? `<button class="btn btn-lg btn-green dv-main-btn dv-sum-btn" data-d="round" data-i="${nextRound}">Runda ${nextRound + 1} ›</button>`
+          : `<a class="btn btn-lg btn-green dv-main-btn dv-sum-btn" href="${navUrl(`${s.origin.lat},${s.origin.lng}`)}" target="_blank" rel="noopener">Kör hem</a>`}
         <button class="btn btn-lg dv-wide" data-d="${allDone ? 'close' : 'end'}">${allDone ? 'Stäng' : 'Avsluta utkörningen'}</button>
       </div>`;
-    return;
+    return fit();
   }
 
   const uid = r[i], x = subOf(uid);
   if (!x) {
     el.innerHTML = top + `<div class="dv-main"><h2>Kunden finns inte längre</h2><p>Den här prenumerationen har tagits bort.</p></div>
       <div class="dv-act"><button class="btn btn-lg dv-nav" data-d="prev">‹</button><button class="btn btn-lg btn-green dv-main-btn" data-d="skip">Hoppa till nästa</button><button class="btn btn-lg dv-nav" data-d="next">›</button></div>`;
-    return;
+    return fit();
   }
   const done = st.done[uid], skipped = !done && st.skipped[uid];
   const boxes = boxesFor(x.kg, s), first = !(x.stats?.deliveries || 0) || (done && (x.stats?.deliveries || 0) === 1);
   const boxTxt = esc(x.boxes || boxes.map((b) => b.name).join(' + ') || '–');
   const dep = x.deposit ?? depositFor(x.kg, s);
+  // "Bra att veta" står under lådplatsen på stående skärm och överst i högra spalten på liggande, så att spalterna blir lika långa
+  const note = (cls) => x.driverNote ? `<div class="dv-card dv-note ${cls}"><span class="dv-label">Bra att veta</span><p>${esc(cap1(x.driverNote))}</p></div>` : '';
   const unpaid = (x.stats?.deliveries || 0) - (x.stats?.paidDeliveries || 0) - (done ? 1 : 0);
   const phone = intlPhone(x.phone);
   const nextUid = r.slice(i + 1).find((u) => !handled(u)), nx = nextUid && subOf(nextUid);
@@ -199,20 +209,21 @@ function draw() {
       ${skipped ? `<div class="dv-state">Överhoppad <button class="btn btn-small" data-d="unskip">Ångra</button></div>` : ''}
       <div class="dv-grid">
         <section class="dv-who">
-          <h2 class="dv-name">${esc(x.name)}</h2>
-          <p class="dv-addr">${esc(x.street)}<br>${esc(x.postnr)} ${esc(x.city)}</p>
+          <h2 class="dv-name">${esc(nice(x.name))}</h2>
+          <p class="dv-addr">${esc(x.street)}<br>${esc(x.postnr)} ${esc(nice(x.city))}</p>
           <div class="dv-btns">
             <a class="btn btn-lg btn-green" href="${navUrl(addr(x))}" target="_blank" rel="noopener">Navigera</a>
             ${phone ? `<a class="btn btn-lg" href="tel:${esc(phone)}">Ring</a><a class="btn btn-lg" href="sms:${esc(phone)}">SMS</a>` : ''}
           </div>
           ${phone ? `<p class="dv-small">${esc(x.phone)}</p>` : '<p class="dv-small">Inget telefonnummer</p>'}
-          <div class="dv-card dv-place"><span class="dv-label">Lådan står</span><p>${esc(x.boxPlace || 'Ingen plats angiven')}</p></div>
-          ${x.driverNote ? `<div class="dv-card dv-note"><span class="dv-label">Bra att veta</span><p>${esc(x.driverNote)}</p></div>` : ''}
+          <div class="dv-card dv-place"><span class="dv-label">Lådan står</span><p>${esc(cap1(x.boxPlace) || 'Ingen plats angiven')}</p></div>
+          ${note('dv-note-p')}
         </section>
         <section class="dv-order">
+          ${note('dv-note-l')}
           <div class="dv-card"><span class="dv-label">Order</span>
             <p class="dv-kg">${kgFmt(x.kg)}</p>
-            <p class="dv-vars">${esc(vt).replace(/, /g, '<br>')}</p>
+            <p class="dv-vars ${vt.split(', ').length > 2 ? 'dv-vars-many' : ''}">${esc(vt).replace(/, /g, '<br>')}</p>
             <p class="dv-small">${esc(!x.size || x.size === 'ingen' ? 'Blandade storlekar' : SIZES[x.size] || '')}</p>
             <div class="dv-box ${first ? 'dv-first' : ''}">
               ${first ? `<p><b>Första leveransen:</b> lämna ${boxTxt}. Ingen tom låda att hämta.</p>${dep ? `<p class="dv-small">Pant ${kr(dep)}</p>` : ''}`
@@ -220,7 +231,7 @@ function draw() {
             </div>
           </div>
           ${unpaid > 0 ? `<p class="dv-small">${unpaid === 1 ? '1 tidigare leverans' : unpaid + ' tidigare leveranser'} inte betalda än.</p>` : ''}
-          ${nx ? `<p class="dv-small dv-next">Sedan: ${esc(nx.name)}, ${esc(nx.city)}</p>` : '<p class="dv-small dv-next">Sista stoppet</p>'}
+          ${nx ? `<p class="dv-small dv-next">Sedan: ${esc(nice(nx.name))}, ${esc(nice(nx.city))}</p>` : '<p class="dv-small dv-next">Sista stoppet</p>'}
         </section>
       </div>
     </div>
@@ -231,5 +242,24 @@ function draw() {
       <button class="btn btn-lg dv-nav" data-d="next" aria-label="Nästa kund">›</button>
       ${done ? '' : `<button class="btn dv-wide" data-d="skip">Hoppa över</button>`}
     </div>`;
-  el.querySelector('.dv-main').scrollTop = 0;
+  fit();
 }
+
+// Största textstorlek där allt får plats i rutan utan att scrolla (binärsökning, 8 steg)
+function fit() {
+  const m = el && el.querySelector('.dv-main'); if (!m || el.hidden) return;
+  m.style.overflowY = 'hidden';
+  const fits = () => m.scrollHeight <= m.clientHeight + 1 && m.scrollWidth <= m.clientWidth + 1;
+  const max = Math.max(14, Math.min(24, m.clientWidth / 18, m.clientHeight / 15));
+  let lo = 7, hi = max;
+  m.style.fontSize = hi + 'px'; if (fits()) return;
+  for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; m.style.fontSize = mid + 'px'; if (fits()) lo = mid; else hi = mid; }
+  m.style.fontSize = lo + 'px';
+  m.style.overflowY = fits() ? 'hidden' : 'auto'; // nödfall: går det ändå inte, kan man scrolla
+}
+let rz = 0;
+const refit = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(fit); };
+window.addEventListener('resize', refit);
+screen.orientation?.addEventListener?.('change', () => setTimeout(fit, 250));
+document.fonts?.ready.then(refit);
+document.fonts?.addEventListener?.('loadingdone', refit);
