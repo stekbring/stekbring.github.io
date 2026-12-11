@@ -6,8 +6,8 @@ import { esc, kr, boxesFor, boxText } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 import { SIZE, MIX, SORTS, num, sizeOf, isNew, pantOf, sortsOf, nice, orderOf } from './packdata.js';
 
-// Färgloggan (fotot) eller line art-versionen för svartvita skrivare
-export const LOGOS = { farg: '../koppotatis/img/logo-O.webp', linje: '../koppotatis/img/logo-O-linje.svg' };
+// Färgloggan (fotot) eller Olles line art-version (svarta linjer, genomskinlig bakgrund) för svartvita skrivare
+export const LOGOS = { farg: '../koppotatis/img/logo-O.webp', linje: '../koppotatis/img/logo-O-linje.png' };
 
 // Långa namn får mindre text så att de ryms på en rad
 const nameClass = (n) => (n.length > 26 ? ' l4' : n.length > 21 ? ' l3' : n.length > 17 ? ' l2' : '');
