@@ -50,6 +50,7 @@ p{margin:0}
   .main-nav{display:none;width:100%;flex-direction:column;align-items:stretch;gap:0;border-top:2px solid var(--ink);padding-top:8px}
   .main-nav.open{display:flex}
   .main-nav a{padding:12px 4px;border-bottom:1px dashed var(--line);font-size:17px}
+  .main-nav a[aria-current="page"]{text-decoration:none;color:var(--red);font-weight:700}
   .main-nav a.btn{margin-top:12px;text-align:center;border-bottom:0}
   .brand-word{height:44px}
   .brand-sub{font-size:12px}
@@ -142,8 +143,15 @@ dialog .dlg-body{padding:24px;display:flex;flex-direction:column;gap:14px;max-he
 .footer-brand{display:flex;gap:14px;align-items:center;font-size:14px}
 .footer-brand img{background:#E9DCBC;border-radius:50%;padding:7px;width:64px;height:auto}
 .footer-brand strong{font-family:var(--display);font-weight:400;font-size:22px}
-.footer-nav{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
-.footer-nav a{color:#EADCBC}
+.footer-nav{display:grid;grid-template-columns:repeat(3,auto);gap:2px 28px;align-content:center;font-size:15px}
+.footer-nav a{color:#EADCBC;text-decoration:none;padding:8px 0;border-bottom:1px solid rgba(234,220,188,.18);transition:color .15s}
+.footer-nav a:hover,.footer-nav a:focus-visible{color:#F4C36A}
+.footer-nav a[aria-current="page"]{color:#F4C36A}
+@media (max-width:620px){
+  .footer-inner{flex-direction:column;gap:22px}
+  .footer-nav{grid-template-columns:1fr 1fr;width:100%;gap:0 20px}
+  .footer-nav a{padding:12px 0;font-size:16px}
+}
 
 /* hero */
 .hero{display:flex;flex-wrap:wrap;gap:44px;align-items:center;padding-top:36px;padding-bottom:64px}

@@ -323,9 +323,9 @@ export function chrome(active, base = '') {
         <img src="${base}img/logo-O.webp" alt="" width="52" height="54">
         <div><strong>${esc(CONFIG.appName)}</strong><br><span>${esc(CONFIG.contact.address)} · ${esc(CONFIG.contact.email)} · ${esc(CONFIG.contact.phone)}</span></div>
       </div>
-      <nav class="footer-nav">
-        ${NAV.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}
-        <a href="${base}konto.html">Mitt konto</a>
+      <nav class="footer-nav" aria-label="Sidfot">
+        ${NAV.map(([h, t]) => `<a href="${base}${h}" ${active === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}
+        <a href="${base}konto.html" ${active === 'konto.html' ? 'aria-current="page"' : ''}>Mitt konto</a>
       </nav>
     </div>
     <div class="plaid" style="height:12px"></div>`;
