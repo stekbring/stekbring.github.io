@@ -767,7 +767,22 @@ function drawRouteBase() {
   const ringLayer = L.layerGroup().addTo(layers), ringSt = { color: '#8C7656', weight: 1, fill: false, dashArray: '4 6' };
   [...s.rings].sort((a, b) => b.toKm - a.toKm).forEach((r) => L.circle([s.origin.lat, s.origin.lng], Object.assign({ radius: r.toKm * 1000 }, ringSt)).addTo(ringLayer));
   if (roadMode(s)) roadZones(s).then((z) => { if (!z) return; ringLayer.clearLayers(); z.forEach((x) => L.polygon(x.latlngs, ringSt).addTo(ringLayer)); });
-  L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G') }).addTo(layers).bindPopup('Gården');
+  // Gården går att dra till rätt plats. Den är startpunkt för frakt, zoner och rutter.
+  const farm = L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G'), draggable: true, title: 'Dra för att flytta gården', zIndexOffset: 1000 }).addTo(layers)
+    .bindPopup('Gården<br><span class="muted">Dra markören för att flytta gårdens position.</span>');
+  farm.on('dragend', async () => {
+    const p = farm.getLatLng();
+    if (!confirm('Flytta gårdens position hit? Frakten, zonerna och alla kunders avstånd räknas om.')) { farm.setLatLng([s.origin.lat, s.origin.lng]); return; }
+    s.origin = Object.assign({}, s.origin, { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) });
+    $('#route-msg').textContent = 'Sparar gårdens position och räknar om…';
+    if (roadMode(s)) { try { s.roadZones = await computeRoadZones(s); } catch { delete s.roadZones; } }
+    try { await saveSettings(s); } catch (e) { toast('Kunde inte spara: ' + e.message); return; }
+    $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng;
+    await recalcKm();
+    const done = 'Gårdens position är sparad. ' + $('#recalc-msg').textContent;
+    drawRouteBase();
+    $('#route-msg').textContent = done;
+  });
   const go = subs.filter(inThisDelivery);
   go.forEach((x) => subMarker(x, pinIcon(x.geoExact || x.geoManual ? '#8A6033' : '#C98A1E', x.geoExact || x.geoManual ? '' : '?'), `<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   const all = [[s.origin.lat, s.origin.lng], ...go.map((x) => [x.lat, x.lng])];
