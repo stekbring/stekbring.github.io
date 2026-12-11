@@ -115,7 +115,7 @@ function regroup() {
 
 function draw() {
   const { s, month } = D;
-  const date = s.nextDelivery ? new Date(s.nextDelivery).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) : monthName(month);
+  const date = s.nextDelivery ? new Date(s.nextDelivery).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' }) : monthName(month);
   const pick = $('#round').value;
   const logo = $('#logo').value;
   const items = groups.flatMap((g, gi) => (pick === '' || +pick === gi ? g.list.map((x) => sedelHtml(x, { s, month, date, logo })) : []));
