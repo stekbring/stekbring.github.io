@@ -75,36 +75,46 @@ export function kgNeeded({ vuxna = 2, tonaringar = 0, barn = 0, ggr = 3, portion
 const GKEY = 'koppotatis_geo2'; // ny nyckel: gamla cachen kunde ha sparat "hittades inte"
 function gcache() { try { return JSON.parse(localStorage.getItem(GKEY)) || {}; } catch { return {}; } }
 function gput(k, v) { const c = gcache(); c[k] = v; try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch {} }
+// Nominatim tillåter max en fråga per sekund, så frågorna köas
+let nomQueue = Promise.resolve();
+const nomSlot = () => { const p = nomQueue.then(() => new Promise((r) => setTimeout(r, 1100))); nomQueue = p; return nomQueue; };
 async function nominatim(params) {
   const k = 'n:' + new URLSearchParams(params).toString();
   const hit = gcache()[k];
   if (hit) return hit;
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&' + new URLSearchParams(params), { headers: { 'Accept-Language': 'sv' } });
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&' + new URLSearchParams(params);
+  let r = null;
+  for (let i = 0; i < 2; i++) { // ett nytt försök om servern säger "för många frågor"
+    const wait = nomQueue; nomSlot(); await wait;
+    r = await fetch(url, { headers: { 'Accept-Language': 'sv' } }).catch(() => null);
+    if (r && r.ok) break;
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+  if (!r) throw new Error('Adressen kunde inte kontrolleras just nu. Försök igen senare.');
   if (!r.ok) throw new Error('Adressen kunde inte kontrolleras just nu. Försök igen senare.');
   const j = await r.json();
   const res = j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
   if (res) gput(k, res); // bara träffar sparas, så att ett postnummer kan hittas senare
   return res;
 }
-// Reserv för postnummer: Zippopotam (bygger på GeoNames postnummerlista, har nästan alla svenska postnummer)
+// Reserv för postnummer: Zippopotam (GeoNames postnummerlista, har en del postnummer som OpenStreetMap saknar)
 async function zippo(pn) {
   const k = 'z:' + pn, hit = gcache()[k];
   if (hit) return hit;
-  for (const q of [pn.slice(0, 3) + ' ' + pn.slice(3), pn]) {
-    try {
-      const r = await fetch('https://api.zippopotam.us/se/' + encodeURIComponent(q));
-      if (!r.ok) continue;
-      const p = ((await r.json()).places || [])[0];
-      if (p) { const res = { lat: +p.latitude, lng: +p['longitude'], label: p['place name'] + ' ' + q }; gput(k, res); return res; }
-    } catch {}
-  }
+  try {
+    const r = await fetch('https://api.zippopotam.us/se/' + pn);
+    if (!r.ok) return null;
+    const p = ((await r.json()).places || [])[0];
+    if (p) { const res = { lat: +p.latitude, lng: +p.longitude, label: p['place name'] }; gput(k, res); return res; }
+  } catch {}
   return null;
 }
 // Prövar källorna i tur och ordning. Ett fel i en källa hoppar vidare till nästa.
+// Felet skickas bara vidare om alla källor gav fel (t.ex. ingen uppkoppling).
 async function firstHit(tries) {
-  let err = null;
-  for (const t of tries) { try { const r = await t(); if (r) return r; } catch (e) { err = e; } }
-  if (err) throw err;
+  let err = null, errors = 0;
+  for (const t of tries) { try { const r = await t(); if (r) return r; } catch (e) { err = e; errors++; } }
+  if (errors === tries.length) throw err;
   return null;
 }
 export const cleanPostnr = (p) => String(p || '').replace(/\D/g, '').slice(0, 5);
@@ -112,12 +122,27 @@ export async function geocodePostnr(p) {
   const pn = cleanPostnr(p);
   if (pn.length !== 5) throw new Error('Skriv ett postnummer med fem siffror.');
   const spaced = pn.slice(0, 3) + ' ' + pn.slice(3);
-  return firstHit([
+  const exact = await firstHit([
     () => nominatim({ postalcode: spaced }),
     () => nominatim({ postalcode: pn }),
     () => zippo(pn),
-    () => nominatim({ q: spaced + ', Sverige' }),
   ]);
+  if (exact) return exact;
+  // Alla postnummer finns inte i kartdatan. Närliggande nummer ligger nästan alltid i samma ort,
+  // så prova ±1 och ±2 och räkna på det (märks som ungefärligt).
+  for (const d of [-1, 1, -2, 2]) {
+    const ns = String(+pn + d).padStart(5, '0');
+    if (ns.length !== 5 || ns.slice(0, 3) !== pn.slice(0, 3)) continue;
+    const r = await nominatim({ postalcode: ns.slice(0, 3) + ' ' + ns.slice(3) }).catch(() => null);
+    if (r) return Object.assign({}, r, { near: ns });
+  }
+  return null;
+}
+// Ort → position (används när postnumret inte finns i kartdatan)
+export async function geocodeCity(city) {
+  const c = String(city || '').trim();
+  if (!c) throw new Error('Skriv en ort.');
+  return firstHit([() => nominatim({ city: c }), () => nominatim({ q: c })]);
 }
 export async function geocodeAddress(street, postnr, city) {
   const pn = cleanPostnr(postnr), spaced = pn.slice(0, 3) + ' ' + pn.slice(3);
@@ -130,12 +155,14 @@ export async function geocodeAddress(street, postnr, city) {
   ]);
 }
 // Postnummer → { km, road, ring, price, inside }
-export async function shippingForPostnr(p, s) {
-  const g = await geocodePostnr(p);
-  if (!g) throw new Error('Postnumret hittades inte.');
+// Hittas inte postnumret används orten (city) om den är angiven.
+export async function shippingForPostnr(p, s, city) {
+  let g = await geocodePostnr(p).catch((e) => { if (!city || cleanPostnr(p).length !== 5) throw e; return null; });
+  if (!g && city) g = await geocodeCity(city);
+  if (!g) { const e = new Error(city ? 'Varken postnumret eller orten hittades. Kontrollera stavningen.' : 'Postnumret hittades inte.'); e.notFound = true; throw e; }
   const { km, road } = await distanceFor(g, s);
   const r = ringFor(km, s);
-  return { km, road, geo: g, inside: !!r, ring: r, price: r ? r.price : null };
+  return { km, road, geo: g, near: g.near || null, inside: !!r, ring: r, price: r ? r.price : null };
 }
 
 /* ───────── körsträcka (OpenStreetMap / OSRM) ─────────

@@ -52,6 +52,10 @@
                 <label for="pnr">Postnummer</label>
                 <input id="pnr" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="t.ex. 364 33" maxlength="6">
               </div>
+              <div class="field" style="flex:1 1 200px" id="ort-field" hidden>
+                <label for="ort">Ort</label>
+                <input id="ort" type="text" autocomplete="address-level2" placeholder="t.ex. Klavreström">
+              </div>
               <button id="pnr-btn" class="btn" style="align-self:flex-end">Kolla frakten</button>
             </div>
             <p id="pnr-out" class="small" aria-live="polite"></p>
@@ -210,13 +214,19 @@ async function checkPnr() {
   const out = $('#pnr-out');
   out.className = 'small'; out.textContent = 'Söker…';
   try {
-    ship = await shippingForPostnr($('#pnr').value, s);
+    ship = await shippingForPostnr($('#pnr').value, s, $('#ort-field').hidden ? '' : $('#ort').value.trim());
     const mil = milFmt(ship.km) + ' mil ' + distWord(ship.road);
-    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} från Åseda. Frakt ${kr(ship.price)}/mån.`; }
+    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} från Åseda. Frakt ${kr(ship.price)}/mån.` + (ship.near ? ' (Uppskattat från närliggande postnummer.)' : ''); }
     else { out.className = 'small error'; out.textContent = `Ca ${mil} från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
-  } catch (e) { ship = null; out.className = 'small error'; out.textContent = e.message; }
+  } catch (e) {
+    ship = null; out.className = 'small error'; out.textContent = e.message;
+    // Alla postnummer finns inte i kartdatan – då räcker det med orten
+    if (e.notFound && $('#ort-field').hidden) { $('#ort-field').hidden = false; out.textContent = 'Postnumret finns inte i kartan. Skriv orten så räknar vi på den.'; $('#ort').focus(); }
+  }
   update();
 }
+$('#ort').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkPnr(); });
+$('#pnr').addEventListener('input', () => { $('#ort-field').hidden = true; $('#ort').value = ''; });
 $('#pnr-btn').addEventListener('click', checkPnr);
 $('#pnr').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkPnr(); });
 update();
