@@ -207,6 +207,11 @@
               <button type="button" data-k="1" aria-pressed="true">1</button><button type="button" data-k="2" aria-pressed="false">2</button><button type="button" data-k="3" aria-pressed="false">3</button>
             </div>
           </div>
+          <div class="field"><span style="font-weight:700;font-size:15px">Start i Google Maps</span>
+            <div class="seg" role="group" aria-label="Start i Google Maps" id="gstart">
+              <button type="button" data-g="farm" aria-pressed="true">Gården</button><button type="button" data-g="here" aria-pressed="false">Min plats</button>
+            </div>
+          </div>
           <button class="btn btn-primary" id="calc-route">Räkna ut bästa rutt</button>
           <button class="btn" onclick="window.print()">Skriv ut körlista</button>
           <a class="btn" href="packlista.html">Packlista att skriva ut</a>
@@ -405,6 +410,8 @@
           <div class="field"><label for="g-stora">Gram per stor potatis</label><input id="g-stora" type="number" min="10"></div>
           <div class="field"><label for="o-lat">Gårdens latitud</label><input id="o-lat" type="number" step="0.0001"></div>
           <div class="field"><label for="o-lng">Gårdens longitud</label><input id="o-lng" type="number" step="0.0001"></div>
+          <div class="field"><label for="c-lat">Leveransmittens latitud</label><input id="c-lat" type="number" step="0.0001"></div>
+          <div class="field"><label for="c-lng">Leveransmittens longitud</label><input id="c-lng" type="number" step="0.0001"></div>
           <div class="field" style="grid-column:1/-1"><label for="s-info">Leveranstext till kunder</label><input id="s-info" type="text"></div>
         </div>
       </div>
@@ -432,7 +439,7 @@ import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, a
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
-import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, boxText, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone, orderNo } from '../koppotatis/js/common.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, centerOf, roadZones, computeRoadZones, roadKmMany, boxesFor, boxText, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone, orderNo } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup, listInvites, createInvite, adminUpdateInvite, deleteInvite } from '../koppotatis/js/store.js';
 import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail, cap } from '../koppotatis/js/coship.js';
@@ -459,11 +466,13 @@ onUser(async (u) => {
 
 async function load() {
   s = await getSettings();
-  subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
+  subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(centerOf(s), x) : null) }));
   await ensureCustNos(subs);
   groups = Object.fromEntries((await listCoGroups().catch(() => [])).map((g) => [g.id, g]));
   invites = await listInvites().catch(() => []);
   drawTiles(); drawRows(); fillSettings(); drawDriveSaved();
+  // Har leveransmitten eller sättet att räkna ändrats sedan kundernas avstånd räknades? Räkna om en gång.
+  if (s.kmFrom !== kmKey(s) && subs.some((x) => x.lat != null)) await recalcKm();
   await refreshRegister();
   await refreshLager(); drawTiles();
   if (coOn(s)) await coAuto();
@@ -959,27 +968,40 @@ function drawRouteBase() {
   map.invalidateSize();
   layers.clearLayers();
   const ringLayer = L.layerGroup().addTo(layers), ringSt = { color: '#8C7656', weight: 1, fill: false, dashArray: '4 6' };
-  [...s.rings].sort((a, b) => b.toKm - a.toKm).forEach((r) => L.circle([s.origin.lat, s.origin.lng], Object.assign({ radius: r.toKm * 1000 }, ringSt)).addTo(ringLayer));
+  [...s.rings].sort((a, b) => b.toKm - a.toKm).forEach((r) => L.circle([centerOf(s).lat, centerOf(s).lng], Object.assign({ radius: r.toKm * 1000 }, ringSt)).addTo(ringLayer));
   if (roadMode(s)) roadZones(s).then((z) => { if (!z) return; ringLayer.clearLayers(); z.forEach((x) => L.polygon(x.latlngs, ringSt).addTo(ringLayer)); });
-  // Gården går att dra till rätt plats. Den är startpunkt för frakt, zoner och rutter.
-  const farm = L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G'), draggable: true, title: 'Dra för att flytta gården', zIndexOffset: 1000 }).addTo(layers)
-    .bindPopup('Gården<br><span class="muted">Dra markören för att flytta gårdens position.</span>');
+  // Gården (G): där rutten börjar och slutar. Leveransmitten (M): fraktzonerna och fraktavståndet räknas därifrån.
+  // Båda går att dra till rätt plats.
+  const farm = L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G'), draggable: true, title: 'Gården – dra för att flytta', zIndexOffset: 1000 }).addTo(layers)
+    .bindPopup('Gården<br><span class="muted">Rutterna börjar och slutar här. Dra markören för att flytta.</span>');
   farm.on('dragend', async () => {
     const p = farm.getLatLng();
-    if (!confirm('Flytta gårdens position hit? Frakten, zonerna och alla kunders avstånd räknas om.')) { farm.setLatLng([s.origin.lat, s.origin.lng]); return; }
+    if (!confirm('Flytta gården hit? Rutterna börjar och slutar här.')) { farm.setLatLng([s.origin.lat, s.origin.lng]); return; }
     s.origin = Object.assign({}, s.origin, { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) });
-    $('#route-msg').textContent = 'Sparar gårdens position och räknar om…';
-    if (roadMode(s)) { try { s.roadZones = await computeRoadZones(s); } catch { delete s.roadZones; } }
     try { await saveSettings(s); } catch (e) { toast('Kunde inte spara: ' + e.message); return; }
     $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng;
+    drawRouteBase();
+    $('#route-msg').textContent = 'Gårdens position är sparad. Räkna om rutten för att se ändringen.';
+  });
+  const c0 = centerOf(s);
+  const mid = L.marker([c0.lat, c0.lng], { icon: pinIcon('#2F5A2C', 'M'), draggable: true, title: 'Leveransmitten – dra för att flytta', zIndexOffset: 900 }).addTo(layers)
+    .bindPopup(`Leveransmitten (${esc(c0.name || '')})<br><span class="muted">Frakten och zonerna räknas härifrån. Dra markören för att flytta.</span>`);
+  mid.on('dragend', async () => {
+    const p = mid.getLatLng();
+    if (!confirm('Flytta leveransmitten hit? Fraktzonerna och alla kunders avstånd räknas om.')) { mid.setLatLng([c0.lat, c0.lng]); return; }
+    s.center = Object.assign({}, c0, { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) });
+    $('#route-msg').textContent = 'Sparar leveransmitten och räknar om…';
+    if (roadMode(s)) { try { s.roadZones = await computeRoadZones(s); } catch { delete s.roadZones; } }
+    try { await saveSettings(s); } catch (e) { toast('Kunde inte spara: ' + e.message); return; }
+    $('#c-lat').value = s.center.lat; $('#c-lng').value = s.center.lng;
     await recalcKm();
-    const done = 'Gårdens position är sparad. ' + $('#recalc-msg').textContent;
+    const done = 'Leveransmitten är sparad. ' + $('#recalc-msg').textContent;
     drawRouteBase();
     $('#route-msg').textContent = done;
   });
   const go = subs.filter(inThisDelivery);
   baseMks = go.map((x) => subMarker(x, tagIcon(x.geoExact || x.geoManual ? '#6B4A26' : '#B07512', savedLabel(x), x), `<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
-  const all = [[s.origin.lat, s.origin.lng], ...go.map((x) => [x.lat, x.lng])];
+  const all = [[s.origin.lat, s.origin.lng], [centerOf(s).lat, centerOf(s).lng], ...go.map((x) => [x.lat, x.lng])];
   if (all.length > 1) map.fitBounds(all, { padding: [30, 30] });
   else map.setView([s.origin.lat, s.origin.lng], 9);
   const kg = go.reduce((t, x) => t + x.kg, 0);
@@ -1096,13 +1118,23 @@ async function osrmTrip(stops) {
 // Gården skickas som koordinater.
 const pnFmt = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 5 ? d.slice(0, 3) + ' ' + d.slice(3) : String(p || ''); };
 const addrText = (x) => (x.street && x.city ? `${x.street}, ${pnFmt(x.postnr)} ${x.city}`.replace(/\s+/g, ' ').trim() : `${x.lat.toFixed(5)},${x.lng.toFixed(5)}`);
+// Start "Min plats": första punkten lämnas tom, då startar Google från där telefonen är.
+const GKEY_START = 'potatis_gstart';
+const gStart = () => (localStorage.getItem(GKEY_START) === 'here' ? 'here' : 'farm');
 function gmapsLinks(order) {
   const home = `${s.origin.lat.toFixed(5)},${s.origin.lng.toFixed(5)}`;
-  const pts = [home, ...order.map(addrText), home];
+  const pts = [gStart() === 'here' ? '' : home, ...order.map(addrText), home];
   const links = [];
   for (let i = 0; i < pts.length - 1; i += 9) links.push({ url: 'https://www.google.com/maps/dir/' + pts.slice(i, i + 10).map(encodeURIComponent).join('/'), from: i + 1, to: Math.min(i + 9, pts.length - 2) });
   return links;
 }
+function setGStart(v) {
+  try { localStorage.setItem(GKEY_START, v); } catch {}
+  $$('#gstart button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.g === v));
+  $$('[data-gm-round]').forEach((a) => { a.href = gmapsLinks(lastRounds[+a.dataset.gmRound].order)[+a.dataset.gmPart].url; });
+}
+$$('#gstart button').forEach((b) => b.addEventListener('click', () => setGStart(b.dataset.g)));
+setGStart(gStart());
 // Kundmarkör på kartan. Går att dra till rätt hus – positionen sparas på kunden.
 function subMarker(x, icon, html) {
   const approx = !x.geoExact && !x.geoManual;
@@ -1174,7 +1206,7 @@ async function calcRoute() {
     return `<div class="card round stack" style="--c:${c};gap:10px">
       <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:24px;font-weight:400">Runda ${i + 1}</h3><span class="badge">${r.order.length} stopp</span></div>
       <p class="small">${r.km.toFixed(0)} km · ca ${h ? h + ' h ' : ''}${mm} min körning · ${kgFmt(kg)}${r.road ? '' : ' (uppskattat)'}<br>Sorter: ${esc(varietyTotals(r.order).map((v) => `${kgFmt(v.kg)} ${v.name}`).join(' · '))}</p>
-      <div class="row no-print">${gmapsLinks(r.order).map((l, j, arr) => `<a class="btn btn-small btn-green" target="_blank" rel="noopener" href="${l.url}">Öppna i Google Maps${arr.length > 1 ? ` (del ${j + 1})` : ''}</a>`).join('')}
+      <div class="row no-print">${gmapsLinks(r.order).map((l, j, arr) => `<a class="btn btn-small btn-green" target="_blank" rel="noopener" data-gm-round="${i}" data-gm-part="${j}" href="${l.url}">Öppna i Google Maps${arr.length > 1 ? ` (del ${j + 1})` : ''}</a>`).join('')}
         <a class="btn btn-small" href="${m.href}">Mejla påminnelse (${m.count})</a>
         <a class="btn btn-small" href="${sm.href}" ${sm.count ? '' : 'aria-disabled="true" style="opacity:.5;pointer-events:none"'}>SMS-påminnelse (${sm.count})</a>
         <button class="btn btn-small" data-copy-sms="${i}" ${sm.count ? '' : 'disabled'}>Kopiera SMS-nummer</button>
@@ -1230,7 +1262,7 @@ function fillSettings() {
   $('#rings').innerHTML = [...s.rings].sort((a, b) => a.toKm - b.toKm).map(ringRow).join('');
   $('#boxes').innerHTML = [...s.boxes].sort((a, b) => a.maxKg - b.maxKg).map(boxRow).join('');
   $('#g-sma').value = s.gramsPerPotato.sma; $('#g-ingen').value = s.gramsPerPotato.ingen; $('#g-stora').value = s.gramsPerPotato.stora;
-  $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng; $('#s-info').value = s.deliveryInfo || '';
+  $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng; $('#c-lat').value = centerOf(s).lat; $('#c-lng').value = centerOf(s).lng; $('#s-info').value = s.deliveryInfo || '';
   const cs = coSettings(s); $('#co-on').checked = !!cs.on; $('#co-radius').value = cs.radiusKm; $('#co-mode').value = cs.mode; $('#co-auto').checked = !!cs.autoInvite;
   $('#m-url').value = s.mailEndpoint || ''; $('#m-key').value = localStorage.getItem(MAILKEY) || '';
   bindRm();
@@ -1243,19 +1275,21 @@ function distHelp() {
 }
 $('#s-dist').addEventListener('change', distHelp);
 // Räknar om avståndet för alla kunder med position, enligt valt sätt
+const kmKey = (s) => `${(+centerOf(s).lat).toFixed(4)},${(+centerOf(s).lng).toFixed(4)},${s.distanceMode}`;
 async function recalcKm() {
   const msg = $('#recalc-msg'), list = subs.filter((x) => x.lat != null && x.lng != null);
   if (!list.length) { msg.textContent = 'Inga kunder med adress.'; return; }
   msg.textContent = 'Räknar…';
-  let km = list.map((x) => haversineKm(s.origin, x)), road = false;
+  let km = list.map((x) => haversineKm(centerOf(s), x)), road = false;
   if (roadMode(s)) {
-    try { const r = await roadKmMany(s.origin, list); km = r.map((v, i) => v ?? km[i]); road = true; }
+    try { const r = await roadKmMany(centerOf(s), list); km = r.map((v, i) => v ?? km[i]); road = true; }
     catch { msg.textContent = 'Ruttjänsten svarar inte. Fågelvägen används.'; }
   }
   for (let i = 0; i < list.length; i++) await adminUpdateSub(list[i].uid, { km: Math.round(km[i] * 10) / 10, kmRoad: road });
   const out = list.filter((x, i) => !ringFor(km[i], s)).length;
   msg.textContent = `${list.length} kunder omräknade ${road ? 'på väg' : 'fågelvägen'}.` + (out ? ` ${out} hamnar utanför området.` : '');
-  subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
+  subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(centerOf(s), x) : null) }));
+  s.kmFrom = kmKey(s); await saveSettings(s).catch(() => {});
   drawTiles(); drawRows();
 }
 $('#recalc-km').onclick = recalcKm;
@@ -1271,7 +1305,8 @@ $('#save-settings').addEventListener('click', async () => {
   s = Object.assign(s, {
     pricePerKg: +$('#s-price').value, minKg: +$('#s-min').value, maxKg: +$('#s-max').value, maxKm, rings, boxes, distanceMode: $('#s-dist').value,
     gramsPerPotato: { sma: +$('#g-sma').value, ingen: +$('#g-ingen').value, stora: +$('#g-stora').value },
-    origin: { name: s.origin.name || 'Åseda', lat: +$('#o-lat').value, lng: +$('#o-lng').value }, deliveryInfo: $('#s-info').value.trim(),
+    origin: { name: s.origin.name || 'Åseda', lat: +$('#o-lat').value, lng: +$('#o-lng').value },
+    center: { name: centerOf(s).name || 'Leveransmitten', lat: +$('#c-lat').value, lng: +$('#c-lng').value }, deliveryInfo: $('#s-info').value.trim(),
     coShip: { on: $('#co-on').checked, radiusKm: Math.max(0.1, +$('#co-radius').value || 3), mode: $('#co-mode').value === 'fagel' ? 'fagel' : 'bil', autoInvite: $('#co-auto').checked },
     mailEndpoint: $('#m-url').value.trim(),
   });
@@ -1286,7 +1321,7 @@ $('#save-settings').addEventListener('click', async () => {
   }
   try {
     await saveSettings(s); toast('Inställningarna är sparade');
-    if (prevMode !== s.distanceMode) await recalcKm(); // nytt sätt att räkna → räkna om kundernas avstånd
+    if (prevMode !== s.distanceMode || s.kmFrom !== kmKey(s)) await recalcKm(); // nytt sätt eller ny mitt → räkna om kundernas avstånd
     load();
   } catch (e) { toast('Kunde inte spara: ' + e.message); }
 });

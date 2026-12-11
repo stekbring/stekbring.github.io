@@ -186,6 +186,8 @@ export async function shippingForPostnr(p, s, city) {
 const OSRM = 'https://router.project-osrm.org';
 const RKEY = 'koppotatis_road';
 export const roadMode = (s) => s.distanceMode === 'bil';
+// Leveransmitten (fraktens och zonernas centrum). Saknas den används gården.
+export const centerOf = (s) => s.center || s.origin;
 function rcache() { try { return JSON.parse(localStorage.getItem(RKEY)) || {}; } catch { return {}; } }
 function rsave(c) { try { localStorage.setItem(RKEY, JSON.stringify(c)); } catch {} }
 const ll = (p) => `${(+p.lng).toFixed(5)},${(+p.lat).toFixed(5)}`;
@@ -223,8 +225,8 @@ export async function roadKmMany(origin, pts, onProgress) {
 }
 // Avstånd från gården enligt valt sätt. road = true om det är körsträcka.
 export async function distanceFor(g, s) {
-  if (roadMode(s)) { try { return { km: await roadKm(s.origin, g), road: true }; } catch {} }
-  return { km: haversineKm(s.origin, g), road: false };
+  if (roadMode(s)) { try { return { km: await roadKm(centerOf(s), g), road: true }; } catch {} }
+  return { km: haversineKm(centerOf(s), g), road: false };
 }
 export const distWord = (road) => (road ? 'på väg' : 'fågelvägen');
 export const milFmt = (km) => (km / 10).toFixed(1).replace('.', ',');
@@ -233,7 +235,7 @@ export const milFmt = (km) => (km / 10).toFixed(1).replace('.', ',');
    Längs varje stråle mäts körsträckan till punkter med jämna mellanrum,
    och zonens kant hamnar där körsträckan når ringens gräns. */
 const ZONE_DIRS = 36, ZONE_STEPS = 25;
-export const zonesKey = (s) => JSON.stringify([ll(s.origin), s.maxKm, [...s.rings].map((r) => +r.toKm).sort((a, b) => a - b), ZONE_DIRS, ZONE_STEPS]);
+export const zonesKey = (s) => JSON.stringify([ll(centerOf(s)), s.maxKm, [...s.rings].map((r) => +r.toKm).sort((a, b) => a - b), ZONE_DIRS, ZONE_STEPS]);
 function offset(o, bearing, km) {
   const r = Math.PI / 180;
   return { lat: o.lat + (km * Math.cos(bearing * r)) / 111.32, lng: o.lng + (km * Math.sin(bearing * r)) / (111.32 * Math.cos(o.lat * r)) };
@@ -246,8 +248,8 @@ export async function computeRoadZones(s, onProgress) {
   const rings = [...s.rings].map((r) => +r.toKm).sort((a, b) => a - b);
   const stepKm = s.maxKm / ZONE_STEPS;
   const pts = [];
-  for (let d = 0; d < ZONE_DIRS; d++) for (let k = 1; k <= ZONE_STEPS; k++) pts.push(offset(s.origin, (360 / ZONE_DIRS) * d, stepKm * k));
-  const dist = await roadKmMany(s.origin, pts, onProgress);
+  for (let d = 0; d < ZONE_DIRS; d++) for (let k = 1; k <= ZONE_STEPS; k++) pts.push(offset(centerOf(s), (360 / ZONE_DIRS) * d, stepKm * k));
+  const dist = await roadKmMany(centerOf(s), pts, onProgress);
   const zones = rings.map((T) => {
     const radius = [];
     for (let d = 0; d < ZONE_DIRS; d++) {
@@ -264,7 +266,7 @@ export async function computeRoadZones(s, onProgress) {
       radius.push(Math.min(T, edge ?? pr));
     }
     const smooth = radius.map((r, i) => 0.25 * radius[(i + ZONE_DIRS - 1) % ZONE_DIRS] + 0.5 * r + 0.25 * radius[(i + 1) % ZONE_DIRS]);
-    return { toKm: T, pts: smooth.map((r, i) => { const p = offset(s.origin, (360 / ZONE_DIRS) * i, r); return p.lat.toFixed(4) + ',' + p.lng.toFixed(4); }).join(';') };
+    return { toKm: T, pts: smooth.map((r, i) => { const p = offset(centerOf(s), (360 / ZONE_DIRS) * i, r); return p.lat.toFixed(4) + ',' + p.lng.toFixed(4); }).join(';') };
   });
   const res = { key, zones };
   c.zones = res; rsave(c);
@@ -302,7 +304,7 @@ export function chrome(active, base = '') {
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="${base}index.html" aria-label="${esc(CONFIG.appName)} – startsidan">
-        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="122" height="62">
+        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="130" height="62">
         <span class="brand-sub">Potatisprenumeration<br>från Åseda</span>
       </a>
       <button class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Meny">
@@ -350,7 +352,7 @@ function adminChrome(base) {
   <header class="site-header admin-header">
     <div class="wrap header-inner">
       <a class="brand" href="${base}../potatisadmin/" aria-label="Potatiskontoret – adminstart">
-        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="122" height="62">
+        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="130" height="62">
         <span class="brand-sub">Potatiskontoret<br>admin</span>
       </a>
       <a class="btn btn-small" href="${base}index.html">Gå till huvudsidan</a>

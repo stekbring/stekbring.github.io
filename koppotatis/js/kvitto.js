@@ -69,7 +69,7 @@ export function docHtml(o, sub, kind, base = '') {
     <div class="plaid kv-plaid"></div>
     <header class="kv-head">
       <div class="kv-seller">
-        <img src="${base}img/logo-olle.webp" alt="Olle" width="122" height="62" class="kv-logo">
+        <img src="${base}img/logo-olle.webp" alt="Olle" width="130" height="62" class="kv-logo">
         <div><strong>${esc(S.name || CONFIG.appName)}</strong><br>${seller}</div>
       </div>
       <div class="kv-title">

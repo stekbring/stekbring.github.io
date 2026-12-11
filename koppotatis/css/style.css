@@ -143,7 +143,7 @@ dialog .dlg-body{padding:24px;display:flex;flex-direction:column;gap:14px;max-he
 .site-footer{background:var(--ink-dark);color:#EADCBC;margin-top:0}
 .footer-inner{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;padding-top:40px;padding-bottom:36px}
 .footer-brand{display:flex;gap:14px;align-items:center;font-size:14px}
-.footer-brand img{background:#E9DCBC;border-radius:50%;padding:7px;width:64px;height:auto}
+.footer-brand img{width:64px;height:auto}
 .footer-brand strong{font-family:var(--display);font-weight:400;font-size:22px}
 .footer-nav{display:grid;grid-template-columns:repeat(3,auto);gap:2px 28px;align-content:center;font-size:15px}
 .footer-nav a{color:#EADCBC;text-decoration:none;padding:8px 0;border-bottom:1px solid rgba(234,220,188,.18);transition:color .15s}
