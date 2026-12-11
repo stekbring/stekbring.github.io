@@ -21,8 +21,8 @@
 <body>
 <main class="wrap">
   <div class="stack" style="gap:8px;padding-top:20px">
-    <span class="kicker" id="page-kicker">Prenumerera</span>
-    <h1 id="page-title">Ny prenumeration</h1>
+    <span class="kicker" id="page-kicker">Ny prenumeration</span>
+    <h1 id="page-title">Sätt ihop din potatislåda</h1>
   </div>
 
   <div class="layout">
@@ -175,7 +175,7 @@ async function checkAddress() {
     ship = { km, lat: g.lat, lng: g.lng, inside: !!r, price: r ? r.price : null };
     const mil = (km / 10).toFixed(1).replace('.', ',');
     if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} mil från Åseda. Frakt ${kr(r.price)}/mån.`; }
-    else { info.className = 'small error'; info.textContent = `Ca ${mil} mil från Åseda, utanför leveransområdet (max ${s.maxKm / 10} mil).`; }
+    else { info.className = 'small error'; info.textContent = `Ca ${mil} mil från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
   } catch (e) { ship = null; info.className = 'small error'; info.textContent = e.message; }
   render();
   return ship;
@@ -188,7 +188,8 @@ onUser(async (u) => {
   if (!u) return;
   existing = await getSub(u.uid);
   if (existing) {
-    $('#page-title').textContent = 'Ändra prenumeration';
+    $('#page-kicker').textContent = 'Ändra prenumeration';
+    $('#page-title').textContent = 'Ändra din potatislåda';
     $('#submit').textContent = 'Spara ändringar';
     if (!P.get('kg')) kgIn.value = range.value = existing.kg;
     ['name', 'phone', 'street', 'postnr', 'city', 'boxPlace'].forEach((k) => { if (existing[k] != null) $('#' + k).value = existing[k]; });
