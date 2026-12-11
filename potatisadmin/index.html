@@ -21,6 +21,13 @@
   .set-table input{min-height:40px;padding:6px 8px}
   .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #2E2014;display:flex;align-items:center;justify-content:center}
   .pin span{transform:rotate(45deg);color:#fff;font:700 11px/1 sans-serif}
+  /* kundmarkör: nummer i körordningen + förnamn (förnamnet syns när man zoomat in eller håller musen över) */
+  .tag{position:absolute;left:0;bottom:7px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.55);color:#fff;font:700 13px/1 sans-serif;white-space:nowrap;cursor:grab}
+  .tag::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+  .tag .nm{font-weight:400}
+  .zoom-far .tag .nm{display:none}
+  .zoom-far .tag:hover .nm{display:inline}
+  .tag-wrap:hover{z-index:9999!important}
   /* kundlistan: en rad per kund på dator, ett kort per kund på mobil */
   .cust-list{border:2px solid var(--ink);border-radius:8px;background:var(--paper);overflow:hidden}
   .cust-head,.cust{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 140px;gap:6px 18px;padding:12px 14px}
@@ -740,9 +747,24 @@ $('#csv').addEventListener('click', () => {
 $$('#nrounds button').forEach((b) => b.addEventListener('click', () => { K = +b.dataset.k; $$('#nrounds button').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
 $('#save-date').addEventListener('click', async () => { s.nextDelivery = $('#ddate').value; await saveSettings(s); toast('Datum sparat – kunderna ser det på sitt konto'); load(); });
 
+const firstName = (n) => { const f = String(n || '').trim().split(/\s+/)[0] || ''; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); };
+function tagIcon(color, label, x) {
+  const approx = !x.geoExact && !x.geoManual;
+  return L.divIcon({ className: 'tag-wrap', iconSize: [0, 0], iconAnchor: [0, 0],
+    html: `<div class="tag" style="background:${color}" title="${esc(x.name || '')}${approx ? ' – ungefärlig position' : ''}"><span>${esc(label)}${approx ? '?' : ''}</span><span class="nm">${esc(firstName(x.name))}</span></div>` });
+}
+// Etikett före rutten: samma nummer som i senast uträknade rutt (R1·3), annars kundnumret
+function savedLabel(x) {
+  try {
+    const r = JSON.parse(localStorage.getItem('potatis_rutt'));
+    if (r && r.month === deliveryMonth(s)) for (let i = 0; i < r.rounds.length; i++) { const n = r.rounds[i].indexOf(x.uid); if (n >= 0) return r.rounds.length > 1 ? `R${i + 1}·${n + 1}` : String(n + 1); }
+  } catch {}
+  return x.custNo ? '#' + x.custNo : firstName(x.name).slice(0, 2);
+}
 function pinIcon(color, label) {
   return L.divIcon({ className: '', html: `<div class="pin" style="background:${color}"><span>${label}</span></div>`, iconSize: [26, 26], iconAnchor: [13, 26] });
 }
+let baseMks = [];
 function drawRouteBase() {
   if (!map) {
     map = L.map('route-map', { zoomSnap: 0.5 }).setView([s.origin.lat, s.origin.lng], 8);
@@ -761,6 +783,8 @@ function drawRouteBase() {
     L.control.layers(base, null, { position: 'topright', collapsed: false }).addTo(map);
     map.on('baselayerchange', (e) => { try { localStorage.setItem(MKEY, e.name); } catch {} });
     layers = L.layerGroup().addTo(map);
+    const zoomCls = () => map.getContainer().classList.toggle('zoom-far', map.getZoom() < 12);
+    map.on('zoomend', zoomCls); zoomCls();
   }
   map.invalidateSize();
   layers.clearLayers();
@@ -784,7 +808,7 @@ function drawRouteBase() {
     $('#route-msg').textContent = done;
   });
   const go = subs.filter(inThisDelivery);
-  go.forEach((x) => subMarker(x, pinIcon(x.geoExact || x.geoManual ? '#8A6033' : '#C98A1E', x.geoExact || x.geoManual ? '' : '?'), `<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
+  baseMks = go.map((x) => subMarker(x, tagIcon(x.geoExact || x.geoManual ? '#6B4A26' : '#B07512', savedLabel(x), x), `<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   const all = [[s.origin.lat, s.origin.lng], ...go.map((x) => [x.lat, x.lng])];
   if (all.length > 1) map.fitBounds(all, { padding: [30, 30] });
   else map.setView([s.origin.lat, s.origin.lng], 9);
@@ -968,10 +992,11 @@ async function calcRoute() {
   const allPts = lastRounds.flatMap((r) => r.line);
   if (allPts.length) map.fitBounds(allPts, { padding: [30, 30] });
   $('#route-msg').textContent = fallback ? 'Vägrutten kunde inte hämtas just nu – visar uppskattning fågelvägen (×1,3).' : '';
+  baseMks.forEach((m) => layers.removeLayer(m)); baseMks = []; // ersätts av markörerna med körordning
   lastRounds.forEach((r, i) => {
     const c = COLORS[i % COLORS.length];
     L.polyline(r.line, { color: c, weight: 4, opacity: .85, dashArray: r.road ? null : '6 6' }).addTo(layers);
-    r.order.forEach((x, n) => subMarker(x, pinIcon(c, n + 1), `<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
+    r.order.forEach((x, n) => subMarker(x, tagIcon(c, lastRounds.length > 1 ? `R${i + 1}·${n + 1}` : String(n + 1), x), `<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   });
   $('#rounds').innerHTML = lastRounds.map((r, i) => {
     const c = COLORS[i % COLORS.length], kg = r.order.reduce((t, x) => t + x.kg, 0), m = mailtoFor(r.order), sm = smsFor(r.order);
