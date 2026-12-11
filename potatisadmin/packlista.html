@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packlista – Olles Potatis</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../koppotatis/img/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../koppotatis/css/style.css">
+<style>
+  /* Packlista: skärm och utskrift (A4, svartvit) */
+  .pk-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+  .pk-meta{font-size:15px}
+  .pk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pk-tools select{width:auto;min-height:38px;padding:4px 8px;font:inherit;font-size:14px}
+  .pk-progress{display:flex;align-items:center;gap:12px;font-weight:700}
+  .pk-bar{flex:1;max-width:320px;height:10px;background:var(--hay);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+  .pk-bar i{display:block;height:100%;background:var(--green);transition:width .2s}
+  .pk-sum{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .pk-box{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:14px 16px}
+  .pk-box h2{font-size:22px;margin-bottom:8px}
+  .pk-t{width:100%;border-collapse:collapse;font-size:15px}
+  .pk-t th,.pk-t td{padding:5px 6px;border-bottom:1px dashed var(--line);text-align:right;white-space:nowrap}
+  .pk-t th:first-child,.pk-t td:first-child{text-align:left;white-space:normal}
+  .pk-t thead th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--ink)}
+  .pk-t tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
+  .pk-t .z{color:var(--line)}
+  .pk-round{display:flex;flex-direction:column;gap:0}
+  .pk-rh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 14px;border-bottom:3px solid var(--ink);padding-bottom:6px;margin-bottom:2px}
+  .pk-rh h2{font-size:26px}
+  .pk-rh p{font-size:14px}
+  .pk-list{display:flex;flex-direction:column}
+  .pk-row{display:grid;grid-template-columns:34px 26px minmax(0,1.5fr) 70px minmax(0,1.3fr) 74px minmax(0,1fr);gap:10px;align-items:start;padding:10px 4px;border-bottom:1px dashed var(--line);cursor:pointer}
+  .pk-row.hdr{cursor:default;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--ink)}
+  .pk-row.done:not(.hdr){background:#DCE5CC}
+  .pk-row.done .pk-name{text-decoration:line-through;text-decoration-thickness:2px}
+  .pk-chk{width:28px;height:28px;border:2px solid var(--ink);border-radius:4px;background:#FBF6EA;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;line-height:1;padding:0;cursor:pointer;color:var(--ink)}
+  .pk-row.done .pk-chk{background:var(--green);border-color:var(--green);color:#fff}
+  .pk-n{font-weight:700;padding-top:3px}
+  .pk-name{font-weight:700;overflow-wrap:anywhere}
+  .pk-addr{font-size:13px;color:var(--muted)}
+  .pk-kg{font-family:var(--display);font-size:22px;line-height:1.1;text-align:right}
+  .pk-vars{font-size:14px;line-height:1.45}
+  .pk-vars b{display:inline-block;min-width:52px}
+  .pk-size{font-size:14px;font-weight:700}
+  .pk-boxc{font-size:14px;line-height:1.4}
+  .pk-new{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:2px solid var(--red);color:var(--red);border-radius:4px;padding:1px 6px}
+  .pk-note{font-size:12px;color:var(--muted)}
+  .lbl{display:none}
+  @media (max-width:760px){
+    .pk-row.hdr{display:none}
+    .pk-row{grid-template-columns:34px 1fr auto;grid-template-areas:"c who kg" "c vars vars" "c size box";gap:4px 10px}
+    .pk-chk{grid-area:c}.pk-n{display:none}.pk-who{grid-area:who}.pk-kg{grid-area:kg}.pk-vars{grid-area:vars}.pk-size{grid-area:size}.pk-boxc{grid-area:box;text-align:right}
+    .lbl{display:inline;color:var(--muted);font-weight:400}
+    .pk-box{padding:12px 10px;overflow-x:auto}
+    .pk-t{font-size:13px}.pk-t th,.pk-t td{padding:4px 3px}.pk-t thead th{font-size:10px;letter-spacing:.04em}
+  }
+  .pk-print-only{display:none}
+  @page{size:A4;margin:12mm 11mm}
+  @media print{
+    .site-header,.site-footer,.plaid,.demo-bar,.no-print{display:none!important}
+    html,body{background:#fff!important;color:#000}
+    body{font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    main.wrap{padding:0!important;max-width:none}
+    .pk-print-only{display:block}
+    h1{font-size:24pt!important;color:#000}
+    .kicker,.muted,.pk-addr,.pk-note,.pk-t thead th,.pk-row.hdr,.pk-t .z{color:#000!important}
+    .pk-addr,.pk-note{color:#333!important}
+    .pk-box{background:#fff;border:1.5px solid #000;padding:8px 10px;break-inside:avoid}
+    .pk-box h2{font-size:14pt;margin-bottom:4px}
+    .pk-sum{grid-template-columns:1.25fr 1fr;gap:10px}
+    .pk-t{font-size:10pt}.pk-t th,.pk-t td{padding:2px 4px;border-bottom:.5pt solid #999}
+    .pk-t tfoot td,.pk-t thead th{border-color:#000}
+    .pk-rh{border-bottom:2pt solid #000;break-after:avoid;margin-top:6px}
+    .pk-rh h2{font-size:16pt;color:#000}
+    .pk-rh p{font-size:9.5pt}
+    .pk-row,.pk-row.hdr{grid-template-columns:7mm 6mm minmax(0,1.5fr) 16mm minmax(0,1.3fr) 16mm minmax(0,1.1fr);gap:2.5mm;padding:2.2mm 1mm;border-bottom:.5pt solid #888;break-inside:avoid;grid-template-areas:none}
+    .pk-row.hdr{display:grid;font-size:7.5pt;padding:1mm;border-bottom:1pt solid #000}
+    .pk-row.done:not(.hdr){background:none}
+    .pk-row.done .pk-name{text-decoration:none}
+    .pk-chk{width:6mm;height:6mm;border:1.5pt solid #000;border-radius:1mm;background:#fff!important;color:#000!important;font-size:12pt}
+    .pk-n{display:block;padding-top:.6mm}
+    .pk-chk,.pk-n,.pk-who,.pk-kg,.pk-vars,.pk-size,.pk-boxc{grid-area:auto!important;text-align:left}
+    .pk-kg{font-size:13pt;text-align:right!important}
+    .pk-vars,.pk-size,.pk-boxc{font-size:9.5pt}
+    .pk-name{font-size:10.5pt}
+    .pk-addr{font-size:8.5pt}
+    .pk-new{border:1.5pt solid #000;color:#000;font-size:7.5pt}
+    .lbl{display:none!important}
+    .pk-round{margin-top:4mm}
+  }
+</style>
+</head>
+<body>
+<main class="wrap" style="padding:20px 20px 64px">
+  <div id="gate" class="card stack" hidden style="max-width:560px;margin:30px auto">
+    <h1 style="font-size:34px">Packlista</h1>
+    <p id="gate-msg"></p>
+    <a href="../koppotatis/konto.html?next=../potatisadmin/packlista.html" class="btn btn-primary" style="align-self:flex-start">Logga in</a>
+  </div>
+
+  <div id="app" hidden class="stack" style="gap:22px">
+    <div class="pk-head">
+      <div class="stack" style="gap:4px">
+        <span class="kicker">Packlista</span>
+        <h1 id="title" style="font-size:clamp(30px,5vw,46px)">Utkörning</h1>
+        <p id="meta" class="pk-meta"></p>
+      </div>
+      <div class="pk-tools no-print">
+        <a class="btn btn-small" href="./">‹ Admin</a>
+        <select id="order" aria-label="Ordning"><option value="route">Ruttordning</option><option value="name">Namn A–Ö</option></select>
+        <button class="btn btn-small" id="clear">Rensa bockar</button>
+        <button class="btn btn-small" id="csv">CSV</button>
+        <a class="btn btn-small" href="fraktsedlar.html">Fraktsedlar</a>
+        <button class="btn btn-small btn-primary" id="print">Skriv ut / PDF</button>
+      </div>
+    </div>
+    <p id="route-note" class="small muted no-print"></p>
+    <div class="pk-progress no-print"><span id="prog-txt"></span><div class="pk-bar"><i id="prog-bar" style="width:0"></i></div></div>
+    <div id="sum" class="pk-sum"></div>
+    <div id="list" class="stack" style="gap:26px"></div>
+    <p id="empty" class="muted" hidden>Ingen ska ha potatis den här gången. Pausade och de som hoppar över räknas inte med.</p>
+  </div>
+</main>
+
+<script type="module">
+import { onUser, isAdmin } from '../koppotatis/js/store.js';
+import { chrome, $, $$, esc, kr, kgFmt, boxesFor, boxText, monthName, fmtDate } from '../koppotatis/js/common.js';
+import { SIZE, SIZE_COLS, MIX, SORTS, num, sizeOf, isNew, addr, sortsOf, loadDelivery, makeGroups, boxCounts as boxCountsS, pantOf as pantOfS } from './packdata.js';
+
+chrome('admin', '../koppotatis/');
+let D = null, s = null, go = [], groups = [], ticks = {}, month = '', how = '';
+const TICK_KEY = 'potatis_packlista';
+const boxCounts = (list) => boxCountsS(list, s);
+const pantOf = (x) => pantOfS(x, s);
+
+onUser(async (u) => {
+  const ok = isAdmin(u);
+  $('#gate').hidden = ok; $('#app').hidden = !ok;
+  if (!u) $('#gate-msg').textContent = 'Logga in med ett adminkonto för att se packlistan.';
+  else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin.`;
+  if (ok) await load();
+});
+
+async function load() {
+  D = await loadDelivery(); ({ s, month, go } = D);
+  try { const t = JSON.parse(localStorage.getItem(TICK_KEY)); ticks = t && t.month === month ? t.done || {} : {}; } catch { ticks = {}; }
+  regroup();
+}
+function regroup() { ({ groups, how } = makeGroups(D, $('#order').value)); draw(); }
+
+/* ── summeringar ── */
+function sortTable(list) {
+  const t = {}; SORTS.forEach((v) => { t[v.id] = { sma: 0, stora: 0, ingen: 0 }; });
+  list.forEach((x) => Object.entries(sortsOf(x)).forEach(([id, kg]) => { t[id][sizeOf(x)] += kg; }));
+  const rows = SORTS.filter((v) => SIZE_COLS.some((c) => t[v.id][c]));
+  const colSum = (c) => rows.reduce((a, v) => a + t[v.id][c], 0);
+  const cols = SIZE_COLS.filter((c) => colSum(c));
+  const cell = (n) => (n ? num(n) : '<span class="z">–</span>');
+  return `<table class="pk-t"><thead><tr><th>Sort (kg)</th>${cols.map((c) => `<th>${SIZE[c]}</th>`).join('')}<th>Totalt</th></tr></thead>
+    <tbody>${rows.map((v) => `<tr><td>${esc(v.name)}</td>${cols.map((c) => `<td>${cell(t[v.id][c])}</td>`).join('')}<td><b>${num(SIZE_COLS.reduce((a, c) => a + t[v.id][c], 0))}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Totalt</td>${cols.map((c) => `<td>${num(colSum(c))}</td>`).join('')}<td>${num(list.reduce((a, x) => a + x.kg, 0))}</td></tr></tfoot></table>`;
+}
+function boxTable(list) {
+  const rows = boxCounts(list), nu = list.filter(isNew);
+  return `<table class="pk-t"><thead><tr><th>Låda</th><th>Antal</th><th>Varav nya</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${esc(r.b.name)} <span class="small muted">(${num(r.b.maxKg)} kg)</span></td><td><b>${r.all}</b></td><td>${r.nu || '<span class="z">–</span>'}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Totalt</td><td>${rows.reduce((a, r) => a + r.all, 0)}</td><td>${rows.reduce((a, r) => a + r.nu, 0) || '–'}</td></tr></tfoot></table>
+    <p class="small" style="margin-top:8px">${nu.length ? `<b>Första leveransen (${nu.length}):</b> ${esc(nu.map((x) => x.name).join(', '))}. Ingen tom låda att hämta där. Pant ${kr(nu.reduce((a, x) => a + pantOf(x), 0))} totalt.` : 'Inga nya kunder den här gången. Alla har en tom låda att byta.'}</p>`;
+}
+function roundLine(list) {
+  const kg = list.reduce((a, x) => a + x.kg, 0);
+  const sorts = {}; list.forEach((x) => Object.entries(sortsOf(x)).forEach(([id, k]) => { sorts[id] = (sorts[id] || 0) + k; }));
+  const sortTxt = SORTS.filter((v) => sorts[v.id]).map((v) => `${num(sorts[v.id])} kg ${v.id === MIX ? 'blandade' : v.name}`).join(' · ');
+  const boxTxt = boxCounts(list).map((r) => `${r.all} × ${r.b.name.toLowerCase()}`).join(', ');
+  return { kg, txt: `${esc(sortTxt)}<br>${esc(boxTxt)}` };
+}
+
+/* ── listan ── */
+function rowHtml(x, n) {
+  const c = sortsOf(x), done = !!ticks[x.uid], nu = isNew(x), bx = boxesFor(x.kg, s);
+  const vars = SORTS.filter((v) => c[v.id]).map((v) => `<b>${num(c[v.id])} kg</b> ${esc(v.id === MIX ? 'blandade sorter' : v.name)}`).join('<br>');
+  return `<div class="pk-row${done ? ' done' : ''}" data-u="${esc(x.uid)}">
+    <button class="pk-chk" type="button" role="checkbox" aria-checked="${done}" aria-label="Packad: ${esc(x.name)}">${done ? '✓' : ''}</button>
+    <span class="pk-n">${n}</span>
+    <div class="pk-who"><div class="pk-name">${esc(x.name)}</div><div class="pk-addr">${esc(addr(x))}</div></div>
+    <div class="pk-kg">${num(x.kg)}<span style="font-size:.6em"> kg</span></div>
+    <div class="pk-vars">${vars}</div>
+    <div class="pk-size"><span class="lbl">Storlek: </span>${SIZE[sizeOf(x)]}</div>
+    <div class="pk-boxc">${esc(boxText(bx))}${nu ? `<br><span class="pk-new">Ny kund</span><div class="pk-note">Pant ${kr(pantOf(x))}, ingen tom låda</div>` : ''}</div>
+  </div>`;
+}
+const HDR = '<div class="pk-row hdr" aria-hidden="true"><span>Klar</span><span>#</span><span>Kund</span><span style="text-align:right">Kg</span><span>Sorter</span><span>Storlek</span><span>Låda</span></div>';
+
+function draw() {
+  const kg = go.reduce((a, x) => a + x.kg, 0);
+  $('#title').textContent = 'Utkörning ' + (s.nextDelivery ? fmtDate(s.nextDelivery) : monthName(month));
+  $('#meta').textContent = `${go.length} kunder · ${kgFmt(kg)} · ${boxCounts(go).reduce((a, r) => a + r.all, 0)} lådor${groups.filter((g) => g.title.startsWith('Runda')).length > 1 ? ` · ${groups.filter((g) => g.title.startsWith('Runda')).length} rundor` : ''}`;
+  $('#route-note').textContent = how;
+  $('#empty').hidden = go.length > 0;
+  $('#sum').innerHTML = go.length ? `<div class="pk-box"><h2>Sorter och storlek</h2>${sortTable(go)}</div><div class="pk-box"><h2>Lådor</h2>${boxTable(go)}</div>` : '';
+  // Stoppnumret räknas per runda, som i admin och på fraktsedlarna
+  $('#list').innerHTML = groups.map((g) => { let n = 0;
+    const r = roundLine(g.list);
+    return `<section class="pk-round">
+      <div class="pk-rh"><h2>${esc(g.title || 'Alla kunder')}</h2><p><b>${g.list.length} st · ${num(r.kg)} kg</b></p>${groups.length > 1 ? `<p style="flex-basis:100%">${r.txt}</p>` : ''}</div>
+      <div class="pk-list">${HDR}${g.list.map((x) => rowHtml(x, ++n)).join('')}</div></section>`;
+  }).join('');
+  $$('.pk-row[data-u]').forEach((el) => el.onclick = () => toggle(el.dataset.u));
+  progress();
+}
+function progress() {
+  const done = go.filter((x) => ticks[x.uid]).length;
+  $('#prog-txt').textContent = `Packat ${done} av ${go.length}`;
+  $('#prog-bar').style.width = go.length ? (done / go.length) * 100 + '%' : 0;
+}
+function saveTicks() { localStorage.setItem(TICK_KEY, JSON.stringify({ month, done: ticks })); }
+function toggle(uid) {
+  if (ticks[uid]) delete ticks[uid]; else ticks[uid] = new Date().toISOString();
+  saveTicks();
+  const el = $(`.pk-row[data-u="${CSS.escape(uid)}"]`), on = !!ticks[uid];
+  el.classList.toggle('done', on);
+  const b = $('.pk-chk', el); b.textContent = on ? '✓' : ''; b.setAttribute('aria-checked', on);
+  progress();
+}
+
+$('#order').addEventListener('change', regroup);
+$('#clear').addEventListener('click', () => { if (!Object.keys(ticks).length || confirm('Ta bort alla bockar?')) { ticks = {}; saveTicks(); draw(); } });
+$('#print').addEventListener('click', () => window.print());
+
+/* ── CSV ── */
+$('#csv').addEventListener('click', () => {
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = ['Runda', 'Stopp', 'Packad', 'Namn', 'Gata', 'Postnr', 'Ort', 'Kg', 'Storlek', ...SORTS.map((v) => v.name + ' kg'), 'Lådor', 'Första leveransen', 'Pant kr', 'Lådan står', 'Bra att veta', 'Telefon'];
+  const rows = groups.flatMap((g) => { let n = 0; return g.list.map((x) => {
+    const c = sortsOf(x), nu = isNew(x);
+    return [g.title || '', ++n, ticks[x.uid] ? 'ja' : '', x.name, x.street, x.postnr, x.city, num(x.kg), SIZE[sizeOf(x)], ...SORTS.map((v) => (c[v.id] ? num(c[v.id]) : '')),
+      boxText(boxesFor(x.kg, s)), nu ? 'ja' : '', nu ? pantOf(x) : '', x.boxPlace, x.driverNote, x.phone].map(q).join(';');
+  }); });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + [head.map(q).join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = `packlista-${s.nextDelivery || month}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+</script>
+</body>
+</html>

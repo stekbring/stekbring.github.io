@@ -137,7 +137,7 @@
   <div id="app" hidden class="stack" style="gap:20px">
     <div class="row" style="justify-content:space-between">
       <div class="stack" style="gap:4px"><span class="kicker">Admin</span><h1 style="font-size:clamp(32px,5vw,48px)">Potatiskontoret</h1></div>
-      <div class="row no-print"><button class="btn btn-green" id="drive-start">Börja utkörning</button><button class="btn" id="reload">Uppdatera</button></div>
+      <div class="row no-print"><a class="btn" href="packlista.html">Packlista</a><button class="btn btn-green" id="drive-start">Börja utkörning</button><button class="btn" id="reload">Uppdatera</button></div>
     </div>
     <div id="tiles" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"></div>
 
@@ -176,6 +176,8 @@
           </div>
           <button class="btn btn-primary" id="calc-route">Räkna ut bästa rutt</button>
           <button class="btn" onclick="window.print()">Skriv ut körlista</button>
+          <a class="btn" href="packlista.html">Packlista att skriva ut</a>
+          <a class="btn" href="fraktsedlar.html">Fraktsedlar</a>
         </div>
         <p id="drive-saved" class="small" hidden></p>
         <p id="route-sum" class="small"></p>
@@ -906,6 +908,8 @@ async function calcRoute() {
     }
     lastRounds.push(res);
   }
+  // Packlistan (packlista.html) visar kunderna i samma ordning
+  localStorage.setItem('potatis_rutt', JSON.stringify({ month: deliveryMonth(s), at: new Date().toISOString(), rounds: lastRounds.map((r) => r.order.map((x) => x.uid)) }));
   const allPts = lastRounds.flatMap((r) => r.line);
   if (allPts.length) map.fitBounds(allPts, { padding: [30, 30] });
   $('#route-msg').textContent = fallback ? 'Vägrutten kunde inte hämtas just nu – visar uppskattning fågelvägen (×1,3).' : '';

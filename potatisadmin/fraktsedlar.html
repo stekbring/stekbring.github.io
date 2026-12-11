@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraktsedlar – Olles Potatis</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../koppotatis/img/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../koppotatis/css/style.css">
+<style>
+  /* A4 med 4 × 7 sedlar à 47,5 × 39,5 mm (10 mm marginal runt om) */
+  :root{--sedel-w:47.5mm;--sedel-h:39.5mm;--cols:4;--rows:7}
+  .fs-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .fs-tools .field{gap:4px}
+  .fs-tools select,.fs-tools input{width:auto;min-height:38px;padding:4px 8px;font:inherit;font-size:14px}
+  .fs-tools input{width:70px}
+  .fs-tools label{font-size:13px;font-weight:700}
+  .sheets{display:flex;flex-direction:column;align-items:center;gap:20px;overflow-x:auto;padding-bottom:10px}
+  .sheet{width:210mm;height:297mm;padding:10mm;background:#fff;box-shadow:0 2px 0 var(--shadow),0 0 0 1px var(--line);flex:none}
+  .grid-a4{display:grid;grid-template-columns:repeat(var(--cols),var(--sedel-w));grid-template-rows:repeat(var(--rows),var(--sedel-h));border-top:.2mm dashed #888;border-left:.2mm dashed #888;width:max-content}
+  .cell{border-right:.2mm dashed #888;border-bottom:.2mm dashed #888;overflow:hidden;position:relative}
+  .cell.blank{background:repeating-linear-gradient(45deg,transparent 0 3mm,#f1ede4 3mm 3.4mm)}
+  .cell.blank:empty::after{content:'';}
+
+  /* Själva sedeln (samma mall kan senare skrivas ut på en kvittoskrivare) */
+  .sedel{width:var(--sedel-w);height:var(--sedel-h);padding:2.2mm 2.6mm;display:flex;flex-direction:column;gap:.7mm;color:#000;font-family:var(--body);overflow:hidden;line-height:1.2}
+  .sedel-top{display:flex;align-items:center;gap:1.6mm}
+  .sedel-logo{width:6.5mm;height:6.5mm;object-fit:contain;flex:none}
+  .sedel-brand{font-family:var(--display);font-size:6.4pt;line-height:1.1;flex:1;min-width:0}
+  .sedel-brand span{font-family:var(--body);font-size:5.8pt}
+  .sedel-stop{background:#000;color:#fff;font:700 8pt/1 var(--body);padding:1mm 1.4mm;border-radius:.8mm;white-space:nowrap}
+  .sedel-name{font-weight:700;font-size:9.6pt;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.4mm}
+  .sedel-addr{font-size:7pt;line-height:1.25}
+  .sedel-mid{display:flex;justify-content:space-between;align-items:flex-end;gap:1.5mm;border-top:.25mm solid #000;padding-top:.8mm;margin-top:auto}
+  .sedel-kg{font-family:var(--display);font-size:13pt;line-height:1}
+  .sedel-kg small{font-size:7pt}
+  .sedel-box{font-size:6.4pt;text-align:right;line-height:1.2}
+  .sedel-sorts{font-size:6.5pt;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sedel-new{border:.35mm solid #000;font-size:5.8pt;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:.3mm 1mm;align-self:flex-start}
+
+  @page{size:A4;margin:0}
+  @media print{
+    .site-header,.site-footer,.plaid,.demo-bar,.no-print{display:none!important}
+    html,body{background:#fff!important}
+    body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    main.wrap{padding:0!important;max-width:none;margin:0}
+    #app{gap:0!important}
+    .sheets{display:block;overflow:visible;padding:0}
+    .sheet{box-shadow:none;break-after:page;page-break-after:always}
+    .sheet:last-child{break-after:auto;page-break-after:auto}
+    .cell.blank{background:none}
+  }
+</style>
+</head>
+<body>
+<main class="wrap" style="padding:20px 20px 64px">
+  <div id="gate" class="card stack" hidden style="max-width:560px;margin:30px auto">
+    <h1 style="font-size:34px">Fraktsedlar</h1>
+    <p id="gate-msg"></p>
+    <a href="../koppotatis/konto.html?next=../potatisadmin/fraktsedlar.html" class="btn btn-primary" style="align-self:flex-start">Logga in</a>
+  </div>
+
+  <div id="app" hidden class="stack" style="gap:18px">
+    <div class="stack no-print" style="gap:4px">
+      <span class="kicker">Fraktsedlar</span>
+      <h1 id="title" style="font-size:clamp(30px,5vw,46px)">Lappar till lådorna</h1>
+      <p class="small">Ca 5 × 4 cm, 28 per A4. Skriv ut i 100 % (inte "anpassa till sidan") och klipp längs de streckade linjerna.</p>
+    </div>
+    <div class="fs-tools no-print">
+      <a class="btn btn-small" href="packlista.html">‹ Packlistan</a>
+      <div class="field"><label for="round">Vilka</label><select id="round"></select></div>
+      <div class="field"><label for="order">Ordning</label><select id="order"><option value="route">Ruttordning</option><option value="name">Namn A–Ö</option></select></div>
+      <div class="field"><label for="skip" title="Bra om du skriver ut på ett ark där några lappar redan är använda">Hoppa över rutor</label><input id="skip" type="number" min="0" max="27" value="0"></div>
+      <button class="btn btn-small btn-primary" id="print">Skriv ut / PDF</button>
+    </div>
+    <p id="meta" class="small muted no-print"></p>
+    <div id="sheets" class="sheets"></div>
+    <p id="empty" class="muted no-print" hidden>Ingen ska ha potatis den här gången.</p>
+  </div>
+</main>
+
+<script type="module">
+import { onUser, isAdmin } from '../koppotatis/js/store.js';
+import { chrome, $, esc, monthName } from '../koppotatis/js/common.js';
+import { loadDelivery, makeGroups } from './packdata.js';
+import { sedelHtml } from './fraktsedel.js';
+
+chrome('admin', '../koppotatis/');
+const PER = 28;
+let D = null, groups = [], how = '';
+
+onUser(async (u) => {
+  const ok = isAdmin(u);
+  $('#gate').hidden = ok; $('#app').hidden = !ok;
+  if (!u) $('#gate-msg').textContent = 'Logga in med ett adminkonto för att skriva ut fraktsedlar.';
+  else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin.`;
+  if (ok) { D = await loadDelivery(); regroup(); }
+});
+
+function regroup() {
+  ({ groups, how } = makeGroups(D, $('#order').value));
+  const was = $('#round').value;
+  $('#round').innerHTML = `<option value="">Alla (${D.go.length})</option>` + groups.map((g, i) => (g.title ? `<option value="${i}">${esc(g.title)} (${g.list.length})</option>` : '')).join('');
+  if ([...$('#round').options].some((o) => o.value === was)) $('#round').value = was;
+  draw();
+}
+
+function draw() {
+  const { s, month } = D;
+  const date = s.nextDelivery ? new Date(s.nextDelivery).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) : monthName(month);
+  const pick = $('#round').value;
+  const items = groups.flatMap((g, gi) => (pick === '' || +pick === gi ? g.list.map((x, i) => sedelHtml(x, { s, round: g.round, stop: $('#order').value === 'route' && (g.round || !g.title) ? i + 1 : 0, date })) : []));
+  const skip = Math.max(0, Math.min(PER - 1, parseInt($('#skip').value, 10) || 0));
+  const cells = [...Array(skip).fill(null), ...items];
+  const sheets = [];
+  for (let i = 0; i < cells.length; i += PER) sheets.push(cells.slice(i, i + PER));
+  $('#empty').hidden = items.length > 0;
+  $('#meta').textContent = items.length ? `${items.length} sedlar på ${sheets.length} ark. ${how}` : '';
+  $('#sheets').innerHTML = sheets.map((sh) => `<div class="sheet"><div class="grid-a4">${Array.from({ length: PER }, (_, i) => sh[i] ? `<div class="cell">${sh[i]}</div>` : `<div class="cell${i < sh.length || sh[i] === null ? ' blank' : ''}"></div>`).join('')}</div></div>`).join('');
+}
+
+$('#round').addEventListener('change', draw);
+$('#order').addEventListener('change', regroup);
+$('#skip').addEventListener('input', draw);
+$('#print').addEventListener('click', () => window.print());
+</script>
+</body>
+</html>

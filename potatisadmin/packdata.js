@@ -1,0 +1,78 @@
+/* Gemensamt för packlistan och fraktsedlarna: vilka som ska ha potatis, i vilken ordning,
+   och hur mycket av varje sort, storlek och låda. */
+import { getSettings, listSubs } from '../koppotatis/js/store.js';
+import { VARIETIES, cleanVarieties, NO_PREF } from '../koppotatis/js/varieties.js';
+import { haversineKm, boxesFor, depositFor, deliveryMonth } from '../koppotatis/js/common.js';
+
+export const SIZE = { sma: 'Små', stora: 'Stora', ingen: 'Blandat' };
+export const SIZE_COLS = ['sma', 'stora', 'ingen'];
+export const MIX = 'mix';
+export const SORTS = [...VARIETIES.map((v) => ({ id: v.id, name: v.name })), { id: MIX, name: NO_PREF }];
+export const ROUTE_KEY = 'potatis_rutt';
+
+export const num = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+export const sizeOf = (x) => (SIZE[x.size] ? x.size : 'ingen');
+export const isNew = (x) => !(x.stats?.deliveries || 0);
+export const pantOf = (x, s) => x.deposit ?? depositFor(x.kg, s);
+export const addr = (x) => [x.street, [x.postnr, x.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+// kg per sort för en kund, { mix: kg } om kunden inte valt sort
+export function sortsOf(x) {
+  const c = cleanVarieties(x.varieties);
+  return Object.keys(c).length ? c : { [MIX]: x.kg };
+}
+
+// { s, month, go } – samma urval som utkörningen: aktiva som inte hoppar över månaden
+export async function loadDelivery() {
+  const s = await getSettings();
+  const month = deliveryMonth(s);
+  const go = (await listSubs()).filter((x) => (x.status || 'aktiv') === 'aktiv' && !(x.skip || []).includes(month));
+  return { s, month, go };
+}
+
+// Rutten som räknades ut senast i admin, annars en påbörjad utkörning
+function savedRounds(month) {
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const r = read(ROUTE_KEY);
+  if (r && r.month === month && Array.isArray(r.rounds)) return { rounds: r.rounds, at: r.at, src: 'rutt' };
+  const d = read('potatis_utkorning');
+  if (d && !d.finished && Array.isArray(d.rounds) && Date.now() - Date.parse(d.startedAt) < 2 * 864e5) return { rounds: d.rounds, at: d.startedAt, src: 'utkorning' };
+  return null;
+}
+function nearestOrder(list, origin) {
+  const left = list.filter((x) => x.lat != null), out = [];
+  let at = origin;
+  while (left.length) {
+    let bi = 0, bd = Infinity;
+    left.forEach((x, i) => { const d = haversineKm(at, x); if (d < bd) { bd = d; bi = i; } });
+    at = left.splice(bi, 1)[0]; out.push(at);
+  }
+  return out;
+}
+
+// Grupper i körordning: { groups: [{ title, round, list }], how }. order = 'route' | 'name'
+export function makeGroups({ s, month, go }, order = 'route') {
+  const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'sv');
+  if (order === 'name') return { groups: [{ title: '', round: 0, list: [...go].sort(byName) }], how: 'Sorterat på namn.' };
+  const sv = savedRounds(month), byId = new Map(go.map((x) => [x.uid, x])), used = new Set();
+  let groups = [], how;
+  if (sv) {
+    groups = sv.rounds.map((r, i) => ({ title: sv.rounds.length > 1 ? `Runda ${i + 1}` : '', round: sv.rounds.length > 1 ? i + 1 : 0, list: r.map((u) => byId.get(u)).filter((x) => x && !used.has(x.uid) && used.add(x.uid)) })).filter((g) => g.list.length);
+    const when = sv.at ? new Date(sv.at).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    how = `Ruttordning från ${sv.src === 'rutt' ? 'rutten som räknades ut' : 'utkörningen som startades'} ${when}.`;
+  } else {
+    const nn = nearestOrder(go, s.origin); nn.forEach((x) => used.add(x.uid));
+    if (nn.length) groups = [{ title: '', round: 0, list: nn }];
+    how = 'Ingen rutt uträknad än, så ordningen är närmaste granne fågelvägen. Räkna ut rutten i admin för riktig körordning.';
+  }
+  const rest = go.filter((x) => !used.has(x.uid)).sort(byName);
+  if (rest.length) groups.push({ title: groups.length ? 'Inte med i rutten' : '', round: 0, list: rest });
+  return { groups, how };
+}
+
+// Antal lådor per storlek: [{ b, all, nu }] (nu = till nya kunder)
+export function boxCounts(list, s) {
+  const c = {};
+  [...s.boxes].sort((a, b) => a.maxKg - b.maxKg).forEach((b) => { c[b.name] = { b, all: 0, nu: 0 }; });
+  list.forEach((x) => boxesFor(x.kg, s).forEach((b) => { if (!c[b.name]) c[b.name] = { b, all: 0, nu: 0 }; c[b.name].all++; if (isNew(x)) c[b.name].nu++; }));
+  return Object.values(c).filter((r) => r.all);
+}
