@@ -167,7 +167,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
 import { getSettings } from './js/store.js';
-import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, kgNeeded, shippingForPostnr, cleanPostnr, roundHalf, roadMode, roadZones, distWord, milFmt } from './js/common.js';
+import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, kgNeeded, shippingForPostnr, cleanPostnr, roundHalf, roadMode, roadZones, distWord, milFmt, centerOf } from './js/common.js';
 import { coOn, radiusText } from './js/coship.js';
 
 chrome('index.html');
@@ -228,8 +228,8 @@ async function checkPnr() {
   try {
     ship = await shippingForPostnr($('#pnr').value, s, $('#ort-field').hidden ? '' : $('#ort').value.trim());
     const mil = milFmt(ship.km) + ' mil ' + distWord(ship.road);
-    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} från Åseda. Frakt ${kr(ship.price)}/mån.` + (ship.near ? ' (Uppskattat från närliggande postnummer.)' : ''); }
-    else { out.className = 'small error'; out.textContent = `Ca ${mil} från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
+    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} från ${C.name}. Frakt ${kr(ship.price)}/mån.` + (ship.near ? ' (Uppskattat från närliggande postnummer.)' : ''); }
+    else { out.className = 'small error'; out.textContent = `Ca ${mil} från ${C.name} – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
   } catch (e) {
     ship = null; out.className = 'small error'; out.textContent = e.message;
     // Alla postnummer finns inte i kartdatan – då räcker det med orten
@@ -244,9 +244,11 @@ $('#pnr').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkPnr()
 update();
 
 // ringkartan
+const milTxt = (km) => String(km / 10).replace('.', ',');
+const C = Object.assign({ name: 'Åseda' }, centerOf(s));
 const COLORS = ['#2F5A2C', '#C98A1E', '#8A2A1D', '#5B3D7A', '#1F5F7A'];
 const rings = [...s.rings].sort((a, b) => a.toKm - b.toKm);
-const map = L.map('ring-map', { scrollWheelZoom: false, zoomSnap: 0.5 }).setView([s.origin.lat, s.origin.lng], 8);
+const map = L.map('ring-map', { scrollWheelZoom: false, zoomSnap: 0.5 }).setView([C.lat, C.lng], 9);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
 const zoneLayer = L.layerGroup().addTo(map);
 // Ringar fågelvägen (cirklar) eller zoner efter körsträcka (ytor som följer vägarna)
@@ -256,19 +258,20 @@ function drawZones(zones) {
   [...rings].reverse().forEach((r, i) => {
     const idx = rings.length - 1 - i, st = { color: COLORS[idx % 5], weight: 2, fillOpacity: .08 };
     const z = zones && zones.find((x) => +x.toKm === +r.toKm);
-    const c = z ? L.polygon(z.latlngs, st) : L.circle([s.origin.lat, s.origin.lng], Object.assign({ radius: r.toKm * 1000 }, st));
+    const c = z ? L.polygon(z.latlngs, st) : L.circle([C.lat, C.lng], Object.assign({ radius: r.toKm * 1000 }, st));
     c.addTo(zoneLayer);
     if (!outer) outer = c;
   });
   if (outer) map.fitBounds(outer.getBounds());
   const road = !!zones;
-  $('#frakt-how').textContent = road ? 'Frakten räknas på körsträckan från Åseda.' : 'Frakten räknas fågelvägen från Åseda.';
+  $('#frakt-how').textContent = road ? `Frakten räknas på körsträckan från ${C.name}.` : `Frakten räknas fågelvägen från ${C.name}.`;
   $('#ring-list').innerHTML = rings.map((r, i) => `
   <div class="card" style="padding:16px;display:flex;justify-content:space-between;gap:12px;align-items:center;border-left:10px solid ${COLORS[i % 5]}">
-    <span>${i ? rings[i - 1].toKm / 10 : 0}–${r.toKm / 10} mil ${distWord(road)}</span><strong>${r.price ? kr(r.price) + '/mån' : 'Gratis'}</strong>
+    <span>${milTxt(i ? rings[i - 1].toKm : 0)}–${milTxt(r.toKm)} mil ${distWord(road)}</span><strong>${r.price ? kr(r.price) + '/mån' : 'Gratis'}</strong>
   </div>`).join('');
 }
 L.marker([s.origin.lat, s.origin.lng]).addTo(map).bindPopup('Gården i Åseda');
+if (s.center) L.circleMarker([C.lat, C.lng], { radius: 6, color: '#2E2014', weight: 2, fillColor: '#F4EBD4', fillOpacity: 1 }).addTo(map).bindPopup(`${C.name} – frakten räknas härifrån`);
 drawZones(null);
 if (roadMode(s)) roadZones(s).then((z) => { if (z) drawZones(z); });
 </script>

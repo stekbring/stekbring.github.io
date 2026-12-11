@@ -93,11 +93,17 @@ function fbErr(e) {
 }
 
 /* ───────── inställningar ───────── */
+// Inställningar sparade innan det fanns en leveransmitt: nya ringar (max 4 mil) och leveransmitt från config.
+// Gäller tills inställningarna sparas i admin nästa gång.
+function migrate(def, saved) {
+  if (saved && Object.keys(saved).length && !saved.center) { saved = Object.assign({}, saved); delete saved.rings; delete saved.maxKm; delete saved.roadZones; }
+  return Object.assign(def, saved);
+}
 export async function getSettings() {
   const def = clone(CONFIG.defaults);
-  if (DEMO) return Object.assign(def, ddb().settings || {});
+  if (DEMO) return migrate(def, ddb().settings || {});
   const { fs, D } = await initFb();
-  try { const s = await fs.getDoc(fs.doc(D, 'settings', 'main')); return Object.assign(def, s.exists() ? s.data() : {}); }
+  try { const s = await fs.getDoc(fs.doc(D, 'settings', 'main')); return migrate(def, s.exists() ? s.data() : {}); }
   catch { return def; }
 }
 export async function saveSettings(s) {
@@ -329,7 +335,7 @@ export async function deleteRecipeReview(recipeId, uid) {
 export function demoSeed(settings) { // 16 + 2 grannar
   if (!DEMO) return;
   const d = ddb();
-  const o = settings.origin;
+  const o = settings.center || settings.origin;
   const orter = ['Lenhovda', 'Alstermo', 'Fröseke', 'Älghult', 'Norrhult', 'Klavreström', 'Nybro', 'Växjö', 'Vetlanda', 'Lessebo', 'Emmaboda', 'Kosta', 'Hultsfred', 'Eriksmåla', 'Braås', 'Rydaholm'];
   const sizes = ['sma', 'ingen', 'stora'];
   const pays = ['kort', 'kort', 'swish', 'swish', 'autogiro'];
@@ -345,7 +351,7 @@ export function demoSeed(settings) { // 16 + 2 grannar
       addr: x.street + ', ' + x.postnr + ' ' + x.city, round: 1 + (x.custNo % 2), stop: 1 + (x.custNo * 3 + k) % 8, rounds: 2 };
   });
   for (let i = 0; i < 16; i++) {
-    const ang = Math.random() * Math.PI * 2, km = 4 + Math.random() * 85;
+    const ang = Math.random() * Math.PI * 2, km = 2 + Math.random() * ((settings.maxKm || 40) * 0.85);
     const lat = o.lat + (km / 111) * Math.sin(ang), lng = o.lng + (km / (111 * Math.cos(o.lat * Math.PI / 180))) * Math.cos(ang);
     const uid = 'test-' + i;
     const kg = [2.5, 5, 7.5, 10, 12.5, 15, 20][Math.floor(Math.random() * 7)];

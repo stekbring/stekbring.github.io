@@ -135,7 +135,7 @@
 import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup } from './js/store.js';
 import { varietyPicker, cleanVarieties, varietyText } from './js/varieties.js';
 import { coOn, cleanCode, validCode, nearestMember, shareOf, activeCount, radiusText, shareWord, joinGroup, myGroup, syncMember, members, groupBase, cap } from './js/coship.js';
-import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
+import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, centerOf, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
 
 chrome('prenumerera.html');
 const s = await getSettings();
@@ -236,8 +236,8 @@ async function checkAddress() {
     const { km, road } = await distanceFor(g, s), r = ringFor(km, s);
     ship = { km, road, lat: g.lat, lng: g.lng, exact: !!g.exact, manual: false, inside: !!r, price: r ? r.price : null };
     const mil = milFmt(km) + ' mil ' + distWord(road);
-    if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} från Åseda. Frakt ${kr(r.price)}/mån.`; }
-    else { info.className = 'small error'; info.textContent = `Ca ${mil} från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
+    if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} från ${centerOf(s).name || 'Åseda'}. Frakt ${kr(r.price)}/mån.`; }
+    else { info.className = 'small error'; info.textContent = `Ca ${mil} från ${centerOf(s).name || 'Åseda'} – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
   } catch (e) { ship = null; info.className = 'small error'; info.textContent = e.message; }
   render();
   if (cleanCode($('#co-code').value)) await checkCo();
@@ -293,7 +293,7 @@ $('#f').addEventListener('submit', async (e) => {
   try {
     const sh = await checkAddress();
     if (!sh) throw new Error('Adressen hittades inte. Kontrollera gatuadress, postnummer och ort.');
-    if (!sh.inside) throw new Error(`Adressen ligger utanför vårt område (max ${s.maxKm / 10} mil från Åseda).`);
+    if (!sh.inside) throw new Error(`Adressen ligger utanför vårt område (max ${s.maxKm / 10} mil från ${centerOf(s).name || 'Åseda'}).`);
     if (!user) user = await signUp($('#name').value.trim(), $('#email').value, $('#pw').value);
     const k = kg();
     await saveSub(user.uid, {

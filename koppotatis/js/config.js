@@ -52,19 +52,22 @@ export const CONFIG = {
   // Startvärden. När sajten väl körs ändras allt detta på adminsidan
   // (fliken Inställningar) och sparas i databasen.
   defaults: {
+    // Gården: där rutten börjar och slutar.
     origin: { name: 'Åseda', lat: 57.1686, lng: 15.3429 },
+    // Leveransmitten: fraktzonerna och avståndet för frakten räknas härifrån. Dras på kartan i admin.
+    center: { name: 'Nottebäck', lat: 57.0992, lng: 15.1813 },
     pricePerKg: 20,          // kr per kg potatis
     minKg: 2.5,              // minsta mängd per månad
     maxKg: 60,               // högsta mängd man kan välja på sidan
-    maxKm: 100,              // längsta avstånd vi kör (10 mil)
+    maxKm: 40,               // längsta avstånd vi kör (4 mil)
     // Hur avståndet räknas: 'bil' = körsträcka på väg (OSRM), 'fagel' = fågelvägen.
     // Svarar inte ruttjänsten används fågelvägen som reserv. Ändras på adminsidan.
     distanceMode: 'bil',
-    // Fraktringar från Åseda. toKm = ringens yttre kant.
+    // Fraktringar från leveransmitten. toKm = ringens yttre kant.
     rings: [
-      { toKm: 20, price: 29 },
-      { toKm: 50, price: 59 },
-      { toKm: 100, price: 99 },
+      { toKm: 15, price: 29 },
+      { toKm: 25, price: 59 },
+      { toKm: 40, price: 99 },
     ],
     // Samfrakt: grannar som går ihop delar på frakten (2 = halva var, 3 = en tredjedel …).
     // En ny granne måste bo inom radiusKm från någon som redan är med i gruppen.
