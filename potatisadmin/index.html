@@ -100,14 +100,17 @@
           <div class="field"><label for="s-price">Pris per kg (kr)</label><input id="s-price" type="number" min="0" step="0.5"></div>
           <div class="field"><label for="s-min">Minsta mängd (kg)</label><input id="s-min" type="number" min="0.5" step="0.5"></div>
           <div class="field"><label for="s-max">Största mängd (kg)</label><input id="s-max" type="number" min="1" step="0.5"></div>
-          <div class="field"><label for="s-maxkm">Längsta körsträcka (km fågelvägen)</label><input id="s-maxkm" type="number" min="1"></div>
+          <div class="field"><label for="s-maxkm">Längsta avstånd (km)</label><input id="s-maxkm" type="number" min="1"></div>
         </div>
       </div>
       <div class="card stack">
         <h2 style="font-size:26px">Fraktringar</h2>
-        <p class="small muted">Räknas fågelvägen från gården. "Upp till km" är ringens yttre kant.</p>
+        <div class="field" style="max-width:420px"><label for="s-dist">Avstånd räknas</label>
+          <select id="s-dist"><option value="bil">På väg (körsträcka)</option><option value="fagel">Fågelvägen</option></select></div>
+        <p class="small muted" id="dist-help">"Upp till km" är ringens yttre kant.</p>
         <div class="table-wrap"><table class="set-table"><thead><tr><th>Upp till km</th><th>Frakt kr/mån</th><th></th></tr></thead><tbody id="rings"></tbody></table></div>
         <button class="btn btn-small" id="add-ring" style="align-self:flex-start">+ Lägg till ring</button>
+        <div class="row" style="align-items:center"><button class="btn btn-small" id="recalc-km">Räkna om kundernas avstånd</button><span class="small muted" id="recalc-msg" aria-live="polite"></span></div>
       </div>
       <div class="card stack">
         <h2 style="font-size:26px">Lådor och pant</h2>
@@ -140,7 +143,7 @@
 import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
-import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 
 chrome('admin', '../koppotatis/');
@@ -282,7 +285,9 @@ function drawRouteBase() {
   }
   map.invalidateSize();
   layers.clearLayers();
-  [...s.rings].sort((a, b) => b.toKm - a.toKm).forEach((r) => L.circle([s.origin.lat, s.origin.lng], { radius: r.toKm * 1000, color: '#8C7656', weight: 1, fill: false, dashArray: '4 6' }).addTo(layers));
+  const ringLayer = L.layerGroup().addTo(layers), ringSt = { color: '#8C7656', weight: 1, fill: false, dashArray: '4 6' };
+  [...s.rings].sort((a, b) => b.toKm - a.toKm).forEach((r) => L.circle([s.origin.lat, s.origin.lng], Object.assign({ radius: r.toKm * 1000 }, ringSt)).addTo(ringLayer));
+  if (roadMode(s)) roadZones(s).then((z) => { if (!z) return; ringLayer.clearLayers(); z.forEach((x) => L.polygon(x.latlngs, ringSt).addTo(ringLayer)); });
   L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G') }).addTo(layers).bindPopup('Gården');
   const go = subs.filter(inThisDelivery);
   go.forEach((x) => L.marker([x.lat, x.lng], { icon: pinIcon('#8A6033', '') }).addTo(layers).bindPopup(`<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)} · ${esc(x.boxPlace || '')}`));
@@ -409,12 +414,37 @@ function boxRow(b = { name: '', maxKg: '', price: '' }) { return `<tr><td><input
 function bindRm() { $$('[data-rm]').forEach((b) => b.onclick = () => b.closest('tr').remove()); }
 function fillSettings() {
   $('#s-price').value = s.pricePerKg; $('#s-min').value = s.minKg; $('#s-max').value = s.maxKg; $('#s-maxkm').value = s.maxKm;
+  $('#s-dist').value = roadMode(s) ? 'bil' : 'fagel'; distHelp();
   $('#rings').innerHTML = [...s.rings].sort((a, b) => a.toKm - b.toKm).map(ringRow).join('');
   $('#boxes').innerHTML = [...s.boxes].sort((a, b) => a.maxKg - b.maxKg).map(boxRow).join('');
   $('#g-sma').value = s.gramsPerPotato.sma; $('#g-ingen').value = s.gramsPerPotato.ingen; $('#g-stora').value = s.gramsPerPotato.stora;
   $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng; $('#s-info').value = s.deliveryInfo || '';
   bindRm();
 }
+function distHelp() {
+  $('#dist-help').textContent = $('#s-dist').value === 'bil'
+    ? 'Körsträckan på väg från gården (OpenStreetMap). Om ruttjänsten inte svarar används fågelvägen. Zonerna på kartan följer vägarna. "Upp till km" är ringens yttre kant.'
+    : 'Fågelvägen från gården. Zonerna på kartan blir cirklar. "Upp till km" är ringens yttre kant.';
+  if (($('#s-dist').value === 'bil') !== roadMode(s)) $('#dist-help').textContent += ' När du sparar räknas kundernas avstånd om.';
+}
+$('#s-dist').addEventListener('change', distHelp);
+// Räknar om avståndet för alla kunder med position, enligt valt sätt
+async function recalcKm() {
+  const msg = $('#recalc-msg'), list = subs.filter((x) => x.lat != null && x.lng != null);
+  if (!list.length) { msg.textContent = 'Inga kunder med adress.'; return; }
+  msg.textContent = 'Räknar…';
+  let km = list.map((x) => haversineKm(s.origin, x)), road = false;
+  if (roadMode(s)) {
+    try { const r = await roadKmMany(s.origin, list); km = r.map((v, i) => v ?? km[i]); road = true; }
+    catch { msg.textContent = 'Ruttjänsten svarar inte. Fågelvägen används.'; }
+  }
+  for (let i = 0; i < list.length; i++) await adminUpdateSub(list[i].uid, { km: Math.round(km[i] * 10) / 10, kmRoad: road });
+  const out = list.filter((x, i) => !ringFor(km[i], s)).length;
+  msg.textContent = `${list.length} kunder omräknade ${road ? 'på väg' : 'fågelvägen'}.` + (out ? ` ${out} hamnar utanför området.` : '');
+  subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
+  drawTiles(); drawRows();
+}
+$('#recalc-km').onclick = recalcKm;
 $('#add-ring').onclick = () => { $('#rings').insertAdjacentHTML('beforeend', ringRow()); bindRm(); };
 $('#add-box').onclick = () => { $('#boxes').insertAdjacentHTML('beforeend', boxRow()); bindRm(); };
 const readRows = (sel) => $$(sel + ' tr').map((tr) => Object.fromEntries($$('input', tr).map((i) => [i.dataset.f, i.type === 'number' ? +i.value : i.value.trim()])));
@@ -422,14 +452,26 @@ $('#save-settings').addEventListener('click', async () => {
   const rings = readRows('#rings').filter((r) => r.toKm > 0).sort((a, b) => a.toKm - b.toKm);
   const boxes = readRows('#boxes').filter((b) => b.name && b.maxKg > 0).map((b) => Object.assign(b, { id: b.name.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-') }));
   if (!rings.length || !boxes.length) { toast('Det behövs minst en ring och en låda'); return; }
-  const maxKm = +$('#s-maxkm').value;
+  const maxKm = +$('#s-maxkm').value, prevMode = s.distanceMode;
   if (rings[rings.length - 1].toKm < maxKm) rings[rings.length - 1].toKm = maxKm;
   s = Object.assign(s, {
-    pricePerKg: +$('#s-price').value, minKg: +$('#s-min').value, maxKg: +$('#s-max').value, maxKm, rings, boxes,
+    pricePerKg: +$('#s-price').value, minKg: +$('#s-min').value, maxKg: +$('#s-max').value, maxKm, rings, boxes, distanceMode: $('#s-dist').value,
     gramsPerPotato: { sma: +$('#g-sma').value, ingen: +$('#g-ingen').value, stora: +$('#g-stora').value },
     origin: { name: s.origin.name || 'Åseda', lat: +$('#o-lat').value, lng: +$('#o-lng').value }, deliveryInfo: $('#s-info').value.trim(),
   });
-  try { await saveSettings(s); toast('Inställningarna är sparade'); load(); } catch (e) { toast('Kunde inte spara: ' + e.message); }
+  const btn = $('#save-settings');
+  // Vid bilväg räknas zonerna ut en gång här och sparas, så att kunderna slipper vänta på kartan
+  if (roadMode(s)) {
+    btn.disabled = true;
+    try { s.roadZones = await computeRoadZones(s, (p) => { btn.textContent = `Räknar vägzoner… ${Math.round(p * 100)} %`; }); }
+    catch { delete s.roadZones; toast('Ruttjänsten svarar inte just nu. Zonerna räknas när kartan visas.'); }
+    btn.disabled = false; btn.textContent = 'Spara inställningar';
+  }
+  try {
+    await saveSettings(s); toast('Inställningarna är sparade');
+    if (prevMode !== s.distanceMode) await recalcKm(); // nytt sätt att räkna → räkna om kundernas avstånd
+    load();
+  } catch (e) { toast('Kunde inte spara: ' + e.message); }
 });
 $('#seed').onclick = async () => { demoSeed(s); toast('16 testkunder skapade'); load(); };
 $('#reset').onclick = () => { if (confirm('Tömma all demodata, även testkonton?')) { demoReset(); location.reload(); } };

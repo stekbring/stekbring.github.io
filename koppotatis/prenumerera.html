@@ -119,7 +119,7 @@
 
 <script type="module">
 import { getSettings, onUser, getSub, saveSub, signUp } from './js/store.js';
-import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, haversineKm, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
+import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
 
 chrome('prenumerera.html');
 const s = await getSettings();
@@ -171,11 +171,11 @@ async function checkAddress() {
   try {
     const g = await geocodeAddress(st, pn, city);
     if (!g) throw new Error('Adressen hittades inte. Kontrollera stavningen.');
-    const km = haversineKm(s.origin, g), r = ringFor(km, s);
-    ship = { km, lat: g.lat, lng: g.lng, inside: !!r, price: r ? r.price : null };
-    const mil = (km / 10).toFixed(1).replace('.', ',');
-    if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} mil från Åseda. Frakt ${kr(r.price)}/mån.`; }
-    else { info.className = 'small error'; info.textContent = `Ca ${mil} mil från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
+    const { km, road } = await distanceFor(g, s), r = ringFor(km, s);
+    ship = { km, road, lat: g.lat, lng: g.lng, inside: !!r, price: r ? r.price : null };
+    const mil = milFmt(km) + ' mil ' + distWord(road);
+    if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} från Åseda. Frakt ${kr(r.price)}/mån.`; }
+    else { info.className = 'small error'; info.textContent = `Ca ${mil} från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
   } catch (e) { ship = null; info.className = 'small error'; info.textContent = e.message; }
   render();
   return ship;
@@ -225,7 +225,7 @@ $('#f').addEventListener('submit', async (e) => {
     await saveSub(user.uid, {
       name: $('#name').value.trim(), email: user.email, phone: $('#phone').value.trim(),
       street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
-      boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10,
+      boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
       kg: k, size: size(), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
       shipping: sh.price, monthlyPrice: k * s.pricePerKg + sh.price, pricePerKg: s.pricePerKg,
       boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),

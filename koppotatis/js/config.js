@@ -39,7 +39,10 @@ export const CONFIG = {
     minKg: 2.5,              // minsta mängd per månad
     maxKg: 60,               // högsta mängd man kan välja på sidan
     maxKm: 100,              // längsta avstånd vi kör (10 mil)
-    // Fraktringar räknade fågelvägen från Åseda. toKm = ringens yttre kant.
+    // Hur avståndet räknas: 'bil' = körsträcka på väg (OSRM), 'fagel' = fågelvägen.
+    // Svarar inte ruttjänsten används fågelvägen som reserv. Ändras på adminsidan.
+    distanceMode: 'bil',
+    // Fraktringar från Åseda. toKm = ringens yttre kant.
     rings: [
       { toKm: 20, price: 29 },
       { toKm: 50, price: 59 },

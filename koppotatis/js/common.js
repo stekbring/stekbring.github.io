@@ -100,13 +100,109 @@ export async function geocodeAddress(street, postnr, city) {
   if (!r) r = await geocodePostnr(pn);
   return r;
 }
-// Postnummer → { km, ring, price, inside }
+// Postnummer → { km, road, ring, price, inside }
 export async function shippingForPostnr(p, s) {
   const g = await geocodePostnr(p);
   if (!g) throw new Error('Postnumret hittades inte.');
-  const km = haversineKm(s.origin, g);
+  const { km, road } = await distanceFor(g, s);
   const r = ringFor(km, s);
-  return { km, geo: g, inside: !!r, ring: r, price: r ? r.price : null };
+  return { km, road, geo: g, inside: !!r, ring: r, price: r ? r.price : null };
+}
+
+/* ───────── körsträcka (OpenStreetMap / OSRM) ─────────
+   s.distanceMode: 'bil' = körsträcka på väg, 'fagel' = fågelvägen.
+   Svarar inte ruttjänsten används fågelvägen som reserv. */
+const OSRM = 'https://router.project-osrm.org';
+const RKEY = 'koppotatis_road';
+export const roadMode = (s) => s.distanceMode === 'bil';
+function rcache() { try { return JSON.parse(localStorage.getItem(RKEY)) || {}; } catch { return {}; } }
+function rsave(c) { try { localStorage.setItem(RKEY, JSON.stringify(c)); } catch {} }
+const ll = (p) => `${(+p.lng).toFixed(5)},${(+p.lat).toFixed(5)}`;
+async function osrmJson(path, ms = 10000) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(OSRM + path, { signal: ctl.signal });
+    if (!r.ok) throw new Error('OSRM ' + r.status);
+    const j = await r.json();
+    if (j.code !== 'Ok') throw new Error('OSRM ' + j.code);
+    return j;
+  } finally { clearTimeout(t); }
+}
+// Körsträcka i km mellan två punkter
+export async function roadKm(a, b) {
+  const k = ll(a) + ';' + ll(b), c = rcache();
+  if (c[k] != null) return c[k];
+  const j = await osrmJson(`/route/v1/driving/${k}?overview=false`);
+  const km = Math.round(j.routes[0].distance / 100) / 10;
+  c[k] = km; rsave(c);
+  return km;
+}
+// Körsträcka från origin till många punkter (null där ingen väg hittas)
+export async function roadKmMany(origin, pts, onProgress) {
+  const out = [], N = 90;
+  for (let i = 0; i < pts.length; i += N) {
+    const part = pts.slice(i, i + N);
+    const j = await osrmJson(`/table/v1/driving/${[origin, ...part].map(ll).join(';')}?sources=0&annotations=distance`, 20000);
+    j.distances[0].slice(1).forEach((d) => out.push(d == null ? null : d / 1000));
+    if (onProgress) onProgress(Math.min(1, (i + N) / pts.length));
+    if (i + N < pts.length) await new Promise((r) => setTimeout(r, 400)); // snällt mot den fria servern
+  }
+  return out;
+}
+// Avstånd från gården enligt valt sätt. road = true om det är körsträcka.
+export async function distanceFor(g, s) {
+  if (roadMode(s)) { try { return { km: await roadKm(s.origin, g), road: true }; } catch {} }
+  return { km: haversineKm(s.origin, g), road: false };
+}
+export const distWord = (road) => (road ? 'på väg' : 'fågelvägen');
+export const milFmt = (km) => (km / 10).toFixed(1).replace('.', ',');
+
+/* Fraktzoner efter körsträcka: från gården skickas strålar åt 36 håll.
+   Längs varje stråle mäts körsträckan till punkter med jämna mellanrum,
+   och zonens kant hamnar där körsträckan når ringens gräns. */
+const ZONE_DIRS = 36, ZONE_STEPS = 25;
+export const zonesKey = (s) => JSON.stringify([ll(s.origin), s.maxKm, [...s.rings].map((r) => +r.toKm).sort((a, b) => a - b), ZONE_DIRS, ZONE_STEPS]);
+function offset(o, bearing, km) {
+  const r = Math.PI / 180;
+  return { lat: o.lat + (km * Math.cos(bearing * r)) / 111.32, lng: o.lng + (km * Math.sin(bearing * r)) / (111.32 * Math.cos(o.lat * r)) };
+}
+// Returnerar { key, zones: [{ toKm, pts: 'lat,lng;lat,lng;…' }] } – strängar så att det går att spara i Firestore
+export async function computeRoadZones(s, onProgress) {
+  const key = zonesKey(s);
+  const c = rcache();
+  if (c.zones && c.zones.key === key) return c.zones;
+  const rings = [...s.rings].map((r) => +r.toKm).sort((a, b) => a - b);
+  const stepKm = s.maxKm / ZONE_STEPS;
+  const pts = [];
+  for (let d = 0; d < ZONE_DIRS; d++) for (let k = 1; k <= ZONE_STEPS; k++) pts.push(offset(s.origin, (360 / ZONE_DIRS) * d, stepKm * k));
+  const dist = await roadKmMany(s.origin, pts, onProgress);
+  const zones = rings.map((T) => {
+    const radius = [];
+    for (let d = 0; d < ZONE_DIRS; d++) {
+      const row = dist.slice(d * ZONE_STEPS, (d + 1) * ZONE_STEPS);
+      let pr = 0, pd = 0, edge = null;
+      for (let k = 0; k < ZONE_STEPS; k++) {
+        const v = row[k];
+        if (v == null) continue;
+        const next = row.slice(k + 1).find((x) => x != null);
+        // Kanten = första punkten där körsträckan går över gränsen (och nästa punkt också gör det)
+        if (v > T && (next == null || next > T)) { edge = pr + ((T - pd) / Math.max(v - pd, 1e-6)) * (stepKm * (k + 1) - pr); break; }
+        if (v <= T) { pr = stepKm * (k + 1); pd = v; }
+      }
+      radius.push(Math.min(T, edge ?? pr));
+    }
+    const smooth = radius.map((r, i) => 0.25 * radius[(i + ZONE_DIRS - 1) % ZONE_DIRS] + 0.5 * r + 0.25 * radius[(i + 1) % ZONE_DIRS]);
+    return { toKm: T, pts: smooth.map((r, i) => { const p = offset(s.origin, (360 / ZONE_DIRS) * i, r); return p.lat.toFixed(4) + ',' + p.lng.toFixed(4); }).join(';') };
+  });
+  const res = { key, zones };
+  c.zones = res; rsave(c);
+  return res;
+}
+// Zonerna som [[lat,lng], …] per ring, eller null om de inte går att få fram
+export async function roadZones(s, onProgress) {
+  let z = s.roadZones && s.roadZones.key === zonesKey(s) ? s.roadZones : null;
+  if (!z) { try { z = await computeRoadZones(s, onProgress); } catch { return null; } }
+  return z.zones.map((x) => ({ toKm: x.toKm, latlngs: x.pts.split(';').map((p) => p.split(',').map(Number)) }));
 }
 
 /* ───────── små UI-delar ───────── */
