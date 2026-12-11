@@ -45,12 +45,9 @@ export const RECIPES = [
 
 export const byId = (id) => RECIPES.find((r) => r.id === id);
 
-export function recipeArt(r) {
+export function recipeArt(r, base = '') {
   const bg = { snacks: '#E7C77D', tillbehor: '#D6C4A0', huvudratt: '#C99B7A' }[r.cat] || '#DCCBA2';
-  return `<div class="art" style="background:${bg}"><svg width="110" height="80" viewBox="0 0 110 80" aria-hidden="true">
-    <path d="M14 44c-2-18 12-32 32-34 14-1 24 3 36 2 14-1 24 10 22 24-2 14-14 24-30 26-14 2-24 4-38 0-14-4-20-8-22-18z" fill="#C49A5A" stroke="#3A2A1B" stroke-width="3"/>
-    <circle cx="36" cy="30" r="2" fill="#3A2A1B"/><circle cx="70" cy="26" r="2" fill="#3A2A1B"/><circle cx="60" cy="52" r="2" fill="#3A2A1B"/>
-    <path d="M30 22c8-6 18-8 26-7" fill="none" stroke="#F4E2B8" stroke-width="4" stroke-linecap="round" opacity=".6"/></svg></div>`;
+  return `<div class="art" style="background:${bg}"><img src="${base}img/logo.svg" alt="" width="80" height="84"></div>`;
 }
 
 // Fyller en <dialog> med ett recept

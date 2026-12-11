@@ -38,10 +38,8 @@ p{margin:0}
 .site-header{background:var(--bg)}
 .header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;padding-bottom:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
-.brand img{width:64px;height:auto}
-.brand>span{display:flex;flex-direction:column;line-height:1.15}
-.brand-name{font-family:var(--display);font-size:24px;color:var(--ink-dark)}
-.brand-sub{font-size:12px;font-style:italic}
+.brand-word{height:62px;width:auto;display:block}
+.brand-sub{font-size:13px;font-style:italic;line-height:1.3;border-left:2px solid var(--ink);padding-left:12px}
 .main-nav{display:flex;flex-wrap:wrap;align-items:center;gap:22px;font-size:15px}
 .main-nav a{color:var(--ink);text-decoration:none}
 .main-nav a[aria-current="page"]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
@@ -53,8 +51,8 @@ p{margin:0}
   .main-nav.open{display:flex}
   .main-nav a{padding:12px 4px;border-bottom:1px dashed var(--line);font-size:17px}
   .main-nav a.btn{margin-top:12px;text-align:center;border-bottom:0}
-  .brand img{width:52px}
-  .brand-name{font-size:20px}
+  .brand-word{height:44px}
+  .brand-sub{font-size:12px}
 }
 
 /* buttons */
@@ -142,6 +140,7 @@ dialog .dlg-body{padding:24px;display:flex;flex-direction:column;gap:14px;max-he
 .site-footer{background:var(--ink-dark);color:#EADCBC;margin-top:0}
 .footer-inner{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px;padding-top:40px;padding-bottom:36px}
 .footer-brand{display:flex;gap:14px;align-items:center;font-size:14px}
+.footer-brand img{background:#E9DCBC;border-radius:50%;padding:7px;width:64px;height:auto}
 .footer-brand strong{font-family:var(--display);font-weight:400;font-size:22px}
 .footer-nav{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 .footer-nav a{color:#EADCBC}

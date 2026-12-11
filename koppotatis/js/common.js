@@ -130,9 +130,9 @@ export function chrome(active, base = '') {
   ${DEMO ? '<div class="demo-bar">Demoläge – allt sparas bara i den här webbläsaren. <a href="https://github.com/stekbring/stekbring.github.io/tree/main/koppotatis#readme">Så kopplar du Firebase</a></div>' : ''}
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="${base}index.html">
-        <img src="${base}img/logo.svg" alt="" width="64" height="47">
-        <span><span class="brand-name">${esc(CONFIG.appName)}</span><span class="brand-sub">Gårdsbutik i Åseda – hemkört</span></span>
+      <a class="brand" href="${base}index.html" aria-label="${esc(CONFIG.appName)} – startsidan">
+        <img class="brand-word" src="${base}img/logo-olle.svg" alt="Olle" width="135" height="69">
+        <span class="brand-sub">Potatis från gården<br>i Åseda – hemkört</span>
       </a>
       <button class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Meny">
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
@@ -151,7 +151,7 @@ export function chrome(active, base = '') {
   foot.innerHTML = `
     <div class="wrap footer-inner">
       <div class="footer-brand">
-        <img src="${base}img/logo.svg" alt="" width="80" height="58">
+        <img src="${base}img/logo.svg" alt="" width="52" height="54">
         <div><strong>${esc(CONFIG.appName)}</strong><br><span>${esc(CONFIG.contact.address)} · ${esc(CONFIG.contact.email)} · ${esc(CONFIG.contact.phone)}</span></div>
       </div>
       <nav class="footer-nav">
