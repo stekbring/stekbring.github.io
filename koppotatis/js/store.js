@@ -175,6 +175,20 @@ export async function setCoMember(gid, uid, entry) {
   if (keys.length <= 1 && keys.includes(uid)) await fs.deleteDoc(ref);
   else await fs.updateDoc(ref, { ['m.' + uid]: fs.deleteField() });
 }
+// Lägger in flera medlemmar på en gång efter ett förslag där båda sagt ja (invId krävs av reglerna)
+export async function addCoMembers(gid, entries, invId) {
+  if (DEMO) {
+    const d = ddb(); d.coGroups = d.coGroups || {};
+    const g = d.coGroups[gid] || (d.coGroups[gid] = { m: {}, createdAt: new Date().toISOString() });
+    Object.assign(g.m, entries); g.lastInv = invId; dsave(d); return;
+  }
+  const { fs, D } = await initFb();
+  const ref = fs.doc(D, 'coGroups', gid), s = await fs.getDoc(ref);
+  if (!s.exists()) { await fs.setDoc(ref, { m: entries, createdAt: new Date().toISOString(), lastInv: invId }); return; }
+  const patch = { lastInv: invId };
+  Object.entries(entries).forEach(([u, e]) => { patch['m.' + u] = e; });
+  await fs.updateDoc(ref, patch);
+}
 // Admin
 export async function listCoGroups() {
   if (DEMO) return Object.entries(ddb().coGroups || {}).map(([id, g]) => Object.assign({ id }, g));
@@ -186,6 +200,53 @@ export async function adminDeleteCoGroup(gid) {
   if (DEMO) { const d = ddb(); if (d.coGroups) delete d.coGroups[gid]; dsave(d); return; }
   const { fs, D } = await initFb();
   await fs.deleteDoc(fs.doc(D, 'coGroups', gid));
+}
+
+/* Samfraktsförslag: coInvites/{id}: { uids: [a, b], target: kod, km, road, by, createdAt,
+   acc: { uid: true }, info: { uid: { n, st } }, declined: uid | '', mailed: {…}, doneAt }
+   Admin skapar förslag. Kunden kan bara svara för sig själv. Förnamn och gata skrivs in
+   först när kunden godkänner. */
+export async function listMyInvites(uid) {
+  if (DEMO) return Object.entries(ddb().coInvites || {}).map(([id, v]) => Object.assign({ id }, clone(v))).filter((v) => v.uids.includes(uid));
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.query(fs.collection(D, 'coInvites'), fs.where('uids', 'array-contains', uid)));
+  return q.docs.map((x) => Object.assign({ id: x.id }, x.data()));
+}
+// Kunden svarar: accept = true/false, info = { n, st } (bara vid ja)
+export async function answerInvite(id, uid, accept, info) {
+  if (DEMO) {
+    const d = ddb(), v = (d.coInvites || {})[id]; if (!v) throw new Error('Förslaget finns inte längre.');
+    if (accept) { v.acc[uid] = true; v.info[uid] = info; } else { v.declined = uid; delete v.acc[uid]; delete v.info[uid]; }
+    dsave(d); return;
+  }
+  const { fs, D } = await initFb();
+  const ref = fs.doc(D, 'coInvites', id);
+  if (accept) await fs.updateDoc(ref, { ['acc.' + uid]: true, ['info.' + uid]: info });
+  else await fs.updateDoc(ref, { declined: uid, ['acc.' + uid]: fs.deleteField(), ['info.' + uid]: fs.deleteField() });
+}
+// Admin
+export async function listInvites() {
+  if (DEMO) return Object.entries(ddb().coInvites || {}).map(([id, v]) => Object.assign({ id }, clone(v)));
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'coInvites'));
+  return q.docs.map((x) => Object.assign({ id: x.id }, x.data()));
+}
+export async function createInvite(v) {
+  const doc = Object.assign({ acc: {}, info: {}, declined: '', mailed: {}, createdAt: new Date().toISOString() }, v);
+  if (DEMO) { const d = ddb(); d.coInvites = d.coInvites || {}; const id = 'inv-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); d.coInvites[id] = doc; dsave(d); return Object.assign({ id }, doc); }
+  const { fs, D } = await initFb();
+  const r = await fs.addDoc(fs.collection(D, 'coInvites'), doc);
+  return Object.assign({ id: r.id }, doc);
+}
+export async function adminUpdateInvite(id, patch) {
+  if (DEMO) { const d = ddb(); if (d.coInvites && d.coInvites[id]) Object.assign(d.coInvites[id], patch); dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'coInvites', id), patch, { merge: true });
+}
+export async function deleteInvite(id) {
+  if (DEMO) { const d = ddb(); if (d.coInvites) delete d.coInvites[id]; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.deleteDoc(fs.doc(D, 'coInvites', id));
 }
 
 /* ───────── användardata (egen receptbok) ───────── */

@@ -67,7 +67,18 @@ Vill ni automatisera senare: Firebase-tillägget *Trigger Email* (kräver Blaze)
 * En ny granne måste bo inom radien från någon som redan är med. Radie och om den mäts på väg eller fågelvägen ställs in under **Admin → Inställningar → Samfrakt**.
 * Den som säger upp sig lämnar gruppen. Resten fortsätter dela även om kedjan bryts.
 * **Admin → Samfrakt** visar grupperna. Där kan du lägga till och ta bort kunder, skapa och lösa upp grupper, och kontrollera att alla bor inom radien.
+* **Förslag**: när du öppnar adminsidan letar den efter kunder som bor inom radien från varandra och skapar ett förslag (går att stänga av under Inställningar). Du kan också para ihop kunder själv under **Admin → Samfrakt**.
+  Båda svarar ja eller nej på sitt potatiskonto. Gruppen bildas när båda sagt ja. Först då ser de varandras förnamn och gata.
 * Avståndet kontrolleras i kundens webbläsare. Reglerna gör att en kund bara kan ändra sig själv i en grupp, men inte kontrollera avståndet. Därför finns knappen *Kontrollera avstånd* i admin.
+
+## Mejl
+
+Sajten kan inte skicka mejl själv. Under **Admin → Samfrakt → Mejl att skicka** visas färdiga mejl (förslag om samfrakt och "Nu delar ni frakten") som du läser igenom.
+
+* **Utan koppling**: tryck *Öppna utkast* så öppnas mejlet i din mejlapp.
+* **Med koppling**: alla skickas från ditt Gmail med knappen *Skicka alla*. Följ stegen i `mejl/apps-script.gs` (Google Apps Script, gratis, ca 100 mejl per dag). Klistra sedan in adressen och mejlnyckeln under **Admin → Inställningar → Mejl**.
+
+Helt automatiska mejl, utan att du öppnar adminsidan, kräver en server som körs av sig själv, till exempel Firebase Cloud Functions (kräver betalplanen Blaze, i praktiken gratis för så här små mängder).
 
 ## Ändra saker
 

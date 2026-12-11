@@ -51,7 +51,9 @@ export const CONFIG = {
     // Samfrakt: grannar som går ihop delar på frakten (2 = halva var, 3 = en tredjedel …).
     // En ny granne måste bo inom radiusKm från någon som redan är med i gruppen.
     // mode: 'bil' = körsträcka på väg, 'fagel' = fågelvägen. Ändras på adminsidan.
-    coShip: { on: true, radiusKm: 3, mode: 'bil' },
+    coShip: { on: true, radiusKm: 3, mode: 'bil', autoInvite: true },
+    // Google Apps Script som skickar mejl från Olles Gmail (se README, Mejl). Tomt = mejlutkast.
+    mailEndpoint: '',
     // Lådor. Engångskostnad första gången – sen byts tom mot full.
     boxes: [
       { id: 'liten', name: 'Liten låda', maxKg: 5, price: 99 },

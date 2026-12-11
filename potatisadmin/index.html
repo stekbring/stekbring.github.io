@@ -89,12 +89,28 @@
     <!-- SAMFRAKT -->
     <section id="tab-co" class="tab-panel stack" hidden>
       <p class="small" id="co-sum"></p>
-      <div class="row no-print" style="align-items:flex-end">
-        <div class="field"><label for="co-new">Ny grupp med kund</label><select id="co-new" style="width:auto"></select></div>
-        <button class="btn" id="co-create">Skapa grupp</button>
-        <button class="btn" id="co-check">Kontrollera avstånd</button>
+      <div class="card stack no-print" style="gap:10px">
+        <h2 style="font-size:24px">Para ihop kunder</h2>
+        <div class="row" style="align-items:flex-end">
+          <div class="field"><label for="co-a">Kund</label><select id="co-a" style="width:auto;max-width:300px"></select></div>
+          <div class="field"><label for="co-b">med</label><select id="co-b" style="width:auto;max-width:300px"></select></div>
+          <button class="btn btn-primary" id="co-propose">Föreslå samfrakt</button>
+          <button class="btn" id="co-force">Lägg ihop direkt</button>
+        </div>
+        <p class="small muted"><strong>Föreslå</strong>: båda får svara ja eller nej på sitt potatiskonto, och gruppen bildas när båda sagt ja. <strong>Lägg ihop direkt</strong>: gruppen bildas på en gång, t.ex. om kunderna redan sagt ja till dig. Väljer du en kund som redan delar frakt går den andra med i den gruppen.</p>
       </div>
-      <p id="co-msg" class="small" aria-live="polite"></p>
+      <div class="card stack" style="gap:10px">
+        <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Förslag</h2>
+          <div class="row no-print" style="gap:8px"><button class="btn btn-small" id="co-find">Hitta grannar nu</button><button class="btn btn-small" id="co-check">Kontrollera avstånd i grupperna</button></div></div>
+        <p id="co-msg" class="small" aria-live="polite"></p>
+        <div id="co-cands"></div>
+        <div id="co-invites"></div>
+      </div>
+      <div class="card stack no-print" style="gap:10px" id="co-mailbox">
+        <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Mejl att skicka</h2><button class="btn btn-small btn-primary" id="co-sendall" hidden>Skicka alla</button></div>
+        <p id="co-mailhelp" class="small muted"></p>
+        <div id="co-mails"></div>
+      </div>
       <div id="co-groups" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))"></div>
       <p id="co-solo" class="small muted"></p>
     </section>
@@ -133,7 +149,16 @@
           <div class="field"><label for="co-radius">Radie till närmaste granne i gruppen (km)</label><input id="co-radius" type="number" min="0.1" step="0.1"></div>
           <div class="field"><label for="co-mode">Radien mäts</label><select id="co-mode"><option value="bil">På väg (körsträcka)</option><option value="fagel">Fågelvägen</option></select></div>
         </div>
+        <label class="check"><input type="checkbox" id="co-auto"><span>Föreslå samfrakt automatiskt när två kunder bor inom radien</span></label>
         <p class="small muted">Frakten delas lika: 2 i gruppen betalar halva var, 3 en tredjedel var. En ny granne måste bo inom radien från någon som redan är med. Pausade räknas inte. Den som säger upp sig lämnar gruppen, och resten fortsätter dela.</p>
+      </div>
+      <div class="card stack">
+        <h2 style="font-size:26px">Mejl</h2>
+        <p class="small muted">Utan koppling öppnar du varje mejl som utkast. Med kopplingen skickas alla med en knapp från ditt Gmail. Se README, avsnittet Mejl.</p>
+        <div class="form-grid">
+          <div class="field" style="grid-column:1/-1"><label for="m-url">Adress till mejlskriptet <small>(Google Apps Script, slutar på /exec)</small></label><input id="m-url" type="text" placeholder="https://script.google.com/macros/s/…/exec"></div>
+          <div class="field"><label for="m-key">Mejlnyckel <small>(sparas bara i den här webbläsaren)</small></label><input id="m-key" type="password" autocomplete="off"></div>
+        </div>
       </div>
       <div class="card stack">
         <h2 style="font-size:26px">Lådor och pant</h2>
@@ -169,12 +194,12 @@ import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
 import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
-import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup } from '../koppotatis/js/store.js';
-import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf } from '../koppotatis/js/coship.js';
+import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup, listInvites, createInvite, adminUpdateInvite, deleteInvite } from '../koppotatis/js/store.js';
+import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail } from '../koppotatis/js/coship.js';
 
 chrome('admin', '../koppotatis/');
 let s = await getSettings();
-let subs = [], groups = {}, map = null, layers = null, K = 1, lastRounds = [];
+let subs = [], groups = {}, invites = [], cands = [], map = null, layers = null, K = 1, lastRounds = [];
 const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
 
 onUser(async (u) => {
@@ -189,7 +214,9 @@ async function load() {
   s = await getSettings();
   subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
   groups = Object.fromEntries((await listCoGroups().catch(() => [])).map((g) => [g.id, g]));
+  invites = await listInvites().catch(() => []);
   drawTiles(); drawRows(); fillSettings();
+  if (coOn(s)) await coAuto();
   if (!$('#tab-co').hidden) drawCo();
   $('#ddate').value = s.nextDelivery || '';
   if (!$('#tab-route').hidden) drawRouteBase();
@@ -302,7 +329,9 @@ async function coRemove(x) {
 }
 async function coAdd(gid, x) {
   if (x.coGroup && x.coGroup !== gid) await coRemove(x);
-  await setCoMember(gid, x.uid, memberEntry(x)); await adminUpdateSub(x.uid, { coGroup: gid }); x.coGroup = gid;
+  if (groups[gid] || await getCoGroup(gid)) await setCoMember(gid, x.uid, memberEntry(x));
+  else await createCoGroup(gid, x.uid, memberEntry(x));
+  await adminUpdateSub(x.uid, { coGroup: gid }); x.coGroup = gid;
   await refreshGroup(gid);
 }
 let coDistCache = {};
@@ -312,11 +341,16 @@ function drawCo() {
   const solo = all.filter((g) => members(g).length === 1);
   const inReal = new Set(real.flatMap((g) => members(g).map((e) => e.uid)));
   $('#co-sum').innerHTML = cs.on
-    ? `Samfrakt är <strong>på</strong>. Radie ${radiusText(s)} till närmaste granne i gruppen. ${real.length} grupper med ${inReal.size} kunder.`
+    ? `Samfrakt är <strong>på</strong>. Radie ${radiusText(s)} till närmaste granne i gruppen. ${real.length} ${real.length === 1 ? 'grupp' : 'grupper'} med ${inReal.size} kunder.`
     : 'Samfrakt är <strong>avstängd</strong> (slå på under Inställningar). Alla betalar full frakt.';
   const choosable = subs.filter((x) => x.lat && x.status !== 'uppsagd' && !inReal.has(x.uid)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'sv'));
   const opts = choosable.map((x) => `<option value="${esc(x.uid)}">${esc(x.name)}, ${esc(x.city)}</option>`).join('');
-  $('#co-new').innerHTML = opts || '<option value="">Inga lediga kunder</option>';
+  const allOpts = subs.filter((x) => x.lat && x.status !== 'uppsagd').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'sv'))
+    .map((x) => `<option value="${esc(x.uid)}">${esc(x.name)}, ${esc(x.city)}${realGroup(x) ? ' (' + realGroup(x).id + ')' : ''}</option>`).join('');
+  const keepA = $('#co-a').value, keepB = $('#co-b').value;
+  $('#co-a').innerHTML = $('#co-b').innerHTML = '<option value="">Välj…</option>' + allOpts;
+  $('#co-a').value = keepA; $('#co-b').value = keepB;
+  drawInvites(); drawMails();
   $('#co-groups').innerHTML = real.map((g) => {
     const n = Math.max(1, coCount(g));
     return `<div class="card stack" style="gap:8px">
@@ -329,7 +363,7 @@ function drawCo() {
           <span class="small">${x ? esc(x.street) + ', ' + esc(x.city) + ' · frakt ' + kr(shipOf(x)) + ' av ' + kr(fullShip(x)) : ''}</span><br>${dist} ${flag}</div>
           <button class="btn btn-small" data-co-rm="${esc(g.id)}" data-u="${esc(e.uid)}">Ta bort</button></div>`;
       }).join('')}</div>
-      <div class="row no-print" style="gap:6px"><select data-co-sel="${esc(g.id)}" style="width:auto;flex:1">${opts || '<option value="">Inga lediga kunder</option>'}</select><button class="btn btn-small" data-co-add="${esc(g.id)}" ${opts ? '' : 'disabled'}>Lägg till</button></div>
+      <div class="row no-print" style="gap:6px"><select data-co-sel="${esc(g.id)}" style="width:auto;flex:1">${opts || '<option value="">Inga lediga kunder</option>'}</select><button class="btn btn-small" data-co-prop="${esc(g.id)}" ${opts ? '' : 'disabled'}>Föreslå</button><button class="btn btn-small" data-co-add="${esc(g.id)}" ${opts ? '' : 'disabled'}>Lägg till direkt</button></div>
       <button class="btn btn-small no-print" data-co-del="${esc(g.id)}" style="align-self:flex-start">Lös upp gruppen</button>
     </div>`;
   }).join('') || '<p class="muted">Inga grupper än. Kunderna skapar en kod på sitt potatiskonto och skickar den till grannen.</p>';
@@ -339,6 +373,12 @@ function drawCo() {
     if (!confirm(`Ta bort ${x ? x.name : 'kunden'} ur gruppen ${gid}?`)) return;
     if (x) await coRemove(x); else { await setCoMember(gid, uid, null); await refreshGroup(gid); }
     toast('Borttagen ur gruppen'); drawCo(); drawRows(); drawTiles();
+  });
+  $$('[data-co-prop]').forEach((b) => b.onclick = async () => {
+    const gid = b.dataset.coProp, x = subById($(`[data-co-sel="${gid}"]`).value); if (!x) return;
+    const near = await nearestMember(groups[gid], { lat: x.lat, lng: x.lng }, s, x.uid);
+    if (!near) return;
+    await propose(x, subById(near.uid) || { uid: near.uid, name: near.name }, 'admin', near);
   });
   $$('[data-co-add]').forEach((b) => b.onclick = async () => {
     const gid = b.dataset.coAdd, x = subById($(`[data-co-sel="${gid}"]`).value); if (!x) return;
@@ -354,13 +394,6 @@ function drawCo() {
     toast('Gruppen är upplöst'); drawCo(); drawRows(); drawTiles();
   });
 }
-$('#co-create').onclick = async () => {
-  const x = subById($('#co-new').value); if (!x) return;
-  if (x.coGroup && groups[x.coGroup]) { toast(`${x.name} har redan koden ${x.coGroup}`); return; }
-  let gid = newCode(); while (groups[gid] || await getCoGroup(gid)) gid = newCode();
-  await createCoGroup(gid, x.uid, memberEntry(x)); await adminUpdateSub(x.uid, { coGroup: gid }); x.coGroup = gid; await refreshGroup(gid);
-  toast(`Grupp ${gid} skapad. Lägg till grannar i den.`); drawCo();
-};
 // Avstånd till närmaste andra medlem, för att se om någon hamnat utanför radien
 $('#co-check').onclick = async () => {
   const real = Object.values(groups).filter((g) => members(g).length > 1);
@@ -374,6 +407,155 @@ $('#co-check').onclick = async () => {
   $('#co-msg').textContent = real.length ? (out ? `${out} kunder bor utanför radien från alla andra i sin grupp. Du kan ta bort dem eller låta dem vara kvar.` : 'Alla bor inom radien.') : '';
   drawCo();
 };
+
+/* ── förslag om samfrakt ── */
+const realGroup = (x) => { const g = x && x.coGroup && groups[x.coGroup]; return g && g.m && g.m[x.uid] && members(g).length > 1 ? g : null; };
+const soloGroup = (x) => { const g = x && x.coGroup && groups[x.coGroup]; return g && g.m && g.m[x.uid] && members(g).length === 1 ? g : null; };
+const pairKey = (a, b) => [a, b].sort().join('|');
+const openUids = () => new Set(invites.filter(inviteOpen).flatMap((v) => v.uids));
+// Vilken grupp förslaget leder till: en befintlig grupp, någons egen kod, eller en ny kod
+function targetFor(x, y) {
+  const gx = realGroup(x), gy = realGroup(y);
+  if (gx && gy && gx.id !== gy.id) return null; // båda delar redan frakt med andra
+  if (gx || gy) return (gx || gy).id;
+  const solo = soloGroup(x) || soloGroup(y);
+  if (solo) return solo.id;
+  let gid = newCode(); while (groups[gid]) gid = newCode();
+  return gid;
+}
+async function propose(x, y, by, near) {
+  if (!x || !y || x.uid === y.uid) { toast('Välj två olika kunder'); return; }
+  const gx = realGroup(x), gy = realGroup(y);
+  if (gx && gy && gx.id === gy.id) { toast('De delar redan frakt'); return; }
+  const target = targetFor(x, y);
+  if (!target) { toast('Båda delar redan frakt i olika grupper. Ta bort den ena ur sin grupp först.'); return; }
+  if (invites.some((v) => inviteOpen(v) && v.uids.includes(x.uid) && v.uids.includes(y.uid))) { toast('Det finns redan ett förslag för dem'); return; }
+  const d = near && near.km != null ? near : await coDist(x, y, s);
+  if (d.km > coSettings(s).radiusKm + 0.05 && by === 'admin' && !confirm(`${x.name} och ${y.name} bor ca ${d.km.toFixed(1).replace('.', ',')} km från varandra, alltså utanför radien. Föreslå ändå?`)) return;
+  const v = await createInvite({ uids: [x.uid, y.uid], target, km: Math.round(d.km * 10) / 10, road: !!d.road, by });
+  invites.push(v);
+  if (by === 'admin') { toast('Förslaget är skapat. Båda ser det på sitt potatiskonto.'); drawCo(); }
+  return v;
+}
+// Kundpar inom radien som inte redan delar frakt eller har fått förslag
+async function findCandidates() {
+  const R = coSettings(s).radiusKm, seen = new Set(invites.map((v) => pairKey(...v.uids))), busy = openUids();
+  const list = subs.filter((x) => x.lat && x.status !== 'uppsagd');
+  const pairs = [];
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const x = list[i], y = list[j];
+    if (busy.has(x.uid) || busy.has(y.uid) || seen.has(pairKey(x.uid, y.uid))) continue;
+    const gx = realGroup(x), gy = realGroup(y);
+    if (gx && gy) continue; // samma grupp, eller två olika grupper
+    const bird = haversineKm(x, y);
+    if (bird <= R + 0.05) pairs.push({ x, y, bird });
+  }
+  pairs.sort((a, b) => a.bird - b.bird);
+  const used = new Set(), out = [];
+  for (const p of pairs) {
+    if (used.has(p.x.uid) || used.has(p.y.uid)) continue;
+    const d = await coDist(p.x, p.y, s);
+    if (d.km > R + 0.05) continue;
+    used.add(p.x.uid); used.add(p.y.uid);
+    out.push(Object.assign(p, { km: d.km, road: d.road }));
+  }
+  return out;
+}
+// Körs när adminsidan laddas: klara förslag blir grupper, nya grannar får förslag
+async function coAuto() {
+  for (const v of invites.filter((v) => inviteDone(v) && !v.doneAt)) {
+    for (const uid of v.uids) { const x = subById(uid); if (x && x.status !== 'uppsagd' && (!(groups[v.target]?.m || {})[uid] || x.coGroup !== v.target)) await coAdd(v.target, x); }
+    v.doneAt = new Date().toISOString(); await adminUpdateInvite(v.id, { doneAt: v.doneAt });
+  }
+  try { cands = await findCandidates(); } catch { cands = []; }
+  if (coSettings(s).autoInvite) { for (const c of cands) await propose(c.x, c.y, 'auto', c); cands = []; }
+  drawRows(); drawTiles();
+}
+function inviteStatus(v) {
+  const nm = (u) => esc(subById(u)?.name || 'kund');
+  if (v.declined) return `<span class="badge badge-red">Nej från ${nm(v.declined)}</span>`;
+  if (inviteDone(v)) return '<span class="badge badge-green">Båda sa ja</span>';
+  const yes = v.uids.filter((u) => (v.acc || {})[u]);
+  return yes.length ? `<span class="badge badge-gray">${nm(yes[0])} sa ja, väntar på ${nm(v.uids.find((u) => !yes.includes(u)))}</span>` : '<span class="badge badge-gray">Väntar på båda</span>';
+}
+function drawInvites() {
+  const R = coSettings(s);
+  $('#co-cands').innerHTML = cands.length ? `<p class="small"><strong>${cands.length} par bor inom ${radiusText(s)}</strong> men har inte fått förslag:</p>` + cands.map((c, i) => `<div class="row" style="justify-content:space-between;border-bottom:1px dashed var(--line);padding:6px 0"><span>${esc(c.x.name)} och ${esc(c.y.name)} · ${c.km.toFixed(1).replace('.', ',')} km</span><button class="btn btn-small" data-cand="${i}">Föreslå</button></div>`).join('')
+    : `<p class="small muted">${R.autoInvite ? 'Nya grannar inom radien får förslag automatiskt när du öppnar adminsidan.' : 'Inga nya grannpar inom radien.'}</p>`;
+  $$('[data-cand]').forEach((b) => b.onclick = async () => { const c = cands[+b.dataset.cand]; cands = cands.filter((x) => x !== c); await propose(c.x, c.y, 'admin', c); drawCo(); });
+  const list = [...invites].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  $('#co-invites').innerHTML = list.length ? `<div class="table-wrap"><table><thead><tr><th>Kunder</th><th>Avstånd</th><th>Grupp</th><th>Status</th><th></th></tr></thead><tbody>${list.map((v) => `<tr>
+    <td class="wrap-cell">${v.uids.map((u) => esc(subById(u)?.name || 'borttagen kund')).join(' och ')}<br><span class="small muted">${v.by === 'auto' ? 'automatiskt' : 'av dig'} ${fmtDate(v.createdAt)}</span></td>
+    <td>${v.km != null ? String(v.km).replace('.', ',') + ' km' : '–'}</td><td>${esc(v.target)}</td><td>${inviteStatus(v)}</td>
+    <td><button class="btn btn-small" data-inv-del="${esc(v.id)}">Ta bort</button></td></tr>`).join('')}</tbody></table></div>` : '';
+  $$('[data-inv-del]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Ta bort förslaget? (Om båda redan sagt ja finns gruppen kvar.) Paret kan då föreslås igen.')) return;
+    await deleteInvite(b.dataset.invDel); invites = invites.filter((v) => v.id !== b.dataset.invDel); drawCo();
+  });
+}
+$('#co-propose').onclick = () => propose(subById($('#co-a').value), subById($('#co-b').value), 'admin');
+$('#co-force').onclick = async () => {
+  const x = subById($('#co-a').value), y = subById($('#co-b').value);
+  if (!x || !y || x.uid === y.uid) { toast('Välj två olika kunder'); return; }
+  const target = targetFor(x, y); if (!target) { toast('Båda delar redan frakt i olika grupper'); return; }
+  if (!confirm(`Lägga ihop ${x.name} och ${y.name} direkt, utan att de svarar?`)) return;
+  for (const z of [x, y]) if (!(groups[target]?.m || {})[z.uid]) await coAdd(target, z);
+  const v = await createInvite({ uids: [x.uid, y.uid], target, km: Math.round(haversineKm(x, y) * 10) / 10, road: false, by: 'admin', acc: { [x.uid]: true, [y.uid]: true }, doneAt: new Date().toISOString() });
+  invites.push(v); // så att båda får mejlet "Nu delar ni frakten"
+  toast('Gruppen är bildad'); drawCo(); drawRows(); drawTiles();
+};
+$('#co-find').onclick = async () => { $('#co-msg').textContent = 'Letar…'; await coAuto(); $('#co-msg').textContent = ''; drawCo(); };
+
+/* ── mejl om samfrakt ── */
+const MAILKEY = 'koppotatis_mailkey';
+function pendingMails() {
+  const out = [];
+  for (const v of invites) {
+    if (v.declined) continue;
+    const done = inviteDone(v), g = groups[v.target];
+    for (const uid of v.uids) {
+      const x = subById(uid), k = uid + (done ? '_klar' : '_forslag');
+      if (!x || !x.email || x.status === 'uppsagd' || (v.mailed || {})[k]) continue;
+      const full = fullShip(x);
+      if (done) {
+        if (!g || !g.m || !g.m[uid]) continue;
+        const n = Math.max(1, coCount(g)), others = members(g).filter((e) => e.uid !== uid).map(whoText);
+        if (!others.length) continue;
+        out.push(Object.assign({ v, k, to: x.email, name: x.name }, doneMail({ name: x.name, others: others.length > 1 ? others.slice(0, -1).join('; ') + ' och ' + others[others.length - 1] : others[0], full, share: shareOf(full, n), code: v.target }, CONFIG.appName)));
+      } else if (!(v.acc || {})[uid]) {
+        const set = new Set(g ? members(g).filter((e) => { const y = subById(e.uid); return y && (y.status || 'aktiv') === 'aktiv'; }).map((e) => e.uid) : []);
+        v.uids.forEach((u) => set.add(u));
+        out.push(Object.assign({ v, k, to: x.email, name: x.name }, inviteMail({ name: x.name, km: v.km ?? '?', full, share: shareOf(full, set.size), n: set.size }, CONFIG.appName)));
+      }
+    }
+  }
+  return out;
+}
+async function markMailed(list) {
+  for (const m of list) { m.v.mailed = Object.assign({}, m.v.mailed, { [m.k]: new Date().toISOString() }); await adminUpdateInvite(m.v.id, { mailed: m.v.mailed }); }
+}
+function drawMails() {
+  const list = pendingMails(), canSend = !!(s.mailEndpoint && localStorage.getItem(MAILKEY));
+  $('#co-mailbox').hidden = !list.length;
+  $('#co-mailhelp').textContent = canSend ? 'Läs igenom och skicka. Mejlen går från ditt Gmail.' : 'Öppna varje utkast i din mejlapp och skicka. (Vill du skicka alla med en knapp: koppla Gmail enligt README, avsnittet Mejl.)';
+  $('#co-sendall').hidden = !canSend; $('#co-sendall').textContent = `Skicka alla (${list.length})`;
+  $('#co-mails').innerHTML = list.map((m, i) => `<details class="card" style="padding:12px 16px"><summary style="cursor:pointer"><strong>${esc(m.subject)}</strong> till ${esc(m.name)} &lt;${esc(m.to)}&gt;</summary>
+    <pre style="white-space:pre-wrap;font-family:var(--body);font-size:14px;margin:10px 0">${esc(m.body)}</pre>
+    <div class="row" style="gap:8px"><a class="btn btn-small" data-mail-open="${i}" href="mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}">Öppna utkast</a><button class="btn btn-small" data-mail-done="${i}">Markera som skickat</button></div></details>`).join('');
+  $$('[data-mail-done]').forEach((b) => b.onclick = async () => { await markMailed([list[+b.dataset.mailDone]]); drawMails(); });
+  $$('[data-mail-open]').forEach((a) => a.addEventListener('click', () => setTimeout(async () => { await markMailed([list[+a.dataset.mailOpen]]); drawMails(); }, 300)));
+  $('#co-sendall').onclick = async () => {
+    if (!confirm(`Skicka ${list.length} mejl nu?`)) return;
+    const btn = $('#co-sendall'); btn.disabled = true; btn.textContent = 'Skickar…';
+    try {
+      const r = await fetch(s.mailEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: localStorage.getItem(MAILKEY), mails: list.map(({ to, subject, body }) => ({ to, subject, body })) }) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'okänt fel');
+      await markMailed(list); toast(`${j.sent} mejl skickade`);
+    } catch (e) { toast('Mejlen kunde inte skickas: ' + e.message, 5000); }
+    btn.disabled = false; drawMails();
+  };
+}
 
 /* ── recensioner ── */
 async function drawReviews() {
@@ -614,7 +796,8 @@ function fillSettings() {
   $('#boxes').innerHTML = [...s.boxes].sort((a, b) => a.maxKg - b.maxKg).map(boxRow).join('');
   $('#g-sma').value = s.gramsPerPotato.sma; $('#g-ingen').value = s.gramsPerPotato.ingen; $('#g-stora').value = s.gramsPerPotato.stora;
   $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng; $('#s-info').value = s.deliveryInfo || '';
-  const cs = coSettings(s); $('#co-on').checked = !!cs.on; $('#co-radius').value = cs.radiusKm; $('#co-mode').value = cs.mode;
+  const cs = coSettings(s); $('#co-on').checked = !!cs.on; $('#co-radius').value = cs.radiusKm; $('#co-mode').value = cs.mode; $('#co-auto').checked = !!cs.autoInvite;
+  $('#m-url').value = s.mailEndpoint || ''; $('#m-key').value = localStorage.getItem(MAILKEY) || '';
   bindRm();
 }
 function distHelp() {
@@ -654,8 +837,10 @@ $('#save-settings').addEventListener('click', async () => {
     pricePerKg: +$('#s-price').value, minKg: +$('#s-min').value, maxKg: +$('#s-max').value, maxKm, rings, boxes, distanceMode: $('#s-dist').value,
     gramsPerPotato: { sma: +$('#g-sma').value, ingen: +$('#g-ingen').value, stora: +$('#g-stora').value },
     origin: { name: s.origin.name || 'Åseda', lat: +$('#o-lat').value, lng: +$('#o-lng').value }, deliveryInfo: $('#s-info').value.trim(),
-    coShip: { on: $('#co-on').checked, radiusKm: Math.max(0.1, +$('#co-radius').value || 3), mode: $('#co-mode').value === 'fagel' ? 'fagel' : 'bil' },
+    coShip: { on: $('#co-on').checked, radiusKm: Math.max(0.1, +$('#co-radius').value || 3), mode: $('#co-mode').value === 'fagel' ? 'fagel' : 'bil', autoInvite: $('#co-auto').checked },
+    mailEndpoint: $('#m-url').value.trim(),
   });
+  if ($('#m-key').value) localStorage.setItem(MAILKEY, $('#m-key').value); else localStorage.removeItem(MAILKEY);
   const btn = $('#save-settings');
   // Vid bilväg räknas zonerna ut en gång här och sparas, så att kunderna slipper vänta på kartan
   if (roadMode(s)) {

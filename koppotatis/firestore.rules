@@ -32,14 +32,38 @@ service cloud.firestore {
     // Den som har koden kan läsa gruppen (förnamn och ungefärlig position, ca 100 m).
     // Bara admin kan lista alla grupper. Kunden kan bara lägga till, ändra eller ta bort sig själv.
     function validMember(e) {
-      return e is map && e.keys().hasOnly(['n', 'p', 'a', 'at'])
+      return e is map && e.keys().hasOnly(['n', 's', 'p', 'a', 'at'])
         && e.n is string && e.n.size() <= 30
+        && (!('s' in e) || (e.s is string && e.s.size() <= 60))
         && e.p is string && e.p.size() <= 20
         && e.a is bool && e.at is string;
+    }
+    // Ett förslag där båda sagt ja, och som gäller den här gruppen och den här kunden
+    function doneInvite(gid, invId) {
+      let inv = get(/databases/$(database)/documents/coInvites/$(invId)).data;
+      return request.auth.uid in inv.uids && inv.target == gid && inv.declined == ''
+        && inv.acc.get(inv.uids[0], false) == true && inv.acc.get(inv.uids[1], false) == true;
+    }
+    function inviteUids(invId) { return get(/databases/$(database)/documents/coInvites/$(invId)).data.uids; }
+    function validMembers(m, uids) {
+      return (!(uids[0] in m) || validMember(m[uids[0]])) && (!(uids[1] in m) || validMember(m[uids[1]]));
     }
     match /coGroups/{gid} {
       allow get: if true;
       allow list: if isAdmin();
+      // Den som svarar sist på ett förslag får lägga in båda (lastInv = förslagets id)
+      allow create: if request.auth != null && gid.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['m', 'createdAt', 'lastInv'])
+        && doneInvite(gid, request.resource.data.lastInv)
+        && request.resource.data.m.keys().hasOnly(inviteUids(request.resource.data.lastInv))
+        && request.resource.data.m.keys().hasAll(inviteUids(request.resource.data.lastInv))
+        && validMembers(request.resource.data.m, inviteUids(request.resource.data.lastInv));
+      allow update: if request.auth != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m', 'lastInv'])
+        && doneInvite(gid, request.resource.data.lastInv)
+        && request.resource.data.m.diff(resource.data.m).affectedKeys().hasOnly(inviteUids(request.resource.data.lastInv))
+        && request.resource.data.m.keys().hasAll(inviteUids(request.resource.data.lastInv))
+        && validMembers(request.resource.data.m, inviteUids(request.resource.data.lastInv));
       allow create: if isAdmin() || (request.auth != null
         && gid.matches('^[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['m', 'createdAt'])
@@ -50,6 +74,23 @@ service cloud.firestore {
         && request.resource.data.m.diff(resource.data.m).affectedKeys().hasOnly([request.auth.uid])
         && (!(request.auth.uid in request.resource.data.m) || validMember(request.resource.data.m[request.auth.uid])));
       allow delete: if isAdmin() || (request.auth != null && resource.data.m.keys().hasOnly([request.auth.uid]));
+    }
+
+    // Samfraktsförslag mellan två kunder. Admin skapar dem, kunderna svarar för sig själva.
+    // Förnamn och gata (info) skrivs bara in av den som själv godkänner.
+    match /coInvites/{id} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid in resource.data.uids);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (request.auth != null && request.auth.uid in resource.data.uids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acc', 'info', 'declined'])
+        && request.resource.data.acc.diff(resource.data.acc).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.info.diff(resource.data.info).affectedKeys().hasOnly([request.auth.uid])
+        && (request.resource.data.declined == resource.data.declined || request.resource.data.declined == request.auth.uid)
+        && (!(request.auth.uid in request.resource.data.acc) || request.resource.data.acc[request.auth.uid] == true)
+        && (!(request.auth.uid in request.resource.data.info) || (
+          request.resource.data.info[request.auth.uid].keys().hasOnly(['n', 'st', 'p'])
+          && request.resource.data.info[request.auth.uid].n is string && request.resource.data.info[request.auth.uid].n.size() <= 30
+          && request.resource.data.info[request.auth.uid].st is string && request.resource.data.info[request.auth.uid].st.size() <= 60)));
     }
 
     // Egen receptbok
