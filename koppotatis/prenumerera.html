@@ -71,6 +71,7 @@
           <div class="field"><label for="postnr">Postnummer</label><input id="postnr" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" required></div>
           <div class="field"><label for="city">Ort</label><input id="city" type="text" autocomplete="address-level2" required></div>
           <div class="field" style="grid-column:1/-1"><label for="boxPlace">Var ska lådan stå? <small>T.ex. vid garaget eller på trappan</small></label><textarea id="boxPlace" required></textarea></div>
+          <div class="field" style="grid-column:1/-1"><label for="driverNote">Portkod eller annat vi bör veta <small>Frivilligt. T.ex. lös hund eller grind som ska stängas</small></label><input id="driverNote" type="text" maxlength="200"></div>
         </div>
         <p id="ship-info" class="small" style="margin-top:10px" aria-live="polite"></p>
         <div id="co-box" class="stack" hidden style="gap:6px;margin-top:14px;border-top:1px dashed var(--line);padding-top:14px">
@@ -254,7 +255,7 @@ onUser(async (u) => {
     $('#page-title').textContent = 'Ändra din potatislåda';
     $('#submit').textContent = 'Spara ändringar';
     if (!P.get('kg')) kgIn.value = range.value = existing.kg;
-    ['name', 'phone', 'street', 'postnr', 'city', 'boxPlace'].forEach((k) => { if (existing[k] != null) $('#' + k).value = existing[k]; });
+    ['name', 'phone', 'street', 'postnr', 'city', 'boxPlace', 'driverNote'].forEach((k) => { if (existing[k] != null) $('#' + k).value = existing[k]; });
     lastKg = kg(); picker.reset(existing.varieties, kg());
     if (!P.get('size')) $(`input[name=size][value=${existing.size || 'ingen'}]`).checked = true;
     const pm = $(`input[name=payment][value=${existing.payment || 'kort'}]`); if (pm) pm.checked = true;
@@ -297,7 +298,7 @@ $('#f').addEventListener('submit', async (e) => {
     await saveSub(user.uid, {
       name: $('#name').value.trim(), email: user.email, phone: $('#phone').value.trim(),
       street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
-      boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
+      boxPlace: $('#boxPlace').value.trim(), driverNote: $('#driverNote').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
       kg: k, size: size(), varieties: cleanVarieties(picker.value()), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
       shipping: sh.price, monthlyPrice: k * s.pricePerKg + (exGroup && members(exGroup).length > 1 ? shipNow() : sh.price), pricePerKg: s.pricePerKg,
       boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),

@@ -93,6 +93,7 @@
           <div class="price-row"><span>Betalsätt</span><span id="i-pay"></span></div>
           <div class="price-row"><span>Adress</span><span id="i-addr" style="text-align:right"></span></div>
           <div class="price-row"><span>Lådan står</span><span id="i-place" style="text-align:right"></span></div>
+          <div class="price-row" id="i-note-row"><span>Bra att veta</span><span id="i-note" style="text-align:right"></span></div>
           <div class="price-row"><span>Lådor</span><span id="i-box" style="text-align:right"></span></div>
           <div class="price-row"><span>Pant på lådan</span><span id="i-dep"></span></div>
           <span style="font-weight:700;margin-top:10px">Påminnelse dagen innan</span>
@@ -217,6 +218,7 @@ function drawSub() {
   $('#i-pay').textContent = PAYMENTS[sub.payment] || '–';
   $('#i-addr').innerHTML = `${esc(sub.street)}<br>${esc(sub.postnr)} ${esc(sub.city)}`;
   $('#i-place').textContent = sub.boxPlace || '–';
+  $('#i-note-row').hidden = !sub.driverNote; $('#i-note').textContent = sub.driverNote || '';
   $('#i-box').textContent = sub.boxes || boxText(boxesFor(sub.kg, s));
   $('#i-dep').textContent = sub.depositRefunded ? 'Återbetald' : kr(sub.deposit || 0);
   $('#remind').checked = sub.remind !== false;

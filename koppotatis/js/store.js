@@ -265,6 +265,7 @@ export function demoSeed(settings) { // 16 + 2 grannar
       uid, name: 'Testkund ' + (i + 1), email: 'testkund' + (i + 1) + '@exempel.se', phone: '070-000 00 ' + String(i).padStart(2, '0'),
       street: 'Testvägen ' + (i + 1), postnr: '360 ' + String(10 + i), city: orter[i % orter.length], lat, lng,
       boxPlace: ['Vid garaget', 'På trappan', 'Vid brevlådan', 'I förrådet, olåst'][i % 4],
+      driverNote: ['', 'Portkod 1234', '', 'Lös hund, stäng grinden', '', ''][i % 6],
       kg, size: sizes[i % 3], varieties: [{}, { kingedward: kg }, { rocket: kg }, { kingedward: Math.ceil(kg) / 2, queenanne: kg - Math.ceil(kg) / 2 }, { asterix: kg }, { queenanne: kg }][i % 6], payment: pays[i % 5], remind: i % 3 !== 0, remindSms: i % 2 === 0, status: i === 5 ? 'pausad' : 'aktiv', skip: [],
       createdAt: new Date(Date.now() - (n + 1) * 30 * 864e5).toISOString(),
       stats: { deliveredKg: kg * n, deliveries: n, paidDeliveries: n, firstDeliveryMs: n ? Date.now() - n * 30 * 864e5 : null }, history: [],
