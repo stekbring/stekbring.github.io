@@ -94,6 +94,37 @@ service cloud.firestore {
           && request.resource.data.info[request.auth.uid].st is string && request.resource.data.info[request.auth.uid].st.size() <= 60)));
     }
 
+    // Lager: stock/main (kg per sort) får alla läsa, så att butiken kan kontrollera mängden.
+    // stock/log (in- och utleveranser) är bara för admin.
+    match /stock/{id} {
+      allow read: if id == 'main' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Behov: kopia av varje kunds mängd och sorter (inga namn eller adresser), dokument-id = kundens uid.
+    // Butiken räknar ut vad som är ledigt från dessa. Kunden får bara skriva sin egen,
+    // och bara samma värden som står i prenumerationen.
+    match /demand/{uid} {
+      allow read: if true;
+      allow write: if isAdmin() || (isOwner(uid)
+        && request.resource.data.keys().hasOnly(['kg', 'v', 'a', 'at'])
+        && request.resource.data.kg == get(/databases/$(database)/documents/subscriptions/$(uid)).data.kg
+        && request.resource.data.v == get(/databases/$(database)/documents/subscriptions/$(uid)).data.get('varieties', {})
+        && request.resource.data.a == (get(/databases/$(database)/documents/subscriptions/$(uid)).data.get('status', 'aktiv') == 'aktiv'));
+    }
+
+    // Kölista när det är fullt. Vem som helst kan ställa sig i kö, bara admin kan läsa.
+    match /waitlist/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'postnr', 'kg', 'v', 'uid', 'at', 'contacted'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+        && request.resource.data.postnr is string && request.resource.data.postnr.size() <= 5
+        && request.resource.data.kg is number && request.resource.data.kg <= 200
+        && request.resource.data.v is map && request.resource.data.contacted == '';
+      allow read, update, delete: if isAdmin();
+    }
+
     // Admins egna anteckningar om kunder (dokument-id = kundens uid). Kunden kan inte läsa dem.
     match /adminNotes/{uid} {
       allow read, write: if isAdmin();

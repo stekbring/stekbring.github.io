@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="../koppotatis/css/style.css">
 <link rel="stylesheet" href="register.css">
+<link rel="stylesheet" href="lager.css">
 <style>
   .tab-panel{padding-top:22px}
   .round{border-left:10px solid var(--c)}
@@ -164,7 +165,7 @@
       <div class="stack" style="gap:4px"><span class="kicker">Admin</span><h1 style="font-size:clamp(32px,5vw,48px)">Potatiskontoret</h1></div>
       <div class="row no-print"><a class="btn" href="packlista.html">Packlista</a><button class="btn btn-green" id="drive-start">Börja utkörning</button><button class="btn" id="reload">Uppdatera</button></div>
     </div>
-    <div id="tiles" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"></div>
+    <div id="tiles" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"></div>
 
     <div class="tab-menu no-print">
       <button type="button" class="tab-menu-btn" aria-expanded="false" aria-controls="tab-menu-list"><span class="tab-menu-lbl">Visar</span><span class="tab-menu-cur">Prenumeranter</span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -175,6 +176,7 @@
       <button role="tab" data-tab="route" aria-selected="false">Utkörning & rutt</button>
       <button role="tab" data-tab="orders" aria-selected="false">Orderregister</button>
       <button role="tab" data-tab="customers" aria-selected="false">Kundregister</button>
+      <button role="tab" data-tab="stock" aria-selected="false">Lager</button>
       <button role="tab" data-tab="co" aria-selected="false">Samfrakt</button>
       <button role="tab" data-tab="reviews" aria-selected="false">Recensioner</button>
       <button role="tab" data-tab="settings" aria-selected="false">Inställningar</button>
@@ -260,6 +262,60 @@
       </div>
       <p id="cf-none" class="muted" hidden>Inga kunder matchar sökningen.</p>
       <button class="btn" id="cf-more" hidden></button>
+    </section>
+
+    <!-- LAGER: lager per sort, prognos till skörd, registrera, begränsning, kölista (lager.js) -->
+    <section id="tab-stock" class="tab-panel stack" hidden style="gap:16px">
+      <p id="lg-sum" class="small" style="margin:0"></p>
+      <div id="lg-warn"></div>
+      <div class="lg-list">
+        <div class="lg-head" aria-hidden="true"><span>Sort</span><span>I lager</span><span>Behov</span><span>Räcker</span><span>Ledigt för nya</span></div>
+        <div id="lg-rows"></div>
+      </div>
+      <p id="lg-stamp" class="small muted" style="margin:0"></p>
+      <div class="lg-forms">
+        <div class="card stack no-print" style="gap:12px">
+          <h2 style="font-size:24px">Registrera</h2>
+          <div class="seg" role="group" aria-label="Typ" id="lg-type"></div>
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))">
+            <div class="field"><label for="lg-sort">Sort</label><select id="lg-sort"></select></div>
+            <div class="field"><label for="lg-kg" id="lg-kg-lbl">Mängd (kg)</label><input id="lg-kg" type="number" min="0" step="0.5" inputmode="decimal"></div>
+            <div class="field" style="grid-column:1/-1"><label for="lg-note">Anteckning <small>(frivilligt, t.ex. var du köpte)</small></label><input id="lg-note" type="text" maxlength="200"></div>
+          </div>
+          <p id="lg-help" class="small muted" style="margin:0"></p>
+          <button class="btn btn-primary" id="lg-save" style="align-self:flex-start">Spara</button>
+        </div>
+        <div class="card stack no-print" style="gap:12px">
+          <h2 style="font-size:24px">Begränsning för nya kunder</h2>
+          <div class="choices lg-modes" role="radiogroup" aria-label="Begränsning">
+            <label class="choice"><input type="radio" name="lg-mode" value="lager"><span><strong>Efter lager</strong><span class="small">Ny prenumeration eller mer potatis går bara om lagret räcker till nästa skörd.</span></span></label>
+            <label class="choice"><input type="radio" name="lg-mode" value="egen"><span><strong>Egen gräns</strong><span class="small">Du bestämmer max kg i månaden och max antal kunder.</span></span></label>
+            <label class="choice"><input type="radio" name="lg-mode" value="ingen"><span><strong>Ingen gräns</strong><span class="small">Alla kan teckna. Lagret visas ändå här.</span></span></label>
+          </div>
+          <div class="lg-sub">
+            <div class="field"><label for="lg-harvest">Nästa skörd <small>(eller påfyllning)</small></label><input id="lg-harvest" type="date"></div>
+          </div>
+          <div class="lg-sub" id="lg-lager-f">
+            <div class="field"><label for="lg-margin">Säkerhetsmarginal <small>% av lagret som inte säljs</small></label><input id="lg-margin" type="number" min="0" max="90" step="1"></div>
+          </div>
+          <div class="lg-sub" id="lg-egen-f">
+            <div class="field"><label for="lg-total">Max totalt <small>kg/mån</small></label><input id="lg-total" type="number" min="0" step="0.5" placeholder="ingen gräns"></div>
+            <div class="field"><label for="lg-maxcust">Max antal kunder</label><input id="lg-maxcust" type="number" min="0" step="1" placeholder="ingen gräns"></div>
+            <div id="lg-persort" style="display:contents"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="lg-queue"><span>Kunden kan ställa sig i kö när det är fullt</span></label>
+          <p class="small muted" style="margin:0">Gränsen gäller när någon tecknar, ökar eller startar igen efter paus. Den som redan prenumererar påverkas inte, och mindre mängd går alltid.</p>
+          <button class="btn btn-primary" id="lg-save-limit" style="align-self:flex-start">Spara begränsning</button>
+        </div>
+      </div>
+      <div class="card stack" style="gap:8px">
+        <h2 style="font-size:24px">Kölista <span id="lg-qcount" class="small muted"></span></h2>
+        <div id="lg-queue-list"></div>
+      </div>
+      <div class="card stack" style="gap:8px">
+        <h2 style="font-size:24px">Senaste händelser</h2>
+        <div id="lg-log"></div>
+      </div>
     </section>
 
     <!-- SAMFRAKT -->
@@ -384,6 +440,9 @@ import { initDrive, startDrive, resumeDrive, savedDrive, clearDrive } from './ut
 import { ensureCustNos, roundOf, pantOf } from './packdata.js';
 import { initRegister, refreshRegister, drawOrders, drawCustomers, loadExtras } from './register.js';
 import { cleanVarieties } from '../koppotatis/js/varieties.js';
+import { initLager, refreshLager, drawLager, stockTile, getLocalStock, setLocalStock, mixWeights } from './lager.js';
+import { stockOutFor, applyOut, tracking } from '../koppotatis/js/stock.js';
+import { saveStock } from '../koppotatis/js/store.js';
 
 chrome('admin', '../koppotatis/');
 let s = await getSettings();
@@ -406,6 +465,7 @@ async function load() {
   invites = await listInvites().catch(() => []);
   drawTiles(); drawRows(); fillSettings(); drawDriveSaved();
   await refreshRegister();
+  await refreshLager(); drawTiles();
   if (coOn(s)) await coAuto();
   if (!$('#tab-co').hidden) drawCo();
   $('#ddate').value = s.nextDelivery || '';
@@ -416,12 +476,13 @@ $('#reload').addEventListener('click', load);
 /* ── flikar ── */
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  ['subs', 'route', 'orders', 'customers', 'co', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  ['subs', 'route', 'orders', 'customers', 'stock', 'co', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
   if (b.dataset.tab === 'orders') { drawOrders(); loadExtras().then(drawOrders); }
   if (b.dataset.tab === 'customers') { drawCustomers(); loadExtras().then(drawCustomers); }
   if (b.dataset.tab === 'route') drawRouteBase();
   if (b.dataset.tab === 'co') drawCo();
   if (b.dataset.tab === 'reviews') drawReviews();
+  if (b.dataset.tab === 'stock') drawLager();
 }));
 // Mobilmenyn speglar flikarna och klickar på samma flikknappar
 {
@@ -471,6 +532,7 @@ function drawTiles() {
     ['Pausade', subs.filter((x) => x.status === 'pausad').length],
     ['Pant att betala tillbaka', kr(refund)],
   ];
+  const lt = stockTile(); if (lt) tiles.push(lt);
   $('#tiles').innerHTML = tiles.map(([t, v]) => `<div class="stat"><span class="small">${t}</span><b>${v}</b></div>`).join('');
 }
 
@@ -546,6 +608,9 @@ async function deliver(x, via = 'knapp') {
   const snap = { sorts: cleanVarieties(x.varieties), size: x.size || 'ingen', boxes: boxText(boxesFor(x.kg, s)), kr: Math.round(x.kg * s.pricePerKg), ship: shipOf(x), pay: x.payment || '',
     first, pant: first ? pantOf(x, s) : 0, co: co.g ? x.coGroup : '', coN: co.n, via, addr: [x.street, [x.postnr, x.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') };
   if (r) Object.assign(snap, { round: r.round, stop: r.stop, rounds: r.of });
+  // Lagret: dra det som levereras (sparas på leveransen så att Ångra kan lägga tillbaka exakt samma)
+  const stock = getLocalStock();
+  if (tracking(stock)) { const out = stockOutFor(x, stock, mixWeights()); if (Object.keys(out).length) { snap.stockOut = out; setLocalStock(await saveStock(applyOut(stock, out, -1))); } }
   const history = [...(x.history || []), Object.assign({ date: new Date().toISOString(), kg: x.kg }, order ? { order } : {}, snap)];
   const entry = history[history.length - 1];
   await adminUpdateSub(x.uid, { stats, history, lastDelivery: entry.date });
@@ -563,6 +628,7 @@ async function undoDeliver(x, rec) {
   const lastDelivery = history.length ? history[history.length - 1].date : null;
   await adminUpdateSub(x.uid, { stats, history, lastDelivery });
   Object.assign(x, { stats, history, lastDelivery });
+  if (h.stockOut) setLocalStock(await saveStock(applyOut(getLocalStock(), h.stockOut, 1)));
 }
 async function act(a, uid) {
   const x = subs.find((y) => y.uid === uid); if (!x) return;
@@ -1129,11 +1195,12 @@ async function calcRoute() {
 }
 
 /* ── utkörningsläge (helskärm, en kund i taget) ── */
-initDrive({ getSubs: () => subs, getSettings: () => s, deliver: (x) => deliver(x, 'utkorning'), undo: undoDeliver, onClose: () => { drawTiles(); drawRows(); drawDriveSaved(); } });
+initDrive({ getSubs: () => subs, getSettings: () => s, deliver: (x) => deliver(x, 'utkorning'), undo: undoDeliver, onClose: () => { drawTiles(); drawRows(); drawDriveSaved(); if (!$('#tab-stock').hidden) drawLager(); } });
 
 /* ── Orderregister och Kundregister (register.js) ── */
 initRegister({ getSubs: () => subs, getSettings: () => s, priceOf, shipOf, fullShip, coOf, groups: () => groups, invites: () => invites,
   update: adminUpdateSub, onChange: () => { drawTiles(); drawRows(); }, showTab: (t) => $(`[data-tab="${t}"]`).click() });
+initLager({ getSubs: () => subs, getSettings: () => s, saveStockSettings: async (st) => { s.stock = st; await saveSettings(s); }, onChange: () => drawTiles() });
 function drawDriveSaved() {
   const sv = savedDrive();
   $('#drive-start').textContent = sv ? `Fortsätt utkörning (${sv.done}/${sv.total})` : 'Börja utkörning';

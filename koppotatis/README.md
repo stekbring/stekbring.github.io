@@ -78,6 +78,14 @@ Vill ni automatisera senare: Firebase-tillägget *Trigger Email* (kräver Blaze)
   Båda svarar ja eller nej på sitt potatiskonto. Gruppen bildas när båda sagt ja. Först då ser de varandras förnamn och gata.
 * Avståndet kontrolleras i kundens webbläsare. Reglerna gör att en kund bara kan ändra sig själv i en grupp, men inte kontrollera avståndet. Därför finns knappen *Kontrollera avstånd* i admin.
 
+## Lager och gräns för nya kunder
+Adminfliken **Lager**: lager i kg per sort, behov per månad från aktiva prenumerationer och hur länge lagret räcker till nästa skörd.
+- **Registrera**: skörd/inleverans, köpt, svinn eller inventering (sätter lagret till det du räknat). Allt hamnar under Senaste händelser.
+- **Leveranser** drar från lagret automatiskt. Valda sorter dras exakt, blandade sorter tas från det som blir över. Ångra i utkörningsläget lägger tillbaka.
+- **Begränsning**: Efter lager (nytt eller mer går bara om lagret räcker till skörd, minus säkerhetsmarginalen), Egen gräns (max kg/mån, max antal kunder, max per sort) eller Ingen gräns.
+- Gränsen kontrolleras när någon tecknar, ökar eller startar igen efter paus. Mindre mängd går alltid. Den som inte får plats kan ställa sig i **kölistan**, som syns i fliken Lager.
+- Firestore: `stock/main` (lagret, alla får läsa), `stock/log`, `demand/{uid}` (kg och sorter per kund, utan namn) och `waitlist/{id}`. Kontrollen görs i kundens webbläsare, så den stoppar vanliga kunder men är ingen spärr i databasen. Publicera om `firestore.rules` när Firebase kopplas.
+
 ## Mejl
 
 Sajten kan inte skicka mejl själv. Under **Admin → Samfrakt → Mejl att skicka** visas färdiga mejl (förslag om samfrakt och "Nu delar ni frakten") som du läser igenom.

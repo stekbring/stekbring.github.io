@@ -1,0 +1,52 @@
+/* Fliken Lager (lager.js). Inget sidscroll: rader på dator, kort på mobil. */
+.lg-warn{margin:0;padding:10px 14px;border:2px solid #B5644F;background:#F1D3C9;color:#6A1E12;border-radius:8px;font-size:15px}
+#lg-warn{display:flex;flex-direction:column;gap:8px}
+#lg-warn:empty{display:none}
+.lg-list{border:2px solid var(--ink);border-radius:8px;background:var(--paper);overflow:hidden}
+.lg-row,.lg-head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1.6fr) minmax(0,.9fr);gap:6px 16px;padding:12px 14px;align-items:start}
+.lg-head{background:var(--hay);border-bottom:1px solid #D2C29C;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding-top:9px;padding-bottom:9px}
+.lg-row{border-bottom:1px solid #D2C29C;font-size:14px;line-height:1.4}
+.lg-row:last-child{border-bottom:0}
+.lg-row>div{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.lg-row .badge{align-self:flex-start}
+.lg-c1 strong{font-size:16px}
+.lg-big{font-family:var(--display);font-size:20px;line-height:1.1}
+.lg-total{background:#EFE6CF}
+.lg-lbl{display:none;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--red);font-weight:700}
+.lg-bar{display:block;height:8px;border-radius:4px;background:#E3DCCB;border:1px solid #9A8E78;overflow:hidden;max-width:220px}
+.lg-bar i{display:block;height:100%;background:var(--green)}
+.lg-bar.lg-short i{background:var(--red)}
+.lg-forms{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));align-items:start}
+.lg-forms .card{padding:22px}
+#lg-type{width:100%}
+#lg-type button{flex:1 1 auto}
+.lg-sub{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));border-top:1px dashed var(--line);padding-top:12px}
+.lg-sub[hidden]{display:none}
+.lg-log-row{display:grid;grid-template-columns:62px minmax(0,1fr) auto auto;gap:4px 12px;padding:7px 0;border-bottom:1px dashed var(--line);align-items:baseline;font-size:14px}
+.lg-log-row:last-child{border-bottom:0}
+.lg-log-n{font-weight:700;white-space:nowrap}
+.lg-q{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,.9fr) auto;gap:6px 16px;padding:12px 0;border-bottom:1px dashed var(--line);align-items:start;font-size:14px}
+.lg-q:last-child{border-bottom:0}
+.lg-q>div{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.lg-q .badge{align-self:flex-start}
+.lg-q-btns{flex-direction:row!important;gap:6px!important;flex-wrap:wrap}
+@media (max-width:900px){
+  .lg-head{display:none}
+  .lg-lbl{display:block}
+  .lg-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px}
+  .lg-c1,.lg-c4{grid-column:1/-1}
+  .lg-q{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .lg-q>div:first-child,.lg-q-btns{grid-column:1/-1}
+}
+@media (max-width:640px){
+  .lg-list{border:0;background:none;overflow:visible}
+  #lg-rows{display:flex;flex-direction:column;gap:10px}
+  .lg-row{border:2px solid var(--ink);border-radius:10px;background:var(--paper)}
+  .lg-row:last-child{border-bottom:2px solid var(--ink)}
+  .lg-row.lg-total{background:#EFE6CF}
+  .lg-log-row{grid-template-columns:52px minmax(0,1fr) auto}
+  .lg-log-row>span:last-child{grid-column:2/-1;text-align:right}
+}
+#lg-harvest{font-family:var(--body);font-size:16px;min-height:46px;padding:10px 12px;border:2px solid var(--ink);border-radius:6px;background:#FBF6E8;color:var(--ink);width:100%}
+#lg-type{display:grid;grid-template-columns:repeat(4,auto)}
+@media (max-width:520px){#lg-type{grid-template-columns:1fr 1fr}.lg-sub{grid-template-columns:1fr 1fr}.lg-modes{gap:10px}}

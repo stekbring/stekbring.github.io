@@ -76,6 +76,7 @@
             <span style="font-weight:700">Sorter</span>
             <div id="varieties"></div>
           </div>
+          <div id="limit" class="limit-box" hidden aria-live="polite" style="margin-top:0"></div>
           <div class="row">
             <button class="btn btn-primary" id="save-kg" disabled>Spara ändringar</button>
             <span id="new-price" class="small"></span>
@@ -154,7 +155,8 @@
 </main>
 
 <script type="module">
-import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO } from './js/store.js';
+import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO, getStock, listDemand, addQueue } from './js/store.js';
+import { limitOn, checkOrder, drawLimitBox } from './js/stock.js';
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate, orderNo } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
 import { varietyPicker, cleanVarieties } from './js/varieties.js';
@@ -203,6 +205,15 @@ onUser(async (u) => {
   if (invs.joined.length) toast('Nu delar du frakten med en granne', 4000);
   if (location.hash === '#co' && !$('#co').hidden) $('#co').scrollIntoView({ behavior: 'smooth' });
 });
+
+/* ── lager och gräns ── */
+// Kontrollerar mer potatis eller omstart mot lagret/gränsen. prev = null betyder att allt räknas som nytt (omstart).
+async function limitCheck(req, prev, fresh) {
+  if (!limitOn(s)) return null;
+  if (fresh || !limitCheck.data) { try { const [st, d] = await Promise.all([getStock(), listDemand()]); limitCheck.data = { st, d }; } catch { return null; } }
+  return checkOrder(s, limitCheck.data.st, limitCheck.data.d, user.uid, req, prev);
+}
+const showLimit = (res) => drawLimitBox($('#limit'), res, s, { addQueue, uid: () => user?.uid, prefill: () => ({ name: sub?.name || user?.name || '', email: user?.email || '', phone: sub?.phone || '', postnr: sub?.postnr || '' }) });
 
 /* ── prenumeration ── */
 function shippingOf(x) { return myShipping(x, s, cog).price; }
@@ -333,6 +344,11 @@ function drawKg() {
   const vChanged = JSON.stringify(Object.entries(vNow).sort()) !== JSON.stringify(Object.entries(vOld).sort());
   const changed = newKg !== sub.kg || newSize !== (sub.size || 'ingen') || vChanged;
   $('#save-kg').disabled = !changed;
+  // Mer potatis eller ny sort: kontrollera mot lagret/gränsen (pausade kontrolleras när de startar igen)
+  const seq = (drawKg.seq = (drawKg.seq || 0) + 1);
+  if (changed && (sub.status || 'aktiv') === 'aktiv') {
+    limitCheck({ kg: newKg, varieties: vNow }, sub).then((res) => { if (seq !== drawKg.seq) return; showLimit(res); if (res && !res.ok) $('#save-kg').disabled = true; });
+  } else showLimit(null);
   $('#new-price').textContent = changed && newKg !== sub.kg ? `Nytt pris: ${kr(newKg * s.pricePerKg + shippingOf(sub))}/mån` : '';
 }
 $$('[data-step]').forEach((b) => b.addEventListener('click', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, newKg + +b.dataset.step)); $('#kg').value = newKg; picker.set(newKg); drawKg(); }));
@@ -346,13 +362,24 @@ async function patch(p, msg) {
   if ('status' in p) { await syncMember(sub); cog = await myGroup(sub); }
   drawSub(); if (msg) toast(msg);
 }
-$('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, varieties: cleanVarieties(picker.value()), boxes: boxText(boxesFor(newKg, s)) }, 'Sparat. Gäller från nästa leverans.'));
+$('#save-kg').addEventListener('click', async () => {
+  const req = { kg: newKg, varieties: cleanVarieties(picker.value()) };
+  if ((sub.status || 'aktiv') === 'aktiv') { const res = await limitCheck(req, sub, true); showLimit(res); if (res && !res.ok) { $('#save-kg').disabled = true; return; } }
+  patch({ kg: newKg, size: newSize, varieties: req.varieties, boxes: boxText(boxesFor(newKg, s)) }, 'Sparat. Gäller från nästa leverans.');
+});
 $('#skip').addEventListener('click', () => {
   const dm = deliveryMonth(s), list = new Set(sub.skip || []);
   list.has(dm) ? list.delete(dm) : list.add(dm);
   patch({ skip: [...list] }, list.has(dm) ? `Vi hoppar över ${monthName(dm)}` : 'Leveransen är tillbaka');
 });
-$('#pause').addEventListener('click', () => patch({ status: sub.status === 'aktiv' ? 'pausad' : 'aktiv' }, sub.status === 'aktiv' ? 'Pausad. Inga leveranser eller dragningar.' : 'Prenumerationen är igång igen'));
+$('#pause').addEventListener('click', async () => {
+  if ((sub.status || 'aktiv') !== 'aktiv') { // starta igen: räknas som ny mängd mot lagret/gränsen
+    const res = await limitCheck({ kg: sub.kg, varieties: sub.varieties }, null, true);
+    showLimit(res);
+    if (res && !res.ok) { toast('Det finns inte potatis till att starta igen just nu'); $('#limit').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  }
+  patch({ status: sub.status === 'aktiv' ? 'pausad' : 'aktiv' }, sub.status === 'aktiv' ? 'Pausad. Inga leveranser eller dragningar.' : 'Prenumerationen är igång igen');
+});
 $('#remind').addEventListener('change', (e) => patch({ remind: e.target.checked }, e.target.checked ? 'Du får mejl dagen innan' : 'Inga mejlpåminnelser'));
 $('#remindSms').addEventListener('change', (e) => patch({ remindSms: e.target.checked }, e.target.checked ? 'Du får SMS dagen innan' : 'Inga SMS-påminnelser'));
 $('#cancel').addEventListener('click', () => {

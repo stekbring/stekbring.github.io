@@ -121,6 +121,7 @@ export async function saveSub(uid, data) {
   if (DEMO) { const d = ddb(); d.subs[uid] = Object.assign({ stats: { deliveredKg: 0, deliveries: 0 }, history: [] }, d.subs[uid] || {}, clean, { uid }); dsave(d); return; }
   const { fs, D } = await initFb();
   await fs.setDoc(fs.doc(D, 'subscriptions', uid), Object.assign(clean, { uid }), { merge: true });
+  if (['kg', 'varieties', 'status'].some((k) => k in clean)) await mirrorDemand(uid).catch(() => {});
 }
 // Admin: alla prenumerationer
 export async function listSubs() {
@@ -134,11 +135,103 @@ export async function adminUpdateSub(uid, patch) {
   if (DEMO) { const d = ddb(); d.subs[uid] = Object.assign(d.subs[uid] || {}, patch); dsave(d); return; }
   const { fs, D } = await initFb();
   await fs.setDoc(fs.doc(D, 'subscriptions', uid), patch, { merge: true });
+  if (['kg', 'varieties', 'status'].some((k) => k in patch)) await mirrorDemand(uid).catch(() => {});
 }
 export async function adminDeleteSub(uid) {
   if (DEMO) { const d = ddb(); delete d.subs[uid]; dsave(d); return; }
   const { fs, D } = await initFb();
   await fs.deleteDoc(fs.doc(D, 'subscriptions', uid));
+  await fs.deleteDoc(fs.doc(D, 'demand', uid)).catch(() => {});
+}
+
+/* ───────── lager och behov ─────────
+   stock/main: { kg: { sort: kg }, updatedAt } – alla får läsa, bara admin ändrar.
+   stock/log: { entries: [{ at, type, sort, kg, after, note }] } – bara admin.
+   demand/{uid}: { kg, v, a, at } – kopia av kundens mängd och sorter (inga namn eller adresser),
+   så att butiken kan räkna ut vad som är ledigt. I demoläget räknas det direkt från prenumerationerna. */
+const demandDoc = (x) => {
+  const v = {}; Object.entries(x.varieties || {}).forEach(([k, n]) => { if (+n > 0) v[k] = +n; });
+  return { kg: +x.kg || 0, v, a: (x.status || 'aktiv') === 'aktiv', at: new Date().toISOString() };
+};
+async function mirrorDemand(uid) {
+  const { fs, D } = await initFb();
+  const s = await fs.getDoc(fs.doc(D, 'subscriptions', uid));
+  if (!s.exists()) { await fs.deleteDoc(fs.doc(D, 'demand', uid)); return; }
+  await fs.setDoc(fs.doc(D, 'demand', uid), demandDoc(s.data()));
+}
+export async function listDemand() {
+  if (DEMO) return Object.values(ddb().subs).map((x) => Object.assign({ uid: x.uid }, demandDoc(x)));
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'demand'));
+  return q.docs.map((x) => Object.assign({ uid: x.id }, x.data()));
+}
+// Admin: ser till att kopiorna stämmer med prenumerationerna (t.ex. efter att kopplingen till Firebase gjorts)
+export async function syncAllDemand(subs) {
+  if (DEMO) return 0;
+  const { fs, D } = await initFb();
+  const have = Object.fromEntries((await listDemand()).map((d) => [d.uid, d]));
+  let n = 0;
+  for (const x of subs) {
+    const want = demandDoc(x), cur = have[x.uid];
+    if (!cur || cur.kg !== want.kg || cur.a !== want.a || JSON.stringify(Object.entries(cur.v || {}).sort()) !== JSON.stringify(Object.entries(want.v).sort())) { await fs.setDoc(fs.doc(D, 'demand', x.uid), want); n++; }
+    delete have[x.uid];
+  }
+  for (const uid of Object.keys(have)) { await fs.deleteDoc(fs.doc(D, 'demand', uid)); n++; }
+  return n;
+}
+export async function getStock() {
+  if (DEMO) return clone(ddb().stock || { kg: {} });
+  const { fs, D } = await initFb();
+  try { const s = await fs.getDoc(fs.doc(D, 'stock', 'main')); return s.exists() ? Object.assign({ kg: {} }, s.data()) : { kg: {} }; }
+  catch { return { kg: {} }; }
+}
+export async function saveStock(stock) {
+  const doc = { kg: stock.kg || {}, updatedAt: new Date().toISOString() };
+  if (DEMO) { const d = ddb(); d.stock = doc; dsave(d); return doc; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'stock', 'main'), doc);
+  return doc;
+}
+export async function getStockLog() {
+  if (DEMO) return clone(ddb().stockLog || []);
+  const { fs, D } = await initFb();
+  const s = await fs.getDoc(fs.doc(D, 'stock', 'log'));
+  return s.exists() ? s.data().entries || [] : [];
+}
+// Lägger till rader i loggen (nyast först, högst 400 rader sparas)
+export async function addStockLog(rows) {
+  const list = [...rows, ...(await getStockLog())].slice(0, 400);
+  if (DEMO) { const d = ddb(); d.stockLog = list; dsave(d); return list; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'stock', 'log'), { entries: list });
+  return list;
+}
+
+/* ───────── kölista ─────────
+   waitlist/{id}: { name, email, phone, postnr, kg, v, uid, at, contacted }
+   Vem som helst kan ställa sig i kö. Bara admin kan läsa och ta bort. */
+export async function addQueue(e) {
+  const doc = { name: String(e.name || '').slice(0, 80), email: String(e.email || '').slice(0, 120), phone: String(e.phone || '').slice(0, 30), postnr: String(e.postnr || '').slice(0, 5),
+    kg: +e.kg || 0, v: e.v || {}, uid: e.uid || '', at: new Date().toISOString(), contacted: '' };
+  if (DEMO) { const d = ddb(); d.waitlist = d.waitlist || {}; d.waitlist['q-' + Date.now().toString(36)] = doc; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.addDoc(fs.collection(D, 'waitlist'), doc);
+}
+export async function listQueue() {
+  if (DEMO) return Object.entries(ddb().waitlist || {}).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => a.at.localeCompare(b.at));
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'waitlist'));
+  return q.docs.map((x) => Object.assign({ id: x.id }, x.data())).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
+}
+export async function updateQueue(id, patch) {
+  if (DEMO) { const d = ddb(); if (d.waitlist && d.waitlist[id]) Object.assign(d.waitlist[id], patch); dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'waitlist', id), patch, { merge: true });
+}
+export async function deleteQueue(id) {
+  if (DEMO) { const d = ddb(); if (d.waitlist) delete d.waitlist[id]; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.deleteDoc(fs.doc(D, 'waitlist', id));
 }
 
 /* ───────── samfrakt ─────────
@@ -392,6 +485,15 @@ export function demoSeed(settings) { // 16 + 2 grannar
       d.recipeReviews[rid + '__' + x.uid] = { recipeId: rid, uid: x.uid, firstName: 'Testkund', stars: [5, 4, 3, 5, 4][(i + j) % 5], text: j === 0 ? 'Blev riktigt bra.' : '', createdAt: at, updatedAt: at };
     });
   });
+  // Påhittat lager och en person i kö, så att fliken Lager har något att visa
+  if (!d.stock || !Object.keys(d.stock.kg || {}).length) {
+    d.stock = { kg: { kingedward: 420, queenanne: 260, asterix: 180, rocket: 45 }, updatedAt: new Date().toISOString() };
+    d.stockLog = [{ at: new Date().toISOString(), type: 'inv', sort: 'kingedward', kg: 420, after: 420, note: 'Demo: inräknat lager' },
+      { at: new Date().toISOString(), type: 'inv', sort: 'queenanne', kg: 260, after: 260, note: 'Demo' }, { at: new Date().toISOString(), type: 'inv', sort: 'asterix', kg: 180, after: 180, note: 'Demo' },
+      { at: new Date().toISOString(), type: 'inv', sort: 'rocket', kg: 45, after: 45, note: 'Demo' }];
+  }
+  d.waitlist = d.waitlist || {};
+  if (!Object.keys(d.waitlist).length) d.waitlist['q-demo'] = { name: 'Kö Kundsson', email: 'ko@exempel.se', phone: '', postnr: '36030', kg: 5, v: { rocket: 5 }, uid: '', at: new Date().toISOString(), contacted: '' };
   dsave(d);
 }
 export function demoReset() { localStorage.removeItem(KEY); emit(); }

@@ -49,6 +49,8 @@
         <div class="step-title"><span class="num">2</span><h2 style="font-size:26px">Vilka sorter?</h2></div>
         <p style="margin-bottom:14px">Välj en sort eller flera och fördela kilona. Väljer du ingen får du en blandning.</p>
         <div id="varieties"></div>
+        <p id="full-sorts" class="small muted" hidden style="margin-top:10px"></p>
+        <div id="limit" class="limit-box" hidden aria-live="polite"></div>
       </section>
 
       <!-- 3 storlek -->
@@ -132,7 +134,8 @@
 </main>
 
 <script type="module">
-import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup } from './js/store.js';
+import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup, getStock, listDemand, addQueue } from './js/store.js';
+import { limitOn, checkOrder, fullSorts, drawLimitBox } from './js/stock.js';
 import { varietyPicker, cleanVarieties, varietyText } from './js/varieties.js';
 import { coOn, cleanCode, validCode, nearestMember, shareOf, activeCount, radiusText, shareWord, joinGroup, myGroup, syncMember, members, groupBase, cap } from './js/coship.js';
 import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
@@ -151,6 +154,21 @@ if (P.get('pnr')) $('#postnr').value = P.get('pnr');
 if (['sma', 'stora', 'ingen'].includes(P.get('size'))) $(`input[name=size][value=${P.get('size')}]`).checked = true;
 $('#s-delivery').textContent = s.deliveryInfo;
 
+// Lager och gräns: hämtas när sidan öppnas och igen precis innan man sparar
+let stock = null, demand = [], lim = null;
+async function loadLimit() { if (!limitOn(s)) return; try { [stock, demand] = await Promise.all([getStock(), listDemand()]); } catch { stock = null; } }
+const limitReady = loadLimit();
+function checkLimit() {
+  // Pausade som bara ändrar adress påverkar inte lagret (kontrollen görs när de startar igen)
+  if (!limitOn(s) || !stock || (existing && existing.status === 'pausad')) { lim = null; drawLimitBox($('#limit'), null, s); $('#full-sorts').hidden = true; return true; }
+  lim = checkOrder(s, stock, demand, user?.uid, { kg: kg(), varieties: picker.value() }, existing && existing.status !== 'uppsagd' ? existing : null);
+  const full = fullSorts(lim.cap);
+  $('#full-sorts').hidden = !full.length || !lim.ok;
+  $('#full-sorts').textContent = 'Fullbokat just nu: ' + full.join(', ') + '.';
+  drawLimitBox($('#limit'), lim, s, { addQueue, uid: () => user?.uid,
+    prefill: () => ({ name: $('#name').value.trim() || user?.name || '', email: user?.email || $('#email').value.trim(), phone: $('#phone').value.trim(), postnr: cleanPostnr($('#postnr').value) }) });
+  return lim.ok;
+}
 const picker = varietyPicker($('#varieties'), { total: +kgIn.value, value: P.get('sort') ? { [P.get('sort')]: 1 } : {}, onChange: render });
 let lastKg = null;
 const size = () => $('input[name=size]:checked').value;
@@ -176,6 +194,7 @@ function render() {
     $('#s-total').textContent = kr(k * s.pricePerKg) + ' + frakt';
     $('#consent-sum').textContent = kr(k * s.pricePerKg) + ' + frakt';
   }
+  checkLimit();
 }
 $$('[data-step]').forEach((b) => b.addEventListener('click', () => { kgIn.value = range.value = Math.max(s.minKg, Math.min(s.maxKg, kg() + +b.dataset.step)); render(); }));
 kgIn.addEventListener('input', () => { range.value = kgIn.value; render(); });
@@ -291,6 +310,8 @@ $('#f').addEventListener('submit', async (e) => {
   if (!user && (!$('#email').value.trim() || $('#pw').value.length < 6)) { err.textContent = 'Ange e-post och ett lösenord på minst 6 tecken.'; return; }
   const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Sparar…';
   try {
+    await limitReady; await loadLimit(); // senaste läget, ifall någon annan just tecknat
+    if (!checkLimit()) { $('#limit').scrollIntoView({ behavior: 'smooth', block: 'center' }); throw new Error('Det finns inte så mycket potatis just nu. Se förslagen under Vilka sorter.'); }
     const sh = await checkAddress();
     if (!sh) throw new Error('Adressen hittades inte. Kontrollera gatuadress, postnummer och ort.');
     if (!sh.inside) throw new Error(`Adressen ligger utanför vårt område (max ${s.maxKm / 10} mil från Åseda).`);
@@ -321,6 +342,7 @@ $('#f').addEventListener('submit', async (e) => {
   }
 });
 render();
+limitReady.then(render);
 </script>
 </body>
 </html>

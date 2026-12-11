@@ -223,3 +223,11 @@ dialog .dlg-body{padding:24px;display:flex;flex-direction:column;gap:14px;max-he
 .variety-sum{margin-top:10px}
 .var-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .var-chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#E9D7B0;border:1px solid var(--line);color:var(--ink)}
+/* Besked när lagret eller gränsen inte räcker (stock.js) */
+.limit-box{margin-top:14px;padding:14px 16px;border:2px solid #B5644F;background:#F6E2D6;border-radius:8px;display:flex;flex-direction:column;gap:8px}
+.limit-box[hidden]{display:none}
+.limit-box p{margin:0}
+.limit-box .lim-title{font-size:17px;color:#6A1E12}
+.limit-box .btn{align-self:flex-start}
+.limit-box .lim-q{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:10px}
+.limit-box .lim-q[hidden]{display:none}
