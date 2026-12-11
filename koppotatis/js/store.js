@@ -262,6 +262,23 @@ export async function saveUserDoc(uid, data) {
   await fs.setDoc(fs.doc(D, 'users', uid), data);
 }
 
+/* ───────── adminanteckningar ───────── */
+// adminNotes/{uid}: Olles egna anteckningar om en kund. Bara admin kan läsa och skriva (kunden ser dem inte).
+export async function listAdminNotes() {
+  if (DEMO) return Object.assign({}, ddb().adminNotes || {});
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'adminNotes'));
+  return Object.fromEntries(q.docs.map((x) => [x.id, x.data()]));
+}
+export async function saveAdminNote(uid, text) {
+  const doc = { text: String(text || '').slice(0, 5000), updatedAt: new Date().toISOString() };
+  if (DEMO) { const d = ddb(); d.adminNotes = d.adminNotes || {}; if (doc.text) d.adminNotes[uid] = doc; else delete d.adminNotes[uid]; dsave(d); return doc; }
+  const { fs, D } = await initFb();
+  if (doc.text) await fs.setDoc(fs.doc(D, 'adminNotes', uid), doc);
+  else await fs.deleteDoc(fs.doc(D, 'adminNotes', uid));
+  return doc;
+}
+
 /* ───────── recensioner ───────── */
 // reviews/{uid}: en recension av prenumerationen per kund.
 // recipeReviews/{receptId}__{uid}: en recension per recept och konto.
@@ -316,6 +333,17 @@ export function demoSeed(settings) { // 16 + 2 grannar
   const orter = ['Lenhovda', 'Alstermo', 'Fröseke', 'Älghult', 'Norrhult', 'Klavreström', 'Nybro', 'Växjö', 'Vetlanda', 'Lessebo', 'Emmaboda', 'Kosta', 'Hultsfred', 'Eriksmåla', 'Braås', 'Rydaholm'];
   const sizes = ['sma', 'ingen', 'stora'];
   const pays = ['kort', 'kort', 'swish', 'swish', 'autogiro'];
+  let custNo = Math.max(100, ...Object.values(d.subs).map((x) => +x.custNo || 0));
+  const boxFor = (kg) => { const b = [...settings.boxes].sort((a, c) => a.maxKg - c.maxKg); const out = []; let r = kg; const big = b[b.length - 1]; while (r > big.maxKg + 1e-9) { out.push(big.name); r -= big.maxKg; } out.push((b.find((x) => x.maxKg >= r - 1e-9) || big).name); const c = {}; out.forEach((n) => { c[n] = (c[n] || 0) + 1; }); return Object.entries(c).map(([n, k]) => (k > 1 ? k + ' × ' : '') + n).join(' + '); };
+  const shipFor = (km) => ([...settings.rings].sort((a, b) => a.toKm - b.toKm).find((r) => km <= r.toKm) || settings.rings[settings.rings.length - 1]).price;
+  // Påhittad leveranshistorik med ordernummer, så att Orderregistret har något att visa. Senaste leveransen är ibland obetald.
+  const fakeHistory = (x, n, km, unpaidLast) => Array.from({ length: n }, (_, k) => {
+    const dt = new Date(); dt.setMonth(dt.getMonth() - (n - k), 2); dt.setHours(9 + (k % 6), 15 + k * 7 % 40, 0, 0);
+    const m = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+    return { date: dt.toISOString(), kg: x.kg, order: m.slice(2, 4) + m.slice(5, 7) + '-' + x.custNo, paid: !(unpaidLast && k === n - 1), sorts: x.varieties, size: x.size, boxes: boxFor(x.kg),
+      kr: Math.round(x.kg * settings.pricePerKg), ship: shipFor(km), pay: x.payment, first: k === 0, pant: k === 0 ? x.deposit : 0, co: '', coN: 1, via: 'demo',
+      addr: x.street + ', ' + x.postnr + ' ' + x.city, round: 1 + (x.custNo % 2), stop: 1 + (x.custNo * 3 + k) % 8, rounds: 2 };
+  });
   for (let i = 0; i < 16; i++) {
     const ang = Math.random() * Math.PI * 2, km = 4 + Math.random() * 85;
     const lat = o.lat + (km / 111) * Math.sin(ang), lng = o.lng + (km / (111 * Math.cos(o.lat * Math.PI / 180))) * Math.cos(ang);
@@ -330,7 +358,12 @@ export function demoSeed(settings) { // 16 + 2 grannar
       kg, size: sizes[i % 3], varieties: [{}, { kingedward: kg }, { rocket: kg }, { kingedward: Math.ceil(kg) / 2, queenanne: kg - Math.ceil(kg) / 2 }, { asterix: kg }, { queenanne: kg }][i % 6], payment: pays[i % 5], remind: i % 3 !== 0, remindSms: i % 2 === 0, status: i === 5 ? 'pausad' : 'aktiv', skip: [],
       createdAt: new Date(Date.now() - (n + 1) * 30 * 864e5).toISOString(),
       stats: { deliveredKg: kg * n, deliveries: n, paidDeliveries: n, firstDeliveryMs: n ? Date.now() - n * 30 * 864e5 : null }, history: [],
+      custNo: ++custNo, km: Math.round(km * 10) / 10,
     };
+    const x = d.subs[uid], unpaid = n > 0 && i % 4 === 1;
+    x.deposit = [...settings.boxes].sort((a, c) => a.maxKg - c.maxKg).find((b) => b.maxKg >= kg)?.price ?? 199;
+    x.history = fakeHistory(x, n, km, unpaid);
+    if (n) { x.lastDelivery = x.history[n - 1].date; x.stats.paidDeliveries = n - (unpaid ? 1 : 0); }
   }
   // Två grannar nära Testkund 1 som delar frakt med varandra (grupp GRANNE)
   const t0 = d.subs['test-0'], gm = {};
@@ -339,7 +372,8 @@ export function demoSeed(settings) { // 16 + 2 grannar
     if (i) {
       d.subs[uid] = Object.assign(clone(t0), {
         uid, name: 'Testkund ' + (i + 1), email: 'testkund' + (i + 1) + '@exempel.se', phone: '070-000 00 ' + i, street: 'Testvägen ' + (i + 1),
-        lat: t0.lat + 0.006 * j, lng: t0.lng + 0.008 * j, kg: 5, stats: { deliveredKg: 0, deliveries: 0, paidDeliveries: 0, firstDeliveryMs: null }, history: [],
+        lat: t0.lat + 0.006 * j, lng: t0.lng + 0.008 * j, kg: 5, stats: { deliveredKg: 0, deliveries: 0, paidDeliveries: 0, firstDeliveryMs: null }, history: [], lastDelivery: null,
+        custNo: ++custNo,
       });
     }
     const x = d.subs[uid];

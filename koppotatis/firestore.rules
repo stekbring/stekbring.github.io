@@ -94,6 +94,11 @@ service cloud.firestore {
           && request.resource.data.info[request.auth.uid].st is string && request.resource.data.info[request.auth.uid].st.size() <= 60)));
     }
 
+    // Admins egna anteckningar om kunder (dokument-id = kundens uid). Kunden kan inte läsa dem.
+    match /adminNotes/{uid} {
+      allow read, write: if isAdmin();
+    }
+
     // Egen receptbok
     match /users/{uid} {
       allow read, write: if isOwner(uid);

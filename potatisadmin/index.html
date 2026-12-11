@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="../koppotatis/css/style.css">
+<link rel="stylesheet" href="register.css">
 <style>
   .tab-panel{padding-top:22px}
   .round{border-left:10px solid var(--c)}
@@ -151,6 +152,8 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="subs" aria-selected="true">Prenumeranter</button>
       <button role="tab" data-tab="route" aria-selected="false">Utkörning & rutt</button>
+      <button role="tab" data-tab="orders" aria-selected="false">Orderregister</button>
+      <button role="tab" data-tab="customers" aria-selected="false">Kundregister</button>
       <button role="tab" data-tab="co" aria-selected="false">Samfrakt</button>
       <button role="tab" data-tab="reviews" aria-selected="false">Recensioner</button>
       <button role="tab" data-tab="settings" aria-selected="false">Inställningar</button>
@@ -193,6 +196,49 @@
       <div id="route-map" class="map" style="height:480px"></div>
       <p id="route-msg" class="small" aria-live="polite"></p>
       <div id="rounds" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+    </section>
+
+    <!-- ORDERREGISTER: alla leveranser, sök/sortera/filtrera, klicka för orderkortet (register.js) -->
+    <section id="tab-orders" class="tab-panel stack" hidden style="gap:12px">
+      <div class="reg-bar no-print">
+        <label for="of-q" style="position:absolute;left:-9999px">Sök ordrar</label><input id="of-q" type="search" placeholder="Sök ordernr, namn, ort, sort, obetald…" autocomplete="off">
+        <div class="reg-tools">
+          <button class="btn" id="of-ftog" aria-expanded="false" aria-controls="of-panel">Filter <span id="of-count"></span></button>
+          <label class="reg-sortlbl"><span>Sortera</span><select id="of-order"></select></label>
+          <button class="btn" id="of-clear" hidden>Rensa</button>
+          <button class="btn" id="of-csv" title="Exportera det som visas till CSV">CSV</button>
+        </div>
+      </div>
+      <div id="of-panel" class="reg-panel no-print" hidden><div class="field"><label for="of-state">Status</label><select id="of-state"></select></div><div class="field"><label for="of-paid">Betalning</label><select id="of-paid"></select></div><div class="field"><label for="of-month">Månad</label><select id="of-month"></select></div><div class="field"><label for="of-sort">Sort</label><select id="of-sort"></select></div><div class="field"><label for="of-size">Storlek</label><select id="of-size"></select></div><div class="field"><label for="of-box">Låda</label><select id="of-box"></select></div><div class="field"><label for="of-round">Runda</label><select id="of-round"></select></div><div class="field"><label for="of-pay">Betalsätt</label><select id="of-pay"></select></div><div class="field"><label for="of-kind">Kund</label><select id="of-kind"></select></div><div class="field"><label for="of-city">Ort</label><select id="of-city"></select></div><div class="field"><label for="of-from">Från datum</label><input id="of-from" type="date"></div><div class="field"><label for="of-to">Till datum</label><input id="of-to" type="date"></div></div>
+      <p id="of-who" class="reg-who small" hidden></p>
+      <p id="of-sum" class="reg-sum small"></p>
+      <div class="reg-list">
+        <div class="reg-head reg-orow" id="of-head"><button data-sort="datum">Order</button><button data-sort="namn">Kund</button><button data-sort="vikt">Vikt & sorter</button><button data-sort="storlek">Storlek & låda</button><button data-sort="runda">Runda</button><button data-sort="pris">Pris</button></div>
+        <div id="of-rows"></div>
+      </div>
+      <p id="of-none" class="muted" hidden>Inga ordrar matchar sökningen.</p>
+      <button class="btn" id="of-more" hidden></button>
+    </section>
+
+    <!-- KUNDREGISTER: alla kunder, sök/sortera/filtrera, klicka för kundkortet (register.js) -->
+    <section id="tab-customers" class="tab-panel stack" hidden style="gap:12px">
+      <div class="reg-bar no-print">
+        <label for="cf-q" style="position:absolute;left:-9999px">Sök kunder</label><input id="cf-q" type="search" placeholder="Sök namn, kundnr, adress, telefon, anteckning…" autocomplete="off">
+        <div class="reg-tools">
+          <button class="btn" id="cf-ftog" aria-expanded="false" aria-controls="cf-panel">Filter <span id="cf-count"></span></button>
+          <label class="reg-sortlbl"><span>Sortera</span><select id="cf-order"></select></label>
+          <button class="btn" id="cf-clear" hidden>Rensa</button>
+          <button class="btn" id="cf-csv" title="Exportera det som visas till CSV">CSV</button>
+        </div>
+      </div>
+      <div id="cf-panel" class="reg-panel no-print" hidden><div class="field"><label for="cf-state">Status</label><select id="cf-state"></select></div><div class="field"><label for="cf-money">Betalning och pant</label><select id="cf-money"></select></div><div class="field"><label for="cf-pay">Betalsätt</label><select id="cf-pay"></select></div><div class="field"><label for="cf-size">Storlek</label><select id="cf-size"></select></div><div class="field"><label for="cf-sort">Sort</label><select id="cf-sort"></select></div><div class="field"><label for="cf-co">Samfrakt</label><select id="cf-co"></select></div><div class="field"><label for="cf-kind">Övrigt</label><select id="cf-kind"></select></div><div class="field"><label for="cf-city">Ort</label><select id="cf-city"></select></div></div>
+      <p id="cf-sum" class="reg-sum small"></p>
+      <div class="reg-list">
+        <div class="reg-head reg-crow" id="cf-head"><button data-sort="namn">Kund</button><button data-sort="kg">Beställning</button><button data-sort="pris">Pris</button><button data-sort="levererat">Leveranser</button><button data-sort="senast">Senast</button></div>
+        <div id="cf-rows"></div>
+      </div>
+      <p id="cf-none" class="muted" hidden>Inga kunder matchar sökningen.</p>
+      <button class="btn" id="cf-more" hidden></button>
     </section>
 
     <!-- SAMFRAKT -->
@@ -295,18 +341,28 @@
   </div>
 </main>
 
+<!-- order- och kundkortet (register.js) -->
+<div id="reg-sheet" hidden role="dialog" aria-modal="true" aria-label="Detaljer">
+  <div id="reg-panel">
+    <div class="reg-close"><span>Potatiskontoret</span><button id="reg-x" type="button">Stäng ✕</button></div>
+    <div id="reg-body"></div>
+  </div>
+</div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
 import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
-import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone, orderNo } from '../koppotatis/js/common.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, boxText, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone, orderNo } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup, listInvites, createInvite, adminUpdateInvite, deleteInvite } from '../koppotatis/js/store.js';
 import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail, cap } from '../koppotatis/js/coship.js';
 import { initDrive, startDrive, resumeDrive, savedDrive, clearDrive } from './utkorning.js';
-import { ensureCustNos } from './packdata.js';
+import { ensureCustNos, roundOf, pantOf } from './packdata.js';
+import { initRegister, refreshRegister, drawOrders, drawCustomers, loadExtras } from './register.js';
+import { cleanVarieties } from '../koppotatis/js/varieties.js';
 
 chrome('admin', '../koppotatis/');
 let s = await getSettings();
@@ -328,6 +384,7 @@ async function load() {
   groups = Object.fromEntries((await listCoGroups().catch(() => [])).map((g) => [g.id, g]));
   invites = await listInvites().catch(() => []);
   drawTiles(); drawRows(); fillSettings(); drawDriveSaved();
+  await refreshRegister();
   if (coOn(s)) await coAuto();
   if (!$('#tab-co').hidden) drawCo();
   $('#ddate').value = s.nextDelivery || '';
@@ -338,7 +395,9 @@ $('#reload').addEventListener('click', load);
 /* ── flikar ── */
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  ['subs', 'route', 'co', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  ['subs', 'route', 'orders', 'customers', 'co', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  if (b.dataset.tab === 'orders') { drawOrders(); loadExtras().then(drawOrders); }
+  if (b.dataset.tab === 'customers') { drawCustomers(); loadExtras().then(drawCustomers); }
   if (b.dataset.tab === 'route') drawRouteBase();
   if (b.dataset.tab === 'co') drawCo();
   if (b.dataset.tab === 'reviews') drawReviews();
@@ -400,7 +459,7 @@ function drawRows() {
     const boxKm = [x.boxes ? esc(x.boxes) : '', x.km != null ? (x.km / 10).toFixed(1).replace('.', ',') + ' mil' : ''].filter(Boolean).join(' · ');
     return `<article class="cust${st !== 'aktiv' ? ' cust-paused' : ''}">
     <div class="cust-who">
-      <div class="cust-name"><strong>${esc(x.name)}</strong>${statusBadge(x)}${x.custNo ? `<span class="small muted">Kundnr ${x.custNo}</span>` : ''}</div>
+      <div class="cust-name"><a href="#kund/${encodeURIComponent(x.uid)}" data-sheet title="Öppna kundkortet"><strong>${esc(x.name)}</strong></a>${statusBadge(x)}${x.custNo ? `<span class="small muted">Kundnr ${x.custNo}</span>` : ''}</div>
       <div>${esc(x.street)}, ${esc(x.postnr)} ${esc(x.city)}</div>
       <div class="small muted">Lådan: ${esc(x.boxPlace || '–')}${x.driverNote ? ' · Bra att veta: ' + esc(x.driverNote) : ''}</div>
       ${contact ? `<div class="small muted">${contact}</div>` : ''}
@@ -437,12 +496,18 @@ function drawRows() {
   }).join('');
   $$('[data-a]').forEach((b) => b.onclick = () => act(b.dataset.a, b.dataset.u));
 }
-async function deliver(x) {
+// via: 'knapp' (Levererad), 'runda' (Hela rundan levererad) eller 'utkorning' (Leverans klar)
+async function deliver(x, via = 'knapp') {
+  const first = !(x.stats?.deliveries || 0), month = deliveryMonth(s), r = roundOf(x.uid, month), co = coOf(x);
   const stats = { deliveredKg: (x.stats?.deliveredKg || 0) + x.kg, deliveries: (x.stats?.deliveries || 0) + 1, paidDeliveries: x.stats?.paidDeliveries || 0, firstDeliveryMs: x.stats?.firstDeliveryMs || Date.now() };
   // Ordernumret (ÅÅMM-kundnr) står på fraktsedeln och i kundens leveranshistorik
   let order = orderNo(deliveryMonth(s), x.custNo);
   if (order && (x.history || []).some((h) => h.order === order)) { let k = 2; while ((x.history || []).some((h) => h.order === order + '-' + k)) k++; order += '-' + k; }
-  const history = [...(x.history || []), Object.assign({ date: new Date().toISOString(), kg: x.kg }, order ? { order } : {})];
+  // Allt om ordern sparas på leveransen, så att Orderregistret visar hur den såg ut då (även om kunden ändrar sig sen)
+  const snap = { sorts: cleanVarieties(x.varieties), size: x.size || 'ingen', boxes: boxText(boxesFor(x.kg, s)), kr: Math.round(x.kg * s.pricePerKg), ship: shipOf(x), pay: x.payment || '',
+    first, pant: first ? pantOf(x, s) : 0, co: co.g ? x.coGroup : '', coN: co.n, via, addr: [x.street, [x.postnr, x.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') };
+  if (r) Object.assign(snap, { round: r.round, stop: r.stop, rounds: r.of });
+  const history = [...(x.history || []), Object.assign({ date: new Date().toISOString(), kg: x.kg }, order ? { order } : {}, snap)];
   const entry = history[history.length - 1];
   await adminUpdateSub(x.uid, { stats, history, lastDelivery: entry.date });
   Object.assign(x, { stats, history, lastDelivery: entry.date });
@@ -1018,14 +1083,18 @@ async function calcRoute() {
     const r = lastRounds[+b.dataset.deliverRound];
     if (!confirm(`Registrera leverans för alla ${r.order.length} i runda ${+b.dataset.deliverRound + 1}?`)) return;
     b.disabled = true;
-    for (const x of r.order) await deliver(subs.find((y) => y.uid === x.uid));
+    for (const x of r.order) await deliver(subs.find((y) => y.uid === x.uid), 'runda');
     drawTiles(); drawRows(); toast('Rundan registrerad');
   });
   $$('[data-drive-round]').forEach((b) => b.onclick = () => beginDrive(+b.dataset.driveRound));
 }
 
 /* ── utkörningsläge (helskärm, en kund i taget) ── */
-initDrive({ getSubs: () => subs, getSettings: () => s, deliver, undo: undoDeliver, onClose: () => { drawTiles(); drawRows(); drawDriveSaved(); } });
+initDrive({ getSubs: () => subs, getSettings: () => s, deliver: (x) => deliver(x, 'utkorning'), undo: undoDeliver, onClose: () => { drawTiles(); drawRows(); drawDriveSaved(); } });
+
+/* ── Orderregister och Kundregister (register.js) ── */
+initRegister({ getSubs: () => subs, getSettings: () => s, priceOf, shipOf, fullShip, coOf, groups: () => groups, invites: () => invites,
+  update: adminUpdateSub, onChange: () => { drawTiles(); drawRows(); }, showTab: (t) => $(`[data-tab="${t}"]`).click() });
 function drawDriveSaved() {
   const sv = savedDrive();
   $('#drive-start').textContent = sv ? `Fortsätt utkörning (${sv.done}/${sv.total})` : 'Börja utkörning';

@@ -56,6 +56,13 @@ function savedRounds(month) {
   if (d && !d.finished && Array.isArray(d.rounds) && Date.now() - Date.parse(d.startedAt) < 2 * 864e5) return { rounds: d.rounds, at: d.startedAt, src: 'utkorning' };
   return null;
 }
+// Vilken runda och vilket stopp kunden har i den sparade rutten: { round: 1, stop: 3, of: 2 } eller null
+export function roundOf(uid, month) {
+  const sv = savedRounds(month);
+  if (!sv) return null;
+  for (let i = 0; i < sv.rounds.length; i++) { const n = sv.rounds[i].indexOf(uid); if (n >= 0) return { round: i + 1, stop: n + 1, of: sv.rounds.length }; }
+  return null;
+}
 function nearestOrder(list, origin) {
   const left = list.filter((x) => x.lat != null), out = [];
   let at = origin;
