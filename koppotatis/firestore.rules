@@ -32,7 +32,8 @@ service cloud.firestore {
     // Den som har koden kan läsa gruppen (förnamn och ungefärlig position, ca 100 m).
     // Bara admin kan lista alla grupper. Kunden kan bara lägga till, ändra eller ta bort sig själv.
     function validMember(e) {
-      return e is map && e.keys().hasOnly(['n', 's', 'p', 'a', 'at'])
+      return e is map && e.keys().hasOnly(['n', 's', 'p', 'a', 'at', 'k'])
+        && (!('k' in e) || e.k is number)
         && e.n is string && e.n.size() <= 30
         && (!('s' in e) || (e.s is string && e.s.size() <= 60))
         && e.p is string && e.p.size() <= 20
@@ -88,7 +89,7 @@ service cloud.firestore {
         && (request.resource.data.declined == resource.data.declined || request.resource.data.declined == request.auth.uid)
         && (!(request.auth.uid in request.resource.data.acc) || request.resource.data.acc[request.auth.uid] == true)
         && (!(request.auth.uid in request.resource.data.info) || (
-          request.resource.data.info[request.auth.uid].keys().hasOnly(['n', 'st', 'p'])
+          request.resource.data.info[request.auth.uid].keys().hasOnly(['n', 'st', 'p', 'k'])
           && request.resource.data.info[request.auth.uid].n is string && request.resource.data.info[request.auth.uid].n.size() <= 30
           && request.resource.data.info[request.auth.uid].st is string && request.resource.data.info[request.auth.uid].st.size() <= 60)));
     }

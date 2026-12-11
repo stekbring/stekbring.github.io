@@ -63,7 +63,7 @@ Vill ni automatisera senare: Firebase-tillägget *Trigger Email* (kräver Blaze)
 
 * En kund skapar en **samfraktskod** på sitt potatiskonto och skickar koden eller länken till en granne.
   Grannen anger koden när prenumerationen startas, eller på sitt eget konto.
-* Frakten delas lika i gruppen: 2 = halva frakten var, 3 = en tredjedel var, och så vidare. Pausade räknas inte.
+* Gruppen betalar den lägsta frakten bland de aktiva medlemmarna och delar den lika: 2 = halva var, 3 = en tredjedel var, och så vidare. Bor en i 0–2 mil (29 kr) och en i 2–5 mil (59 kr) betalar båda 15 kr. Pausade räknas inte.
 * En ny granne måste bo inom radien från någon som redan är med. Radie och om den mäts på väg eller fågelvägen ställs in under **Admin → Inställningar → Samfrakt**.
 * Den som säger upp sig lämnar gruppen. Resten fortsätter dela även om kedjan bryts.
 * **Admin → Samfrakt** visar grupperna. Där kan du lägga till och ta bort kunder, skapa och lösa upp grupper, och kontrollera att alla bor inom radien.

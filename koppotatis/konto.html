@@ -158,7 +158,7 @@ import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSet
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
 import { varietyPicker, cleanVarieties } from './js/varieties.js';
-import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText, createMyCode, joinGroup, leaveGroup, syncMember, shareLink, cleanCode, whoText, myInvites, answer, inviteOther, inviteCount, shareOf } from './js/coship.js';
+import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText, createMyCode, joinGroup, leaveGroup, syncMember, shareLink, cleanCode, whoText, myInvites, answer, inviteOther, inviteShare, baseText, cap } from './js/coship.js';
 
 chrome('konto.html');
 const s = await getSettings();
@@ -197,6 +197,8 @@ onUser(async (u) => {
   invs = { open: [], joined: [] };
   if (sub && coOn(s)) invs = await myInvites(sub);
   cog = await myGroup(sub);
+  // Äldre grupprader saknar avståndet (k) som behövs för gruppens lägsta frakt
+  if (cog && cog.m[sub.uid] && sub.km != null && cog.m[sub.uid].k !== Math.round(sub.km * 10) / 10) { await syncMember(sub); cog = await myGroup(sub); }
   drawSub(); drawRecipes();
   if (invs.joined.length) toast('Nu delar du frakten med en granne', 4000);
   if (location.hash === '#co' && !$('#co').hidden) $('#co').scrollIntoView({ behavior: 'smooth' });
@@ -251,10 +253,10 @@ function drawCo() {
   if (inGroup) {
     const names = others.map((e) => esc(whoText(e)) + (e.a === false ? ' <span class="muted">(pausad)</span>' : ''));
     $('#co-text').innerHTML = `Du delar frakten med ${names.length > 1 ? names.slice(0, -1).join(', ') + ' och ' + names[names.length - 1] : names[0]}. `
-      + (sh.n > 1 ? `Din frakt är <strong>${kr(sh.price)}</strong> i stället för ${kr(sh.full)} (${shareWord(sh.n)}).` : 'Just nu är ingen annan i gruppen aktiv, så du betalar hela frakten.')
+      + (sh.n > 1 ? `Din frakt är <strong>${kr(sh.price)}</strong> i stället för ${kr(sh.full)}. ${baseText(sh)}` : 'Just nu är ingen annan i gruppen aktiv, så du betalar hela frakten.')
       + ` <span class="small muted">Pausade räknas inte.</span>`;
   } else {
-    $('#co-text').innerHTML = `Bor en granne nära? Gå ihop och dela på frakten. Två grannar betalar halva frakten var, tre betalar en tredjedel var, och så vidare. Grannen ska bo inom ${radiusText(s)} från någon i gruppen.`;
+    $('#co-text').innerHTML = `Bor en granne nära? Gå ihop och dela på frakten. Ni delar lika på den lägsta frakten bland er: två grannar betalar halva var, tre en tredjedel var, och så vidare. Grannen ska bo inom ${radiusText(s)} från någon i gruppen.`;
   }
   if (sub.coGroup && cog) {
     const link = shareLink(sub.coGroup);
@@ -278,14 +280,13 @@ function drawCo() {
 async function drawInvites() {
   const box = $('#co-inv'), list = invs.open.filter((v) => !(v.acc || {})[user.uid] || !(v.acc || {})[inviteOther(v, user.uid)]);
   if (!list.length) { box.innerHTML = ''; return; }
-  const sh = myShipping(sub, s, null);
   const parts = await Promise.all(list.map(async (v) => {
     const other = inviteOther(v, user.uid), mine = !!(v.acc || {})[user.uid], theirs = (v.acc || {})[other] && (v.info || {})[other];
-    const n = await inviteCount(v), km = v.km != null ? String(Math.round(v.km * 10) / 10).replace('.', ',') : null;
+    const sh = await inviteShare(v, sub, s), n = sh.n, km = v.km != null ? String(Math.round(v.km * 10) / 10).replace('.', ',') : null;
     return `<div class="card stack" style="gap:10px;background:#FBF6E8;border-color:var(--green)">
       <strong>Förslag: dela frakten med en granne${km ? ` ca ${km} km bort` : ''}</strong>
-      ${theirs ? `<p><strong>${esc(theirs.n)}${theirs.st ? ', ' + esc(theirs.st) : ''}</strong> har redan sagt ja.</p>` : ''}
-      <p>Ni blir ${n} som delar. Din frakt blir <strong>${kr(shareOf(sh.full, n))}</strong> i stället för ${kr(sh.full)}. Ju fler grannar som går med, desto lägre frakt.</p>
+      ${theirs ? `<p><strong>${esc(cap(theirs.n))}${theirs.st ? ', ' + esc(theirs.st) : ''}</strong> har redan sagt ja.</p>` : ''}
+      <p>Ni blir ${n} som delar. Din frakt blir <strong>${kr(sh.price)}</strong> i stället för ${kr(sh.full)}${sh.base < sh.full ? `, eftersom ni delar på den lägsta frakten bland er (${kr(sh.base)})` : ''}. Ju fler grannar som går med, desto lägre frakt.</p>
       ${mine ? '<p class="small ok">Du har sagt ja. Vi väntar på grannen.</p>' : '<p class="small muted">När ni båda har sagt ja ser ni varandras förnamn och gata.</p>'}
       <div class="row" style="gap:8px">${mine ? `<button type="button" class="btn btn-small" data-inv-no="${esc(v.id)}">Ångra</button>` : `<button type="button" class="btn btn-primary btn-small" data-inv-yes="${esc(v.id)}">Ja, dela frakten</button><button type="button" class="btn btn-small" data-inv-no="${esc(v.id)}">Nej tack</button>`}</div>
     </div>`;

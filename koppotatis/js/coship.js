@@ -17,11 +17,15 @@ export const validCode = (c) => /^[A-HJ-NP-Z2-9]{6}$/.test(c);
 // Positionen sparas avrundad (ca 100 m) så att exakt adress inte syns för andra i gruppen
 export const ptStr = (x) => (+x.lat).toFixed(3) + ',' + (+x.lng).toFixed(3);
 export const ptOf = (p) => { const [lat, lng] = String(p || '').split(',').map(Number); return isFinite(lat) && isFinite(lng) ? { lat, lng } : null; };
-export const firstName = (name) => String(name || '').trim().split(/\s+/)[0].slice(0, 30) || 'Granne';
+// Stor bokstav först: "olle" → "Olle", "anna-karin" → "Anna-Karin"
+export const cap = (w) => String(w || '').toLocaleLowerCase('sv').replace(/(^|[-\s])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('sv'));
+export const firstName = (name) => cap(String(name || '').trim().split(/\s+/)[0].slice(0, 30)) || 'Granne';
 // Gatan utan husnummer: "Storgatan 9 B" → "Storgatan"
 export const streetName = (st) => String(st || '').replace(/\s+\d.*$/, '').trim().slice(0, 60);
-export const memberEntry = (sub) => ({ n: firstName(sub.name), s: streetName(sub.street), p: ptStr(sub), a: (sub.status || 'aktiv') === 'aktiv', at: new Date().toISOString() });
-export const whoText = (e) => e.n + (e.s ? ', ' + e.s : '');
+// k = kundens avstånd från gården, så att gruppen kan räkna fram den lägsta frakten
+const kmOf = (sub) => (sub.km != null && isFinite(sub.km) ? Math.round(sub.km * 10) / 10 : null);
+export const memberEntry = (sub) => Object.assign({ n: firstName(sub.name), s: streetName(sub.street), p: ptStr(sub), a: (sub.status || 'aktiv') === 'aktiv', at: new Date().toISOString() }, kmOf(sub) != null ? { k: kmOf(sub) } : {});
+export const whoText = (e) => cap(e.n) + (e.s ? ', ' + e.s : '');
 
 export const members = (g) => Object.entries((g && g.m) || {}).map(([uid, e]) => Object.assign({ uid }, e));
 // Antal som delar: medlemmar som är aktiva
@@ -53,17 +57,30 @@ export async function nearestMember(g, pt, s, skip) {
     if (!best || d.km < best.km) best = { km: d.km, road: d.road, name: e.n, uid: e.uid };
     if (best.km <= R) break;
   }
+  best.name = cap(best.name);
   best.ok = best.km <= R + 0.05; // 50 m marginal för avrundningen
   return best;
 }
 
+// Frakt för ett avstånd (null om okänt eller utanför området)
+export const priceForKm = (km, s) => { if (km == null) return null; const r = ringFor(km, s); return r ? r.price : null; };
+// Lägsta frakten bland de aktiva i gruppen (extraKm = avstånd för fler som ska räknas in)
+export function groupBase(g, s, own, extraKm = []) {
+  const prices = members(g).filter((e) => e.a !== false).map((e) => priceForKm(e.k, s))
+    .concat(extraKm.map((k) => priceForKm(k, s))).filter((p) => p != null);
+  return Math.min(own, ...prices);
+}
 // Kundens egen frakt efter samfrakt. group = gruppen kunden är med i (eller null).
+// Gruppen betalar den lägsta frakten bland medlemmarna och delar den lika.
 export function myShipping(sub, s, group) {
   const r = ringFor(sub.km || 0, s), full = r ? r.price : (sub.shipping || 0);
   const inGroup = coOn(s) && group && group.m && group.m[sub.uid];
   const n = inGroup ? Math.max(1, activeCount(group)) : 1;
-  return { full, n, price: shareOf(full, n) };
+  const base = inGroup && n > 1 ? groupBase(group, s, full) : full;
+  return { full, base, n, price: shareOf(base, n) };
 }
+// Text om hur frakten räknas: "halva frakten" eller "gruppens lägsta frakt, 29 kr, delat på 2"
+export const baseText = (sh) => (sh.base < sh.full ? `Ni delar lika på den lägsta frakten i gruppen, ${kr(sh.base)}.` : `Ni betalar ${shareWord(sh.n)} var.`);
 
 // Hämtar kundens grupp. Rensar en kod som inte längre gäller.
 export async function myGroup(sub) {
@@ -150,14 +167,14 @@ export async function myInvites(sub) {
   return { open: list.filter(inviteOpen).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '')), joined };
 }
 export async function answer(sub, v, yes) {
-  await answerInvite(v.id, sub.uid, yes, yes ? { n: firstName(sub.name), st: streetName(sub.street), p: ptStr(sub) } : null);
+  await answerInvite(v.id, sub.uid, yes, yes ? Object.assign({ n: firstName(sub.name), st: streetName(sub.street), p: ptStr(sub) }, kmOf(sub) != null ? { k: kmOf(sub) } : {}) : null);
   if (!yes) { v.declined = sub.uid; return v; }
   v.acc = Object.assign({}, v.acc, { [sub.uid]: true });
   if (inviteDone(v)) {
     // Den som svarar sist lägger in båda i gruppen, så att samfrakten gäller direkt
     const other = inviteOther(v, sub.uid), oi = (v.info || {})[other] || {};
     const entries = { [sub.uid]: memberEntry(sub) };
-    if (oi.p) entries[other] = { n: oi.n || 'Granne', s: oi.st || '', p: oi.p, a: true, at: new Date().toISOString() };
+    if (oi.p) entries[other] = Object.assign({ n: cap(oi.n) || 'Granne', s: oi.st || '', p: oi.p, a: true, at: new Date().toISOString() }, oi.k != null ? { k: oi.k } : {});
     const old = await myGroup(sub);
     try { await addCoMembers(v.target, entries, v.id); } catch { await joinTarget(sub, v.target); return v; }
     if (old && old.id !== v.target) await setCoMember(old.id, sub.uid, null);
@@ -165,12 +182,15 @@ export async function answer(sub, v, yes) {
   }
   return v;
 }
-// Hur många som delar om förslaget går igenom
-export async function inviteCount(v) {
+// Om förslaget går igenom: hur många som delar och kundens nya frakt. v.k = { uid: km } från admin.
+export async function inviteShare(v, sub, s) {
   let g = null; try { g = await getCoGroup(v.target); } catch {}
   const set = new Set(members(g).filter((e) => e.a !== false).map((e) => e.uid));
   v.uids.forEach((u) => set.add(u));
-  return set.size;
+  const full = myShipping(sub, s, null).full;
+  const otherKm = v.uids.filter((u) => u !== sub.uid).map((u) => (v.k || {})[u] ?? ((v.info || {})[u] || {}).k).filter((k) => k != null);
+  const base = groupBase(g, s, full, otherKm), n = set.size;
+  return { n, full, base, price: shareOf(base, n) };
 }
 
 /* ── mejltexter (används av adminsidan) ── */
@@ -178,7 +198,7 @@ const kontoLink = () => new URL('../koppotatis/konto.html#co', location.href).hr
 export function inviteMail({ name, km, full, share, n }, appName) {
   return {
     subject: 'Dela frakten med en granne',
-    body: `Hej ${firstName(name)}!\n\nEn annan kund bor ca ${String(km).replace('.', ',')} km från dig. Om ni går ihop delar ni på frakten. Du betalar då ${share} kr i månaden i stället för ${full} kr${n > 2 ? ` (ni blir ${n} som delar)` : ''}.\n\nJu fler grannar som går med, desto lägre frakt: tre grannar betalar en tredjedel var, fyra en fjärdedel, och så vidare.\n\nSvara ja eller nej på ditt potatiskonto:\n${kontoLink()}\n\nNär ni båda har sagt ja ser ni varandras förnamn och gata.\n\nHälsningar\n${appName}`,
+    body: `Hej ${firstName(name)}!\n\nEn annan kund bor ca ${String(km).replace('.', ',')} km från dig. Om ni går ihop delar ni lika på den lägsta frakten bland er. Du betalar då ${share} kr i månaden i stället för ${full} kr${n > 2 ? ` (ni blir ${n} som delar)` : ''}.\n\nJu fler grannar som går med, desto lägre frakt: tre grannar betalar en tredjedel var, fyra en fjärdedel, och så vidare.\n\nSvara ja eller nej på ditt potatiskonto:\n${kontoLink()}\n\nNär ni båda har sagt ja ser ni varandras förnamn och gata.\n\nHälsningar\n${appName}`,
   };
 }
 export function doneMail({ name, others, full, share, code }, appName) {

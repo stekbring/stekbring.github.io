@@ -134,7 +134,7 @@
 <script type="module">
 import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup } from './js/store.js';
 import { varietyPicker, cleanVarieties, varietyText } from './js/varieties.js';
-import { coOn, cleanCode, validCode, nearestMember, shareOf, activeCount, radiusText, shareWord, joinGroup, myGroup, syncMember, members } from './js/coship.js';
+import { coOn, cleanCode, validCode, nearestMember, shareOf, activeCount, radiusText, shareWord, joinGroup, myGroup, syncMember, members, groupBase, cap } from './js/coship.js';
 import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
 
 chrome('prenumerera.html');
@@ -188,8 +188,9 @@ $$('input[name=size]').forEach((r) => r.addEventListener('change', render));
 const coN = () => (co && co.near && co.near.ok ? activeCount(co.group) + (co.group.m[user?.uid] ? 0 : 1) : 1);
 function shipNow() {
   if (!ship || !ship.inside) return 0;
-  if (exGroup && members(exGroup).length > 1) return shareOf(ship.price, Math.max(1, activeCount(exGroup)));
-  return shareOf(ship.price, coN());
+  if (exGroup && members(exGroup).length > 1) { const n = Math.max(1, activeCount(exGroup)); return shareOf(n > 1 ? groupBase(exGroup, s, ship.price) : ship.price, n); }
+  const n = coN();
+  return shareOf(n > 1 ? groupBase(co.group, s, ship.price) : ship.price, n);
 }
 let coSeq = 0;
 async function checkCo() {
@@ -203,7 +204,7 @@ async function checkCo() {
   if (my !== coSeq) return;
   if (!g || !members(g).length) { info.className = 'small error'; info.textContent = 'Koden finns inte. Kontrollera stavningen.'; render(); return; }
   co = { code, group: g, near: null };
-  const names = members(g).filter((e) => e.uid !== user?.uid).map((e) => e.n);
+  const names = members(g).filter((e) => e.uid !== user?.uid).map((e) => cap(e.n)); // gatan visas först när man är med
   if (!ship || ship.lat == null) { info.textContent = `Koden gäller grupp med ${names.join(', ')}. Fyll i adressen så kontrollerar vi avståndet (max ${radiusText(s)}).`; render(); return; }
   info.textContent = 'Kontrollerar avståndet till grannarna…';
   const near = await nearestMember(g, ship, s, user?.uid);
@@ -212,7 +213,7 @@ async function checkCo() {
   if (near && near.ok) {
     const n = coN();
     info.className = 'small ok';
-    info.textContent = ship.inside ? `Samfrakt med ${names.join(', ')}. Ni blir ${n} och delar frakten: ${kr(shareOf(ship.price, n))} i stället för ${kr(ship.price)} (${shareWord(n)}).` : `Samfrakt med ${names.join(', ')}.`;
+    info.textContent = ship.inside ? `Samfrakt med ${names.join(', ')}. Ni blir ${n} och delar lika på den lägsta frakten bland er: ${kr(shipNow())} i stället för ${kr(ship.price)}.` : `Samfrakt med ${names.join(', ')}.`;
   } else {
     info.className = 'small error';
     info.textContent = `Adressen ligger för långt från gruppen (ca ${near ? near.km.toFixed(1).replace('.', ',') : '?'} km ${near && near.road ? 'på väg' : 'fågelvägen'} till närmaste). Samfrakt gäller inom ${radiusText(s)}. Du kan ändå starta prenumerationen med vanlig frakt.`;

@@ -209,7 +209,7 @@
           <div class="field"><label for="co-mode">Radien mäts</label><select id="co-mode"><option value="bil">På väg (körsträcka)</option><option value="fagel">Fågelvägen</option></select></div>
         </div>
         <label class="check"><input type="checkbox" id="co-auto"><span>Föreslå samfrakt automatiskt när två kunder bor inom radien</span></label>
-        <p class="small muted">Frakten delas lika: 2 i gruppen betalar halva var, 3 en tredjedel var. En ny granne måste bo inom radien från någon som redan är med. Pausade räknas inte. Den som säger upp sig lämnar gruppen, och resten fortsätter dela.</p>
+        <p class="small muted">Gruppen betalar den lägsta frakten bland de aktiva medlemmarna och delar den lika: 2 i gruppen betalar halva var, 3 en tredjedel var. En ny granne måste bo inom radien från någon som redan är med. Pausade räknas inte. Den som säger upp sig lämnar gruppen, och resten fortsätter dela.</p>
       </div>
       <div class="card stack">
         <h2 style="font-size:26px">Mejl</h2>
@@ -254,7 +254,7 @@ import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
 import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup, listInvites, createInvite, adminUpdateInvite, deleteInvite } from '../koppotatis/js/store.js';
-import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail } from '../koppotatis/js/coship.js';
+import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail, cap } from '../koppotatis/js/coship.js';
 import { initDrive, startDrive, resumeDrive, savedDrive, clearDrive } from './utkorning.js';
 
 chrome('admin', '../koppotatis/');
@@ -302,7 +302,12 @@ function coOf(x) {
   return { g, n: Math.max(1, coCount(g)) };
 }
 const fullShip = (x) => ringFor(x.km || 0, s)?.price ?? x.shipping ?? 0;
-const shipOf = (x) => shareOf(fullShip(x), coOf(x).n);
+// Gruppen betalar den lägsta frakten bland de aktiva medlemmarna och delar den lika
+function coBase(g, own) {
+  const prices = members(g).map((e) => subById(e.uid)).filter((y) => y && y.coGroup === g.id && (y.status || 'aktiv') === 'aktiv').map(fullShip);
+  return Math.min(own, ...prices);
+}
+const shipOf = (x) => { const c = coOf(x), full = fullShip(x); return c.n > 1 ? shareOf(coBase(c.g, full), c.n) : full; };
 const priceOf = (x) => x.kg * s.pricePerKg + shipOf(x);
 const inThisDelivery = (x) => (x.status || 'aktiv') === 'aktiv' && !(x.skip || []).includes(deliveryMonth(s)) && x.lat;
 function drawTiles() {
@@ -428,12 +433,12 @@ function drawCo() {
   $('#co-groups').innerHTML = real.map((g) => {
     const n = Math.max(1, coCount(g));
     return `<div class="card stack" style="gap:8px">
-      <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:22px;font-weight:400;letter-spacing:2px">${esc(g.id)}</h3>${n > 1 ? `<span class="badge badge-green">${n} delar · 1/${n} var</span>` : '<span class="badge badge-gray">Färre än 2 aktiva · full frakt</span>'}</div>
+      <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:22px;font-weight:400;letter-spacing:2px">${esc(g.id)}</h3>${n > 1 ? `<span class="badge badge-green">${n} delar på ${kr(Math.min(...members(g).map((e) => subById(e.uid)).filter((y) => y && y.coGroup === g.id && (y.status || 'aktiv') === 'aktiv').map(fullShip)))}</span>` : '<span class="badge badge-gray">Färre än 2 aktiva · full frakt</span>'}</div>
       <div>${members(g).map((e) => {
         const x = subById(e.uid), st = x ? (x.status || 'aktiv') : null, d = coDistCache[g.id + e.uid];
         const flag = !x ? '<span class="small error">kunden finns inte</span>' : x.coGroup !== g.id ? '<span class="small error">kunden har en annan kod</span>' : '';
         const dist = d ? `<span class="small ${d.ok ? 'muted' : 'error'}">${d.km.toFixed(1).replace('.', ',')} km ${d.road ? 'på väg' : 'fågelvägen'} till ${esc(subById(d.uid)?.name || d.name)}${d.ok ? '' : ' – utanför radien'}</span>` : '';
-        return `<div class="stop" style="grid-template-columns:1fr auto"><div><strong>${esc(x ? x.name : e.n)}</strong> ${st && st !== 'aktiv' ? `<span class="badge badge-gray">${st}</span>` : ''}<br>
+        return `<div class="stop" style="grid-template-columns:1fr auto"><div><strong>${esc(x ? x.name : cap(e.n))}</strong> ${st && st !== 'aktiv' ? `<span class="badge badge-gray">${st}</span>` : ''}<br>
           <span class="small">${x ? esc(x.street) + ', ' + esc(x.city) + ' · frakt ' + kr(shipOf(x)) + ' av ' + kr(fullShip(x)) : ''}</span><br>${dist} ${flag}</div>
           <button class="btn btn-small" data-co-rm="${esc(g.id)}" data-u="${esc(e.uid)}">Ta bort</button></div>`;
       }).join('')}</div>
@@ -486,6 +491,8 @@ $('#co-check').onclick = async () => {
 const realGroup = (x) => { const g = x && x.coGroup && groups[x.coGroup]; return g && g.m && g.m[x.uid] && members(g).length > 1 ? g : null; };
 const soloGroup = (x) => { const g = x && x.coGroup && groups[x.coGroup]; return g && g.m && g.m[x.uid] && members(g).length === 1 ? g : null; };
 const pairKey = (a, b) => [a, b].sort().join('|');
+// Avstånd från gården per kund, så att kunden kan se vad frakten blir innan båda sagt ja
+const kmMap = (...xs) => Object.fromEntries(xs.filter((x) => x.km != null).map((x) => [x.uid, Math.round(x.km * 10) / 10]));
 const openUids = () => new Set(invites.filter(inviteOpen).flatMap((v) => v.uids));
 // Vilken grupp förslaget leder till: en befintlig grupp, någons egen kod, eller en ny kod
 function targetFor(x, y) {
@@ -506,7 +513,7 @@ async function propose(x, y, by, near) {
   if (invites.some((v) => inviteOpen(v) && v.uids.includes(x.uid) && v.uids.includes(y.uid))) { toast('Det finns redan ett förslag för dem'); return; }
   const d = near && near.km != null ? near : await coDist(x, y, s);
   if (d.km > coSettings(s).radiusKm + 0.05 && by === 'admin' && !confirm(`${x.name} och ${y.name} bor ca ${d.km.toFixed(1).replace('.', ',')} km från varandra, alltså utanför radien. Föreslå ändå?`)) return;
-  const v = await createInvite({ uids: [x.uid, y.uid], target, km: Math.round(d.km * 10) / 10, road: !!d.road, by });
+  const v = await createInvite({ uids: [x.uid, y.uid], target, km: Math.round(d.km * 10) / 10, road: !!d.road, by, k: kmMap(x, y) });
   invites.push(v);
   if (by === 'admin') { toast('Förslaget är skapat. Båda ser det på sitt potatiskonto.'); drawCo(); }
   return v;
@@ -541,6 +548,11 @@ async function coAuto() {
     for (const uid of v.uids) { const x = subById(uid); if (x && x.status !== 'uppsagd' && (!(groups[v.target]?.m || {})[uid] || x.coGroup !== v.target)) await coAdd(v.target, x); }
     v.doneAt = new Date().toISOString(); await adminUpdateInvite(v.id, { doneAt: v.doneAt });
   }
+  // Håll avståndet (k) i grupperna i takt med kunderna, så att kunderna ser rätt frakt
+  for (const g of Object.values(groups)) for (const e of members(g)) {
+    const x = subById(e.uid);
+    if (x && x.coGroup === g.id && x.km != null && e.k !== Math.round(x.km * 10) / 10) { await setCoMember(g.id, x.uid, memberEntry(x)); await refreshGroup(g.id); }
+  }
   try { cands = await findCandidates(); } catch { cands = []; }
   if (coSettings(s).autoInvite) { for (const c of cands) await propose(c.x, c.y, 'auto', c); cands = []; }
   drawRows(); drawTiles();
@@ -574,7 +586,7 @@ $('#co-force').onclick = async () => {
   const target = targetFor(x, y); if (!target) { toast('Båda delar redan frakt i olika grupper'); return; }
   if (!confirm(`Lägga ihop ${x.name} och ${y.name} direkt, utan att de svarar?`)) return;
   for (const z of [x, y]) if (!(groups[target]?.m || {})[z.uid]) await coAdd(target, z);
-  const v = await createInvite({ uids: [x.uid, y.uid], target, km: Math.round(haversineKm(x, y) * 10) / 10, road: false, by: 'admin', acc: { [x.uid]: true, [y.uid]: true }, doneAt: new Date().toISOString() });
+  const v = await createInvite({ uids: [x.uid, y.uid], target, km: Math.round(haversineKm(x, y) * 10) / 10, road: false, by: 'admin', k: kmMap(x, y), acc: { [x.uid]: true, [y.uid]: true }, doneAt: new Date().toISOString() });
   invites.push(v); // så att båda får mejlet "Nu delar ni frakten"
   toast('Gruppen är bildad'); drawCo(); drawRows(); drawTiles();
 };
@@ -595,11 +607,12 @@ function pendingMails() {
         if (!g || !g.m || !g.m[uid]) continue;
         const n = Math.max(1, coCount(g)), others = members(g).filter((e) => e.uid !== uid).map(whoText);
         if (!others.length) continue;
-        out.push(Object.assign({ v, k, to: x.email, name: x.name }, doneMail({ name: x.name, others: others.length > 1 ? others.slice(0, -1).join('; ') + ' och ' + others[others.length - 1] : others[0], full, share: shareOf(full, n), code: v.target }, CONFIG.appName)));
+        out.push(Object.assign({ v, k, to: x.email, name: x.name }, doneMail({ name: x.name, others: others.length > 1 ? others.slice(0, -1).join('; ') + ' och ' + others[others.length - 1] : others[0], full, share: shipOf(x), code: v.target }, CONFIG.appName)));
       } else if (!(v.acc || {})[uid]) {
         const set = new Set(g ? members(g).filter((e) => { const y = subById(e.uid); return y && (y.status || 'aktiv') === 'aktiv'; }).map((e) => e.uid) : []);
         v.uids.forEach((u) => set.add(u));
-        out.push(Object.assign({ v, k, to: x.email, name: x.name }, inviteMail({ name: x.name, km: v.km ?? '?', full, share: shareOf(full, set.size), n: set.size }, CONFIG.appName)));
+        const base = Math.min(full, ...[...set].map(subById).filter(Boolean).map(fullShip));
+        out.push(Object.assign({ v, k, to: x.email, name: x.name }, inviteMail({ name: x.name, km: v.km ?? '?', full, share: shareOf(base, set.size), n: set.size }, CONFIG.appName)));
       }
     }
   }
