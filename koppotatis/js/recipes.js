@@ -69,7 +69,7 @@ export function varietyChips(r, label = true) {
 
 export function recipeArt(r, base = '') {
   const bg = { snacks: '#E7C77D', tillbehor: '#D6C4A0', huvudratt: '#C99B7A' }[r.cat] || '#DCCBA2';
-  return `<div class="art" style="background:${bg}"><img src="${base}img/logo-O.webp" alt="" width="80" height="84"></div>`;
+  return `<div class="art" style="background:${bg}"><img src="${base}img/logo-O.webp" alt="" width="80" height="82"></div>`;
 }
 
 // Fyller en <dialog> med ett recept
