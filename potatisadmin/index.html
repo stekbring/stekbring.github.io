@@ -45,6 +45,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="subs" aria-selected="true">Prenumeranter</button>
       <button role="tab" data-tab="route" aria-selected="false">Utkörning & rutt</button>
+      <button role="tab" data-tab="reviews" aria-selected="false">Recensioner</button>
       <button role="tab" data-tab="settings" aria-selected="false">Inställningar</button>
     </div>
 
@@ -82,6 +83,13 @@
       <div id="route-map" class="map" style="height:480px"></div>
       <p id="route-msg" class="small" aria-live="polite"></p>
       <div id="rounds" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+    </section>
+
+    <!-- RECENSIONER -->
+    <section id="tab-reviews" class="tab-panel stack" hidden>
+      <p class="small muted">Kunder kan recensera prenumerationen när minst en leverans är markerad som <strong>Levererad</strong> och <strong>Betald</strong>. Här kan du ta bort olämpliga recensioner.</p>
+      <div class="card stack"><h2 style="font-size:26px">Prenumerationen</h2><div id="rv-admin"></div></div>
+      <div class="card stack"><h2 style="font-size:26px">Recept</h2><div id="rr-admin"></div></div>
     </section>
 
     <!-- INSTÄLLNINGAR -->
@@ -129,7 +137,9 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
-import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset } from '../koppotatis/js/store.js';
+import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
+import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
+import { byId } from '../koppotatis/js/recipes.js';
 import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 
@@ -158,8 +168,9 @@ $('#reload').addEventListener('click', load);
 /* ── flikar ── */
 $$('[data-tab]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  ['subs', 'route', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  ['subs', 'route', 'reviews', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
   if (b.dataset.tab === 'route') drawRouteBase();
+  if (b.dataset.tab === 'reviews') drawReviews();
 }));
 
 /* ── siffror ── */
@@ -205,10 +216,11 @@ function drawRows() {
     <td>${kr(priceOf(x))}</td>
     <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind !== false || x.remindSms ? `<br><span class="small muted">påminn: ${[x.remind !== false ? 'mejl' : '', x.remindSms ? 'SMS' : ''].filter(Boolean).join(' + ')}</span>` : ''}</td>
     <td>${statusBadge(x)}</td>
-    <td>${kgFmt(x.stats?.deliveredKg || 0)}<br><span class="small muted">${x.stats?.deliveries || 0} ggr</span></td>
+    <td>${kgFmt(x.stats?.deliveredKg || 0)}<br><span class="small muted">${x.stats?.deliveries || 0} ggr · ${x.stats?.paidDeliveries || 0} betalda</span></td>
     <td>${kr(x.deposit || 0)}${x.status === 'uppsagd' ? (x.depositRefunded ? '<br><span class="small ok">återbetald</span>' : '<br><span class="small error">ska tillbaka</span>') : ''}</td>
     <td><div class="row" style="gap:6px;flex-wrap:nowrap">
       <button class="btn btn-small" data-a="deliver" data-u="${esc(x.uid)}" ${(x.status || 'aktiv') !== 'aktiv' ? 'disabled' : ''}>Levererad</button>
+      ${(x.stats?.paidDeliveries || 0) < (x.stats?.deliveries || 0) ? `<button class="btn btn-small" data-a="paid" data-u="${esc(x.uid)}" title="Markera äldsta obetalda leveransen som betald">Betald</button>` : ''}
       <button class="btn btn-small" data-a="toggle" data-u="${esc(x.uid)}">${(x.status || 'aktiv') === 'aktiv' ? 'Pausa' : 'Aktivera'}</button>
       ${x.status === 'uppsagd' && !x.depositRefunded ? `<button class="btn btn-small" data-a="refund" data-u="${esc(x.uid)}">Pant betald</button>` : ''}
       <button class="btn btn-small" data-a="del" data-u="${esc(x.uid)}" aria-label="Ta bort ${esc(x.name)}">×</button>
@@ -216,7 +228,7 @@ function drawRows() {
   $$('[data-a]').forEach((b) => b.onclick = () => act(b.dataset.a, b.dataset.u));
 }
 async function deliver(x) {
-  const stats = { deliveredKg: (x.stats?.deliveredKg || 0) + x.kg, deliveries: (x.stats?.deliveries || 0) + 1 };
+  const stats = { deliveredKg: (x.stats?.deliveredKg || 0) + x.kg, deliveries: (x.stats?.deliveries || 0) + 1, paidDeliveries: x.stats?.paidDeliveries || 0, firstDeliveryMs: x.stats?.firstDeliveryMs || Date.now() };
   const history = [...(x.history || []), { date: new Date().toISOString(), kg: x.kg }];
   await adminUpdateSub(x.uid, { stats, history, lastDelivery: new Date().toISOString() });
   Object.assign(x, { stats, history });
@@ -224,11 +236,29 @@ async function deliver(x) {
 async function act(a, uid) {
   const x = subs.find((y) => y.uid === uid); if (!x) return;
   if (a === 'deliver') { await deliver(x); toast(`${x.name}: ${kgFmt(x.kg)} registrerat`); }
+  if (a === 'paid') {
+    const stats = Object.assign({}, x.stats, { paidDeliveries: Math.min((x.stats?.paidDeliveries || 0) + 1, x.stats?.deliveries || 0) });
+    const history = [...(x.history || [])]; const i = history.findIndex((h) => !h.paid);
+    if (i >= 0) history[i] = Object.assign({}, history[i], { paid: true });
+    await adminUpdateSub(uid, { stats, history }); Object.assign(x, { stats, history });
+    toast(`${x.name}: leverans markerad som betald`);
+  }
   if (a === 'toggle') { x.status = (x.status || 'aktiv') === 'aktiv' ? 'pausad' : 'aktiv'; await adminUpdateSub(uid, { status: x.status }); }
   if (a === 'refund') { x.depositRefunded = true; await adminUpdateSub(uid, { depositRefunded: true }); toast('Pant markerad som återbetald'); }
   if (a === 'del') { if (!confirm(`Ta bort ${x.name} helt?`)) return; await adminDeleteSub(uid); subs = subs.filter((y) => y.uid !== uid); }
   drawTiles(); drawRows();
 }
+/* ── recensioner ── */
+async function drawReviews() {
+  const [rv, rr] = await Promise.all([listReviews().catch(() => []), listRecipeReviews().catch(() => [])]);
+  const sm = summarize(rv);
+  $('#rv-admin').innerHTML = (sm.n ? `<p><strong>${avgFmt(sm.avg)}</strong> i snitt · ${countText(sm.n)}</p>` : '<p class="muted">Inga recensioner än.</p>')
+    + rv.map((r) => `<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="flex:1">${reviewHtml(r, { months: true })}</div><button class="btn btn-small" data-rv="${esc(r.uid)}">Ta bort</button></div>`).join('');
+  $('#rr-admin').innerHTML = rr.length ? rr.map((r) => `<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="flex:1"><span class="kicker" style="font-size:12px">${esc(byId(r.recipeId)?.title || r.recipeId)}</span>${reviewHtml(r)}</div><button class="btn btn-small" data-rr="${esc(r.recipeId)}" data-u="${esc(r.uid)}">Ta bort</button></div>`).join('') : '<p class="muted">Inga recensioner än.</p>';
+  $$('[data-rv]').forEach((b) => b.onclick = async () => { if (!confirm('Ta bort recensionen?')) return; await deleteReview(b.dataset.rv); toast('Borttagen'); drawReviews(); });
+  $$('[data-rr]').forEach((b) => b.onclick = async () => { if (!confirm('Ta bort recensionen?')) return; await deleteRecipeReview(b.dataset.rr, b.dataset.u); toast('Borttagen'); drawReviews(); });
+}
+
 $('#csv').addEventListener('click', () => {
   const cols = ['name', 'email', 'phone', 'street', 'postnr', 'city', 'boxPlace', 'km', 'kg', 'size', 'boxes', 'payment', 'status', 'remind', 'deposit'];
   const rows = [cols.concat('krPerManad', 'levereratKg').join(';')].concat(filtered().map((x) => cols.map((c) => `"${String(x[c] ?? '').replace(/"/g, '""')}"`).concat(Math.round(priceOf(x)), x.stats?.deliveredKg || 0).join(';')));

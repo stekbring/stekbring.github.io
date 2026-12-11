@@ -162,3 +162,29 @@ dialog .dlg-body{padding:24px;display:flex;flex-direction:column;gap:14px;max-he
   .sign{transform:none}
   .map{height:340px}
 }
+
+/* recensioner */
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.stars{display:inline-block;line-height:1;font-size:18px;letter-spacing:2px;vertical-align:-2px}
+.stars>span{background:linear-gradient(90deg,#B9781A var(--p),#C9B386 var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stars-lg{font-size:26px}
+.review-sum{display:flex;flex-wrap:wrap;gap:20px 36px;align-items:center}
+.review-avg{display:flex;flex-direction:column;gap:4px}
+.review-avg b{font-family:var(--display);font-weight:400;font-size:52px;line-height:1;color:var(--ink-dark)}
+.review-bars{flex:1 1 220px;max-width:360px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.review-bar{display:grid;grid-template-columns:14px 1fr 28px;gap:8px;align-items:center}
+.review-bar i{display:block;height:10px;border:1px solid var(--line);border-radius:5px;background:#FBF6E8;overflow:hidden}
+.review-bar em{display:block;height:100%;background:#B9781A}
+.review-bar span:last-child{text-align:right;color:var(--muted)}
+.review{display:flex;flex-direction:column;gap:6px;padding:16px 0;border-bottom:1px dashed var(--line)}
+.review:last-child{border-bottom:0}
+.star-input{border:0;padding:0;margin:0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.star-input legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}
+.star-input label{position:relative;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:40px}
+.star-input input{position:absolute;opacity:0;pointer-events:none}
+.star-input .star span[aria-hidden]{font-size:32px;line-height:1;color:#C9B386}
+.star-input .star.on span[aria-hidden]{color:#B9781A}
+.star-input .zero span[aria-hidden]{font-size:14px;font-weight:700;border:2px solid var(--line);border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+.star-input .zero input:checked+span{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.star-input input:focus-visible+span{outline:3px solid #C98A1E;outline-offset:2px;border-radius:4px}
+.recipe-rating{display:flex;align-items:center;gap:6px;font-size:14px}

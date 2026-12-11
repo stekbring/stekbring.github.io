@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recensioner – Olles Potatis</title>
+<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap stack" style="padding-bottom:64px;gap:24px;max-width:860px">
+  <div class="stack" style="gap:8px;padding-top:20px">
+    <span class="kicker">Recensioner</span>
+    <h1>Vad kunderna tycker</h1>
+    <p class="lead">Betyg från prenumeranter som har fått och betalat minst en leverans.</p>
+  </div>
+  <section class="card" id="sum" aria-label="Genomsnittsbetyg"></section>
+  <section class="card stack" id="mine" aria-label="Din recension"></section>
+  <section class="stack" style="gap:8px">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="font-size:28px">Alla recensioner</h2>
+      <select id="sort" aria-label="Sortera" style="width:auto">
+        <option value="new">Nyast först</option><option value="high">Högst betyg</option><option value="low">Lägst betyg</option>
+      </select>
+    </div>
+    <div id="list" class="card" style="padding:4px 24px"></div>
+  </section>
+</main>
+
+<script type="module">
+import { onUser, getSub, listReviews, saveReview, deleteReview } from './js/store.js';
+import { chrome, $, toast } from './js/common.js';
+import { summarize, summaryHtml, reviewHtml, formHtml, bindForm, canReviewSub, monthsSubscribed, firstName } from './js/reviews.js';
+chrome('recensioner.html');
+
+let user = null, sub = null, reviews = [];
+$('#sort').addEventListener('change', drawList);
+
+function drawList() {
+  const k = $('#sort').value;
+  const l = [...reviews];
+  if (k === 'high') l.sort((a, b) => b.stars - a.stars);
+  if (k === 'low') l.sort((a, b) => a.stars - b.stars);
+  $('#list').innerHTML = l.length ? l.map((r) => reviewHtml(r, { months: true })).join('') : '<p class="muted" style="padding:16px 0">Inga recensioner än.</p>';
+}
+
+function drawMine() {
+  const el = $('#mine');
+  if (!user) {
+    el.innerHTML = '<h2 style="font-size:24px">Skriv en recension</h2><p>Logga in på ditt potatiskonto för att recensera.</p><a class="btn btn-primary" style="align-self:flex-start" href="konto.html?next=recensioner.html">Logga in</a>';
+    return;
+  }
+  if (!canReviewSub(sub)) {
+    el.innerHTML = '<h2 style="font-size:24px">Skriv en recension</h2><p>Du kan recensera när du har fått och betalat din första leverans.</p>';
+    return;
+  }
+  const old = reviews.find((r) => r.uid === user.uid);
+  el.innerHTML = `<h2 style="font-size:24px">${old ? 'Din recension' : 'Skriv en recension'}</h2>${formHtml('rv', old)}`;
+  bindForm(el, 'rv', {
+    onSave: async ({ stars, text }) => {
+      await saveReview(user.uid, { firstName: firstName(user.name, sub.name), stars, text, months: monthsSubscribed(sub), createdAt: old?.createdAt });
+      toast(old ? 'Recensionen är ändrad' : 'Tack för din recension');
+      await load();
+    },
+    onDelete: async () => { await deleteReview(user.uid); toast('Recensionen är borttagen'); await load(); },
+  });
+}
+
+async function load() {
+  try { reviews = await listReviews(); } catch { reviews = []; }
+  $('#sum').innerHTML = summaryHtml(summarize(reviews));
+  drawMine(); drawList();
+}
+onUser(async (u) => { user = u; sub = u ? await getSub(u.uid).catch(() => null) : null; load(); });
+</script>
+</body>
+</html>

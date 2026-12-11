@@ -19,7 +19,13 @@
     <p class="lead">Spara recept i din receptbok och markera dem du har lagat.</p>
   </div>
   <div class="row" style="justify-content:space-between;margin-bottom:20px">
-    <div class="seg" role="group" aria-label="Kategori" id="cats"></div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Kategori" id="cats"></div>
+      <div class="row" style="gap:8px"><span class="small" id="sort-label">Sortera på</span>
+        <div class="seg" role="group" aria-labelledby="sort-label" id="sort">
+          <button type="button" data-s="avg" aria-pressed="false">Betyg</button><button type="button" data-s="n" aria-pressed="false">Antal recensioner</button>
+        </div></div>
+    </div>
     <div class="field" style="flex:0 1 280px"><label for="q" style="position:absolute;left:-9999px">Sök recept</label><input id="q" type="text" placeholder="Sök recept…"></div>
   </div>
   <div id="list" class="grid"></div>
@@ -28,12 +34,37 @@
 </main>
 
 <script type="module">
-import { onUser, getUserDoc, saveUserDoc } from './js/store.js';
+import { onUser, getUserDoc, saveUserDoc, listRecipeReviews, saveRecipeReview, deleteRecipeReview } from './js/store.js';
 import { chrome, $, $$, esc, toast } from './js/common.js';
 import { RECIPES, CATS, recipeArt, showRecipe, byId } from './js/recipes.js';
+import { summarize, summaryHtml, reviewHtml, formHtml, bindForm, stars, avgFmt, firstName } from './js/reviews.js';
 chrome('recept.html');
 
-let user = null, udoc = { recipes: {} }, cat = 'alla';
+let user = null, udoc = { recipes: {} }, cat = 'alla', reviews = [], sums = {};
+const sortBy = new Set();
+$$('#sort button').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.s;
+  sortBy.has(k) ? sortBy.delete(k) : sortBy.add(k);
+  b.setAttribute('aria-pressed', sortBy.has(k)); draw();
+}));
+
+async function loadReviews() {
+  try { reviews = await listRecipeReviews(); } catch { reviews = []; }
+  sums = {};
+  RECIPES.forEach((r) => { sums[r.id] = summarize(reviews.filter((x) => x.recipeId === r.id)); });
+}
+// Betyg och antal samtidigt: snittet vägs mot alla recepts snitt, så att få recensioner väger lätt
+function score(id) {
+  const sm = sums[id] || { n: 0, avg: 0 };
+  const all = summarize(reviews), m = 3;
+  if (sortBy.has('avg') && sortBy.has('n')) return sm.n ? (sm.avg * sm.n + all.avg * m) / (sm.n + m) : -1;
+  if (sortBy.has('avg')) return sm.n ? sm.avg * 1000 + sm.n : -1;
+  return sm.n * 10 + sm.avg;
+}
+function ratingHtml(id) {
+  const sm = sums[id];
+  return sm && sm.n ? `<div class="recipe-rating">${stars(sm.avg)}<strong>${avgFmt(sm.avg)}</strong><span class="muted">(${sm.n})</span></div>` : '<div class="recipe-rating muted">Inga betyg än</div>';
+}
 $('#cats').innerHTML = [['alla', 'Alla'], ...Object.entries(CATS)].map(([k, v]) => `<button type="button" data-c="${k}" aria-pressed="${k === 'alla'}">${v}</button>`).join('');
 $$('#cats button').forEach((b) => b.addEventListener('click', () => { cat = b.dataset.c; $$('#cats button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw(); }));
 $('#q').addEventListener('input', draw);
@@ -41,20 +72,46 @@ $('#q').addEventListener('input', draw);
 function draw() {
   const q = $('#q').value.trim().toLowerCase();
   const list = RECIPES.filter((r) => (cat === 'alla' || r.cat === cat) && (!q || (r.title + r.intro + r.ingredients.join(' ')).toLowerCase().includes(q)));
+  if (sortBy.size) list.sort((a, b) => score(b.id) - score(a.id));
   $('#empty').hidden = list.length > 0;
   $('#list').innerHTML = list.map((r) => {
     const saved = udoc.recipes[r.id];
     return `<article class="recipe-card">${recipeArt(r)}<div class="body">
       <span class="kicker" style="font-size:12px">${esc(CATS[r.cat])}</span>
-      <h3>${esc(r.title)}</h3><p class="small">${esc(r.intro)}</p>
+      <h3>${esc(r.title)}</h3>${ratingHtml(r.id)}<p class="small">${esc(r.intro)}</p>
       <div class="row small"><span class="badge">${esc(r.time)}</span><span class="badge">${esc(r.potato)}</span></div>
       <div class="actions">
         <button class="btn btn-small" data-open="${r.id}">Visa recept</button>
         <button class="btn btn-small ${saved ? 'btn-green' : ''}" data-save="${r.id}" aria-pressed="${!!saved}">${saved ? '✓ Sparat' : 'Spara i min receptbok'}</button>
       </div></div></article>`;
   }).join('');
-  $$('[data-open]').forEach((b) => b.onclick = () => showRecipe($('#dlg'), byId(b.dataset.open)));
+  $$('[data-open]').forEach((b) => b.onclick = () => openRecipe(b.dataset.open));
   $$('[data-save]').forEach((b) => b.onclick = () => toggle(b.dataset.save));
+}
+function reviewsBlock(id) {
+  const list = reviews.filter((x) => x.recipeId === id);
+  const old = user && list.find((x) => x.uid === user.uid);
+  const form = user ? `<h4 style="margin:6px 0 0">${old ? 'Din recension' : 'Betygsätt receptet'}</h4>${formHtml('rr', old)}`
+    : `<p class="small"><a href="konto.html?next=recept.html">Logga in</a> för att betygsätta receptet.</p>`;
+  return `<section class="stack" id="rr-box" style="gap:12px;border-top:2px solid var(--ink);padding-top:16px;margin-top:6px">
+    <h3>Recensioner</h3>${summaryHtml(sums[id], { bars: false })}${form}
+    <div>${list.map((x) => reviewHtml(x)).join('')}</div></section>`;
+}
+function openRecipe(id) {
+  const dlg = $('#dlg'), wasOpen = dlg.open, top = dlg.querySelector('.dlg-body')?.scrollTop || 0;
+  if (wasOpen) dlg.close();
+  showRecipe(dlg, byId(id), reviewsBlock(id));
+  if (wasOpen) dlg.querySelector('.dlg-body').scrollTop = top;
+  if (!user) return;
+  const old = reviews.find((x) => x.recipeId === id && x.uid === user.uid);
+  bindForm(dlg, 'rr', {
+    onSave: async ({ stars, text }) => {
+      await saveRecipeReview(id, user.uid, { firstName: firstName(user.name, user.email?.split('@')[0]), stars, text, createdAt: old?.createdAt });
+      toast(old ? 'Recensionen är ändrad' : 'Tack för din recension');
+      await loadReviews(); draw(); openRecipe(id);
+    },
+    onDelete: async () => { await deleteRecipeReview(id, user.uid); toast('Recensionen är borttagen'); await loadReviews(); draw(); openRecipe(id); },
+  });
 }
 async function toggle(id) {
   if (!user) { toast('Logga in för att spara recept'); setTimeout(() => location.href = 'konto.html?next=recept.html', 1200); return; }
@@ -65,6 +122,7 @@ async function toggle(id) {
   toast(udoc.recipes[id] ? 'Sparat i din receptbok' : 'Borttaget ur din receptbok');
 }
 onUser(async (u) => { user = u; udoc = u ? await getUserDoc(u.uid) : { recipes: {} }; draw(); });
+loadReviews().then(draw);
 draw();
 </script>
 </body>

@@ -154,6 +154,52 @@ export async function saveUserDoc(uid, data) {
   await fs.setDoc(fs.doc(D, 'users', uid), data);
 }
 
+/* ───────── recensioner ───────── */
+// reviews/{uid}: en recension av prenumerationen per kund.
+// recipeReviews/{receptId}__{uid}: en recension per recept och konto.
+const rrId = (recipeId, uid) => recipeId + '__' + uid;
+const sortNew = (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '');
+
+export async function listReviews() {
+  if (DEMO) return Object.values(ddb().reviews || {}).sort(sortNew);
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'reviews'));
+  return q.docs.map((x) => x.data()).sort(sortNew);
+}
+export async function saveReview(uid, r) {
+  const now = new Date().toISOString();
+  const doc = { uid, firstName: r.firstName, stars: r.stars, text: r.text || '', months: r.months, createdAt: r.createdAt || now, updatedAt: now };
+  if (DEMO) { const d = ddb(); d.reviews = d.reviews || {}; d.reviews[uid] = doc; dsave(d); return doc; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'reviews', uid), doc);
+  return doc;
+}
+export async function deleteReview(uid) {
+  if (DEMO) { const d = ddb(); if (d.reviews) delete d.reviews[uid]; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.deleteDoc(fs.doc(D, 'reviews', uid));
+}
+
+export async function listRecipeReviews() {
+  if (DEMO) return Object.values(ddb().recipeReviews || {}).sort(sortNew);
+  const { fs, D } = await initFb();
+  const q = await fs.getDocs(fs.collection(D, 'recipeReviews'));
+  return q.docs.map((x) => x.data()).sort(sortNew);
+}
+export async function saveRecipeReview(recipeId, uid, r) {
+  const now = new Date().toISOString();
+  const doc = { recipeId, uid, firstName: r.firstName, stars: r.stars, text: r.text || '', createdAt: r.createdAt || now, updatedAt: now };
+  if (DEMO) { const d = ddb(); d.recipeReviews = d.recipeReviews || {}; d.recipeReviews[rrId(recipeId, uid)] = doc; dsave(d); return doc; }
+  const { fs, D } = await initFb();
+  await fs.setDoc(fs.doc(D, 'recipeReviews', rrId(recipeId, uid)), doc);
+  return doc;
+}
+export async function deleteRecipeReview(recipeId, uid) {
+  if (DEMO) { const d = ddb(); if (d.recipeReviews) delete d.recipeReviews[rrId(recipeId, uid)]; dsave(d); return; }
+  const { fs, D } = await initFb();
+  await fs.deleteDoc(fs.doc(D, 'recipeReviews', rrId(recipeId, uid)));
+}
+
 /* ───────── demo: testkunder ───────── */
 export function demoSeed(settings) {
   if (!DEMO) return;
@@ -174,9 +220,20 @@ export function demoSeed(settings) {
       boxPlace: ['Vid garaget', 'På trappan', 'Vid brevlådan', 'I förrådet, olåst'][i % 4],
       kg, size: sizes[i % 3], payment: pays[i % 5], remind: i % 3 !== 0, remindSms: i % 2 === 0, status: i === 5 ? 'pausad' : 'aktiv', skip: [],
       createdAt: new Date(Date.now() - (n + 1) * 30 * 864e5).toISOString(),
-      stats: { deliveredKg: kg * n, deliveries: n }, history: [],
+      stats: { deliveredKg: kg * n, deliveries: n, paidDeliveries: n, firstDeliveryMs: n ? Date.now() - n * 30 * 864e5 : null }, history: [],
     };
   }
+  // Några påhittade recensioner
+  const texts = ['Bra potatis och smidigt med lådan.', '', 'Jämn kvalitet varje månad.', 'Lite för stora för min smak, men goda.', ''];
+  const rIds = ['ugnspommes', 'mos', 'hasselback', 'gratang', 'raggmunk', 'chips'];
+  d.reviews = d.reviews || {}; d.recipeReviews = d.recipeReviews || {};
+  Object.values(d.subs).filter((x) => x.uid.startsWith('test-') && x.stats.paidDeliveries).slice(0, 6).forEach((x, i) => {
+    const at = new Date(Date.now() - i * 5 * 864e5).toISOString();
+    d.reviews[x.uid] = { uid: x.uid, firstName: 'Testkund', stars: [5, 4, 5, 3, 4, 5][i], text: texts[i % texts.length], months: x.stats.paidDeliveries, createdAt: at, updatedAt: at };
+    rIds.slice(0, 6 - i).forEach((rid, j) => {
+      d.recipeReviews[rid + '__' + x.uid] = { recipeId: rid, uid: x.uid, firstName: 'Testkund', stars: [5, 4, 3, 5, 4][(i + j) % 5], text: j === 0 ? 'Blev riktigt bra.' : '', createdAt: at, updatedAt: at };
+    });
+  });
   dsave(d);
 }
 export function demoReset() { localStorage.removeItem(KEY); emit(); }

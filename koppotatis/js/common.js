@@ -122,6 +122,7 @@ const NAV = [
   ['prenumerera.html', 'Prenumerera'],
   ['kalkylator.html', 'Potatiskalkylator'],
   ['recept.html', 'Recept'],
+  ['recensioner.html', 'Recensioner'],
 ];
 
 export function chrome(active, base = '') {

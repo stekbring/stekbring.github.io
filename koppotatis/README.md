@@ -9,6 +9,7 @@ Potatis på prenumeration från Åseda. Sajten ligger på `stekbring.github.io/k
 | `prenumerera.html` | Välj kg (minst 2,5), små/stora/ingen preferens, adress, var lådan står, påminnelse, betalsätt, konto |
 | `kalkylator.html` | Potatiskalkylator: vuxna, tonåringar, barn, gånger per vecka, portionsstorlek, extra till chips/pommes |
 | `recept.html` | Receptboken – spara recept till din egen receptbok |
+| `recensioner.html` | Recensioner av prenumerationen. Kräver konto och minst en levererad och betald leverans |
 | `konto.html` | Potatiskontot: ändra kg, hoppa över en månad, pausa, säg upp, statistik, egen receptbok |
 | `../potatisadmin/` | **Egen mapp:** prenumeranter, utkörning med karta och bästa rutt (1–3 rundor), Google Maps-länkar, mejlpåminnelse, inställningar |
 
@@ -49,6 +50,14 @@ Automatiska SMS kan kopplas på senare via t.ex. 46elks och en Cloudflare Worker
 Där finns också *Mejla påminnelse*. Den öppnar ett färdigt mejlutkast (BCC till alla
 på rundan som vill ha påminnelse) i ditt mejlprogram, så du ser det innan du skickar.
 Vill ni automatisera senare: Firebase-tillägget *Trigger Email* (kräver Blaze).
+
+## Recensioner
+
+* **Prenumerationen** (`recensioner.html`): kunden kan recensera när minst en leverans är markerad som *Levererad* och *Betald* på adminsidan.
+  Recensionen visar förnamn, antal månader sedan första leveransen, 0–5 stjärnor och en valfri kommentar.
+* **Recept**: alla med ett konto kan betygsätta ett recept. Receptboken kan sorteras på betyg, antal recensioner eller båda.
+* Olämpliga recensioner tas bort under **Admin → Recensioner**.
+* Reglerna i `firestore.rules` ser till att ingen kan recensera prenumerationen utan betald leverans.
 
 ## Ändra saker
 

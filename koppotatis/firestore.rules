@@ -32,5 +32,44 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, write: if isOwner(uid);
     }
+
+    // Gemensamt för recensioner: betyg 0–5, kort text, förnamn
+    function validReview(d) {
+      return d.uid == request.auth.uid
+        && d.stars is int && d.stars >= 0 && d.stars <= 5
+        && d.text is string && d.text.size() <= 500
+        && d.firstName is string && d.firstName.size() >= 1 && d.firstName.size() <= 30
+        && d.createdAt is string && d.updatedAt is string;
+    }
+
+    // Recension av prenumerationen (dokument-id = kundens uid).
+    // Kräver minst en levererad och betald leverans (stats.paidDeliveries sätts bara av admin).
+    // "months" får inte vara fler än antal månader sedan första leveransen.
+    function subStats(uid) {
+      return get(/databases/$(database)/documents/subscriptions/$(uid)).data.get('stats', {});
+    }
+    match /reviews/{uid} {
+      allow read: if true;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'firstName', 'stars', 'text', 'months', 'createdAt', 'updatedAt'])
+        && validReview(request.resource.data)
+        && exists(/databases/$(database)/documents/subscriptions/$(uid))
+        && subStats(uid).get('paidDeliveries', 0) >= 1
+        && request.resource.data.months is int && request.resource.data.months >= 1
+        && request.resource.data.months <= (request.time.toMillis() - subStats(uid).get('firstDeliveryMs', request.time.toMillis())) / 2592000000 + 1;
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // Recension av ett recept (dokument-id = receptId__uid). Kräver bara ett konto.
+    match /recipeReviews/{id} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['recipeId', 'uid', 'firstName', 'stars', 'text', 'createdAt', 'updatedAt'])
+        && validReview(request.resource.data)
+        && request.resource.data.recipeId is string && request.resource.data.recipeId.size() <= 40
+        && id == request.resource.data.recipeId + '__' + request.auth.uid
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+    }
   }
 }
