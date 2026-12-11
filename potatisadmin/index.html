@@ -317,8 +317,9 @@ function localTour(stops) {
   }
   return path.slice(1, -1);
 }
-// Delar upp i k rundor som "tårtbitar" runt gården och väljer den uppdelning som ger kortast total körning
-function splitRounds(stops, k) {
+// Delar upp i k rundor som "tårtbitar" runt gården och väljer den uppdelning som ger kortast total körning.
+// cost(grupp) = hur lång rundan blir (körtid om matrisen finns, annars fågelvägen)
+function splitRounds(stops, k, cost = (g) => tourLen([s.origin, ...localTour(g), s.origin])) {
   if (k <= 1 || stops.length <= k) return k <= 1 ? [stops] : stops.map((x) => [x]);
   const o = s.origin;
   const sorted = [...stops].sort((a, b) => Math.atan2(a.lat - o.lat, a.lng - o.lng) - Math.atan2(b.lat - o.lat, b.lng - o.lng));
@@ -328,14 +329,73 @@ function splitRounds(stops, k) {
     const rot = [...sorted.slice(r), ...sorted.slice(0, r)];
     const groups = []; let at = 0;
     for (let g = 0; g < k; g++) { const size = Math.round((n - at) / (k - g)); groups.push(rot.slice(at, at + size)); at += size; }
-    const total = groups.reduce((t, g) => t + tourLen([o, ...localTour(g), o]), 0);
+    const total = groups.reduce((t, g) => t + cost(g), 0);
     if (!best || total < best.total) best = { total, groups };
   }
   return best.groups;
 }
+
+/* ── Ruttoptimering på riktiga körtider ──
+   OSRM:s egen "trip" använder en snabb tumregel som ofta missar bästa ordningen.
+   Här hämtas körtiden mellan alla par av adresser, och ordningen letas fram med
+   många startgissningar + 2-opt/or-opt (alla ordningar prövas när det är få stopp). */
+const OSRM = 'https://router.project-osrm.org';
+const ll5 = (p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`;
+async function osrmMatrix(pts) {
+  const r = await fetch(`${OSRM}/table/v1/driving/${pts.map(ll5).join(';')}?annotations=duration,distance`);
+  if (!r.ok) throw new Error('OSRM ' + r.status);
+  const j = await r.json(); if (j.code !== 'Ok') throw new Error(j.code);
+  const fix = (M) => M.map((row) => row.map((v) => (v == null ? 1e9 : v)));
+  return { dur: fix(j.durations), dist: fix(j.distances) };
+}
+function pathCost(p, C) { let t = C[0][p[0]] + C[p[p.length - 1]][0]; for (let i = 0; i < p.length - 1; i++) t += C[p[i]][p[i + 1]]; return t; }
+function permute(a) { if (a.length <= 1) return [a]; return a.flatMap((x, i) => permute([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])); }
+function improve(p, C) {
+  let best = pathCost(p, C), better = true;
+  while (better) {
+    better = false;
+    for (let i = 0; i < p.length - 1; i++) for (let j = i + 1; j < p.length; j++) { // 2-opt: vänd en bit
+      const q = [...p.slice(0, i), ...p.slice(i, j + 1).reverse(), ...p.slice(j + 1)], c = pathCost(q, C);
+      if (c < best - 1e-6) { p = q; best = c; better = true; }
+    }
+    for (let len = 1; len <= 3; len++) for (let i = 0; i + len <= p.length; i++) { // or-opt: flytta 1–3 stopp
+      const seg = p.slice(i, i + len), rest = [...p.slice(0, i), ...p.slice(i + len)];
+      for (let j = 0; j <= rest.length; j++) {
+        if (j === i) continue;
+        for (const sg of [seg, [...seg].reverse()]) {
+          const q = [...rest.slice(0, j), ...sg, ...rest.slice(j)], c = pathCost(q, C);
+          if (c < best - 1e-6) { p = q; best = c; better = true; }
+        }
+      }
+    }
+  }
+  return { p, cost: best };
+}
+// idx = stoppens platser i matrisen (0 = gården). Returnerar { p: bästa ordningen, cost }.
+function bestOrder(idx, C, tries = 30) {
+  if (!idx.length) return { p: [], cost: 0 };
+  if (idx.length <= 7) return permute(idx).reduce((b, p) => { const c = pathCost(p, C); return c < b.cost ? { p, cost: c } : b; }, { p: idx, cost: Infinity });
+  const left = [...idx], nn = []; let cur = 0;
+  while (left.length) { let bi = 0; left.forEach((x, i) => { if (C[cur][x] < C[cur][left[bi]]) bi = i; }); cur = left.splice(bi, 1)[0]; nn.push(cur); }
+  let best = improve(nn, C);
+  for (let t = 0; t < tries; t++) {
+    const r = improve([...idx].sort(() => Math.random() - 0.5), C);
+    if (r.cost < best.cost) best = r;
+  }
+  return best;
+}
+// Kör vägen i given ordning (gården → stoppen → gården) och hämtar linjen till kartan
+async function osrmRoute(order) {
+  const pts = [s.origin, ...order, s.origin];
+  const r = await fetch(`${OSRM}/route/v1/driving/${pts.map(ll5).join(';')}?overview=full&geometries=geojson`);
+  if (!r.ok) throw new Error('OSRM ' + r.status);
+  const j = await r.json(); if (j.code !== 'Ok') throw new Error(j.code);
+  const t = j.routes[0];
+  return { order, km: t.distance / 1000, min: t.duration / 60, line: t.geometry.coordinates.map(([lng, lat]) => [lat, lng]), road: true };
+}
 async function osrmTrip(stops) {
   const pts = [s.origin, ...stops];
-  const url = 'https://router.project-osrm.org/trip/v1/driving/' + pts.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';') + '?roundtrip=true&source=first&geometries=geojson&overview=full';
+  const url = OSRM + '/trip/v1/driving/' + pts.map(ll5).join(';') + '?roundtrip=true&source=first&geometries=geojson&overview=full';
   const r = await fetch(url); if (!r.ok) throw new Error('OSRM ' + r.status);
   const j = await r.json(); if (j.code !== 'Ok') throw new Error(j.code);
   const order = stops.map((x, i) => ({ x, idx: j.waypoints[i + 1].waypoint_index })).sort((a, b) => a.idx - b.idx).map((y) => y.x);
@@ -367,13 +427,22 @@ $('#calc-route').addEventListener('click', async () => {
   const go = subs.filter(inThisDelivery);
   if (!go.length) { $('#route-msg').textContent = 'Inga adresser att köra till.'; return; }
   $('#route-msg').textContent = 'Räknar ut rutter…';
-  const groups = splitRounds(go, K);
+  // Körtider mellan alla adresser (fungerar upp till 99 stopp på den fria servern)
+  let M = null;
+  if (go.length <= 99) { try { M = await osrmMatrix([s.origin, ...go]); } catch {} }
+  const ix = new Map(go.map((x, i) => [x, i + 1]));
+  const groups = M ? splitRounds(go, K, (g) => bestOrder(g.map((x) => ix.get(x)), M.dur, 3).cost) : splitRounds(go, K);
   lastRounds = [];
   let fallback = false;
   for (const g of groups) {
     let res;
-    try { res = await osrmTrip(g); }
-    catch { fallback = true; const order = localTour(g); const pts = [s.origin, ...order, s.origin]; res = { order, km: tourLen(pts) * 1.3, min: tourLen(pts) * 1.3 / 70 * 60, line: pts.map((p) => [p.lat, p.lng]), road: false }; }
+    try {
+      if (!M) throw new Error('ingen matris');
+      res = await osrmRoute(bestOrder(g.map((x) => ix.get(x)), M.dur).p.map((i) => go[i - 1]));
+    } catch {
+      try { res = await osrmTrip(g); }
+      catch { fallback = true; const order = localTour(g); const pts = [s.origin, ...order, s.origin]; res = { order, km: tourLen(pts) * 1.3, min: tourLen(pts) * 1.3 / 70 * 60, line: pts.map((p) => [p.lat, p.lng]), road: false }; }
+    }
     lastRounds.push(res);
   }
   const allPts = lastRounds.flatMap((r) => r.line);

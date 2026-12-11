@@ -188,8 +188,9 @@ async function osrmJson(path, ms = 10000) {
 export async function roadKm(a, b) {
   const k = ll(a) + ';' + ll(b), c = rcache();
   if (c[k] != null) return c[k];
-  const j = await osrmJson(`/route/v1/driving/${k}?overview=false`);
-  const km = Math.round(j.routes[0].distance / 100) / 10;
+  // Upp till tre vägalternativ – det kortaste gäller (snabbaste vägen är inte alltid kortast)
+  const j = await osrmJson(`/route/v1/driving/${k}?overview=false&alternatives=3`);
+  const km = Math.round(Math.min(...j.routes.map((x) => x.distance)) / 100) / 10;
   c[k] = km; rsave(c);
   return km;
 }
