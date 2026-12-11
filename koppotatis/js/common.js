@@ -122,24 +122,25 @@ const NAV = [
   ['recept.html', 'Recept'],
 ];
 
-export function chrome(active) {
+export function chrome(active, base = '') {
+  const adminHref = active === 'admin' ? './' : base + '../potatisadmin/';
   const head = document.createElement('div');
   head.innerHTML = `
   <div class="plaid" style="height:12px"></div>
   ${DEMO ? '<div class="demo-bar">Demoläge – allt sparas bara i den här webbläsaren. <a href="https://github.com/stekbring/stekbring.github.io/tree/main/koppotatis#readme">Så kopplar du Firebase</a></div>' : ''}
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="index.html">
-        <img src="img/logo.svg" alt="" width="64" height="47">
+      <a class="brand" href="${base}index.html">
+        <img src="${base}img/logo.svg" alt="" width="64" height="47">
         <span><span class="brand-name">${esc(CONFIG.appName)}</span><span class="brand-sub">Gårdsbutik i Åseda – hemkört</span></span>
       </a>
       <button class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Meny">
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
       </button>
       <nav id="main-nav" class="main-nav">
-        ${NAV.map(([h, t]) => `<a href="${h}" ${active === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}
-        <a href="admin.html" class="admin-link" hidden ${active === 'admin.html' ? 'aria-current="page"' : ''}>Admin</a>
-        <a href="konto.html" class="btn btn-primary nav-account" ${active === 'konto.html' ? 'aria-current="page"' : ''}>Mitt potatiskonto</a>
+        ${NAV.map(([h, t]) => `<a href="${base}${h}" ${active === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}
+        <a href="${adminHref}" class="admin-link" hidden ${active === 'admin' ? 'aria-current="page"' : ''}>Admin</a>
+        <a href="${base}konto.html" class="btn btn-primary nav-account" ${active === 'konto.html' ? 'aria-current="page"' : ''}>Mitt potatiskonto</a>
       </nav>
     </div>
   </header>`;
@@ -150,12 +151,12 @@ export function chrome(active) {
   foot.innerHTML = `
     <div class="wrap footer-inner">
       <div class="footer-brand">
-        <img src="img/logo.svg" alt="" width="80" height="58">
+        <img src="${base}img/logo.svg" alt="" width="80" height="58">
         <div><strong>${esc(CONFIG.appName)}</strong><br><span>${esc(CONFIG.contact.address)} · ${esc(CONFIG.contact.email)} · ${esc(CONFIG.contact.phone)}</span></div>
       </div>
       <nav class="footer-nav">
-        ${NAV.map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}
-        <a href="konto.html">Mitt konto</a>
+        ${NAV.map(([h, t]) => `<a href="${base}${h}">${t}</a>`).join('')}
+        <a href="${base}konto.html">Mitt konto</a>
       </nav>
     </div>
     <div class="plaid" style="height:12px"></div>`;
@@ -167,6 +168,6 @@ export function chrome(active) {
   onUser((u) => {
     const a = $('.nav-account');
     a.textContent = u ? 'Mitt potatiskonto' : 'Logga in';
-    $('.admin-link').hidden = !isAdmin(u) || (DEMO && active !== 'admin.html' && !u);
+    $('.admin-link').hidden = !isAdmin(u);
   });
 }

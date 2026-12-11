@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin – Olles Potatis</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="../koppotatis/img/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="../koppotatis/css/style.css">
 <style>
   .tab-panel{padding-top:22px}
   .round{border-left:10px solid var(--c)}
@@ -32,7 +32,7 @@
   <div id="gate" class="card stack" hidden style="max-width:560px;margin:30px auto">
     <h1 style="font-size:34px">Admin</h1>
     <p id="gate-msg"></p>
-    <a href="konto.html?next=admin.html" class="btn btn-primary" style="align-self:flex-start">Logga in</a>
+    <a href="../koppotatis/konto.html?next=../potatisadmin/" class="btn btn-primary" style="align-self:flex-start">Logga in</a>
   </div>
 
   <div id="app" hidden class="stack" style="gap:20px">
@@ -129,11 +129,11 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
-import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset } from './js/store.js';
-import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast } from './js/common.js';
-import { CONFIG } from './js/config.js';
+import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset } from '../koppotatis/js/store.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast } from '../koppotatis/js/common.js';
+import { CONFIG } from '../koppotatis/js/config.js';
 
-chrome('admin.html');
+chrome('admin', '../koppotatis/');
 let s = await getSettings();
 let subs = [], map = null, layers = null, K = 1, lastRounds = [];
 const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
@@ -142,7 +142,7 @@ onUser(async (u) => {
   const ok = isAdmin(u);
   $('#gate').hidden = ok; $('#app').hidden = !ok;
   if (!u) $('#gate-msg').textContent = 'Logga in med ett adminkonto för att se prenumeranterna.';
-  else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin. Lägg till adressen i js/config.js och firestore.rules.`;
+  else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin. Lägg till adressen i koppotatis/js/config.js och firestore.rules.`;
   if (ok) { $('#demo-tools').hidden = !DEMO; await load(); }
 });
 

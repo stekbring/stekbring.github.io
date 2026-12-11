@@ -1,6 +1,7 @@
 # Olles Potatis – koppotatis
 
-Potatis på prenumeration från Åseda. Sajten ligger på `stekbring.github.io/koppotatis/`.
+Potatis på prenumeration från Åseda. Sajten ligger på `stekbring.github.io/koppotatis/` och adminsidan separat på `stekbring.github.io/potatisadmin/`
+(den använder koden och inställningarna här i `koppotatis/js/`).
 
 | Sida | Vad den gör |
 |---|---|
@@ -9,7 +10,7 @@ Potatis på prenumeration från Åseda. Sajten ligger på `stekbring.github.io/k
 | `kalkylator.html` | Potatiskalkylator: vuxna, tonåringar, barn, gånger per vecka, portionsstorlek, extra till chips/pommes |
 | `recept.html` | Receptboken – spara recept till din egen receptbok |
 | `konto.html` | Potatiskontot: ändra kg, hoppa över en månad, pausa, säg upp, statistik, egen receptbok |
-| `admin.html` | Prenumeranter, utkörning med karta och bästa rutt (1–3 rundor), Google Maps-länkar, mejlpåminnelse, inställningar |
+| `../potatisadmin/` | **Egen mapp:** prenumeranter, utkörning med karta och bästa rutt (1–3 rundor), Google Maps-länkar, mejlpåminnelse, inställningar |
 
 ## Demoläge (nu)
 
