@@ -21,6 +21,45 @@
   .set-table input{min-height:40px;padding:6px 8px}
   .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #2E2014;display:flex;align-items:center;justify-content:center}
   .pin span{transform:rotate(45deg);color:#fff;font:700 11px/1 sans-serif}
+  /* kundlistan: en rad per kund på dator, ett kort per kund på mobil */
+  .cust-list{border:2px solid var(--ink);border-radius:8px;background:var(--paper);overflow:hidden}
+  .cust-head,.cust{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 140px;gap:6px 18px;padding:12px 14px}
+  .cust-head{background:var(--hay);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding-top:10px;padding-bottom:10px;border-bottom:1px solid #D2C29C}
+  .cust{border-bottom:1px solid #D2C29C;font-size:14px;line-height:1.45;align-items:start}
+  .cust:last-child{border-bottom:0}
+  .cust>div{min-width:0;overflow-wrap:anywhere}
+  .cust-paused{background:#EFE6CF}
+  .cust-name{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:2px}
+  .cust-name strong{font-size:16px}
+  .cust-big{font-weight:700;font-size:16px}
+  .cust-lbl{display:none;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--red);font-weight:700}
+  .cust-btns{display:flex;flex-direction:column;gap:6px}
+  .cust-btns .btn{width:100%;min-height:36px;padding:4px 8px;white-space:nowrap}
+  .cust-btns .cust-minor{display:flex;gap:6px}
+  .cust-btns .cust-minor .btn{flex:1 1 auto;width:auto}
+  .cust-btns .cust-minor .btn:last-child{flex:0 0 38px;padding:4px 0}
+  .nowrap{white-space:nowrap}
+  @media (max-width:1000px){
+    .cust-head{display:none}
+    .cust{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;padding:14px}
+    .cust-who{grid-column:1/-1}
+    .cust-lbl{display:block}
+    .cust-btns{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:10px}
+    .cust-btns .btn{width:auto;flex:1 1 120px;min-height:42px}
+    .cust-btns .cust-minor{flex:1 1 160px}
+    .cust-btns .cust-minor .btn{flex:1 1 auto}
+    .cust-btns .cust-minor .btn:last-child{flex:0 0 46px}
+  }
+  @media (max-width:640px){
+    .cust-list{border:0;background:none;overflow:visible}
+    #rows{display:flex;flex-direction:column;gap:12px}
+    .cust{grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:10px;background:var(--paper)}
+    .cust:last-child{border-bottom:2px solid var(--ink)}
+    .cust.cust-paused{background:#EFE6CF}
+    .cust-ship{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:8px}
+    .cust-btns .btn{flex:1 1 40%}
+  }
+  @media print{.cust-head,.cust{grid-template-columns:1.45fr 1.25fr 1fr 1fr}}
   /* utkörningsläge */
   #drive{position:fixed;inset:0;z-index:900;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
   .dv-top{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;padding-top:max(8px,env(safe-area-inset-top));background:var(--ink-dark);color:#F7EEDA;font-size:18px}
@@ -115,10 +154,10 @@
         <select id="fstatus" aria-label="Status" style="width:auto"><option value="">Alla</option><option value="aktiv">Aktiva</option><option value="pausad">Pausade</option><option value="uppsagd">Uppsagda</option></select>
         <button class="btn" id="csv">Exportera CSV</button>
       </div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Namn</th><th>Adress & lådplats</th><th>Avstånd</th><th>Kg/mån</th><th>Storlek & sorter</th><th>Lådor</th><th>Kr/mån</th><th>Betalning</th><th>Status</th><th>Levererat</th><th>Pant</th><th>Åtgärder</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table></div>
+      <div class="cust-list">
+        <div class="cust-head" aria-hidden="true"><span>Kund</span><span>Beställning</span><span>Pris & betalning</span><span>Leveranser & pant</span><span></span></div>
+        <div id="rows"></div>
+      </div>
       <p id="no-rows" class="muted" hidden>Inga prenumeranter här än.</p>
     </section>
 
@@ -340,25 +379,49 @@ function statusBadge(x) {
 function drawRows() {
   const list = filtered();
   $('#no-rows').hidden = list.length > 0;
-  $('#rows').innerHTML = list.map((x) => `<tr>
-    <td class="wrap-cell"><strong>${esc(x.name)}</strong><br><span class="small">${esc(x.email)}<br>${esc(x.phone || '')}</span></td>
-    <td class="wrap-cell">${esc(x.street)}, ${esc(x.postnr)} ${esc(x.city)}<br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}${x.driverNote ? '<br>Bra att veta: ' + esc(x.driverNote) : ''}</span></td>
-    <td>${x.km != null ? (x.km / 10).toFixed(1).replace('.', ',') + ' mil' : '–'}</td>
-    <td><strong>${kgFmt(x.kg)}</strong></td>
-    <td class="wrap-cell small">${esc(SIZES[x.size] || '–')}<br><span class="muted">${esc(varietyText(x.varieties)).replace(/, /g, '<br>')}</span></td>
-    <td class="wrap-cell small">${esc(x.boxes || '')}</td>
-    <td>${kr(priceOf(x))}${coOf(x).n > 1 ? `<br><span class="small muted">samfrakt 1/${coOf(x).n}</span>` : ''}</td>
-    <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind !== false || x.remindSms ? `<br><span class="small muted">påminn: ${[x.remind !== false ? 'mejl' : '', x.remindSms ? 'SMS' : ''].filter(Boolean).join(' + ')}</span>` : ''}</td>
-    <td>${statusBadge(x)}</td>
-    <td>${kgFmt(x.stats?.deliveredKg || 0)}<br><span class="small muted">${x.stats?.deliveries || 0} ggr · ${x.stats?.paidDeliveries || 0} betalda</span></td>
-    <td>${kr(x.deposit || 0)}${x.status === 'uppsagd' ? (x.depositRefunded ? '<br><span class="small ok">återbetald</span>' : '<br><span class="small error">ska tillbaka</span>') : ''}</td>
-    <td><div class="row" style="gap:6px;flex-wrap:nowrap">
-      <button class="btn btn-small" data-a="deliver" data-u="${esc(x.uid)}" ${(x.status || 'aktiv') !== 'aktiv' ? 'disabled' : ''}>Levererad</button>
-      ${(x.stats?.paidDeliveries || 0) < (x.stats?.deliveries || 0) ? `<button class="btn btn-small" data-a="paid" data-u="${esc(x.uid)}" title="Markera äldsta obetalda leveransen som betald">Betald</button>` : ''}
-      <button class="btn btn-small" data-a="toggle" data-u="${esc(x.uid)}">${(x.status || 'aktiv') === 'aktiv' ? 'Pausa' : 'Aktivera'}</button>
-      ${x.status === 'uppsagd' && !x.depositRefunded ? `<button class="btn btn-small" data-a="refund" data-u="${esc(x.uid)}">Pant betald</button>` : ''}
-      <button class="btn btn-small" data-a="del" data-u="${esc(x.uid)}" aria-label="Ta bort ${esc(x.name)}">×</button>
-    </div></td></tr>`).join('');
+  $('#rows').innerHTML = list.map((x) => {
+    const st = x.status || 'aktiv', co = coOf(x).n, del = x.stats?.deliveries || 0, paid = x.stats?.paidDeliveries || 0;
+    const remind = [x.remind !== false ? 'mejl' : '', x.remindSms ? 'SMS' : ''].filter(Boolean).join(' + ');
+    const contact = [x.email ? esc(x.email) : '', x.phone ? `<span class="nowrap">${esc(x.phone)}</span>` : ''].filter(Boolean).join(' · ');
+    const vars = varietyText(x.varieties);
+    const boxKm = [x.boxes ? esc(x.boxes) : '', x.km != null ? (x.km / 10).toFixed(1).replace('.', ',') + ' mil' : ''].filter(Boolean).join(' · ');
+    return `<article class="cust${st !== 'aktiv' ? ' cust-paused' : ''}">
+    <div class="cust-who">
+      <div class="cust-name"><strong>${esc(x.name)}</strong>${statusBadge(x)}</div>
+      <div>${esc(x.street)}, ${esc(x.postnr)} ${esc(x.city)}</div>
+      <div class="small muted">Lådan: ${esc(x.boxPlace || '–')}${x.driverNote ? ' · Bra att veta: ' + esc(x.driverNote) : ''}</div>
+      ${contact ? `<div class="small muted">${contact}</div>` : ''}
+    </div>
+    <div class="cust-order">
+      <span class="cust-lbl">Beställning</span>
+      <div class="cust-big">${kgFmt(x.kg)}/mån</div>
+      <div>${esc(SIZES[x.size] || '–')}</div>
+      ${vars ? `<div class="small muted">${esc(vars)}</div>` : ''}
+      ${boxKm ? `<div class="small muted">${boxKm}</div>` : ''}
+    </div>
+    <div class="cust-pay">
+      <span class="cust-lbl">Pris & betalning</span>
+      <div class="cust-big">${kr(priceOf(x))}/mån</div>
+      ${co > 1 ? `<div class="small muted">samfrakt 1/${co}</div>` : ''}
+      <div>${esc(PAYMENTS[x.payment] || '–')}</div>
+      ${remind ? `<div class="small muted">påminn: ${remind}</div>` : ''}
+    </div>
+    <div class="cust-ship">
+      <span class="cust-lbl">Leveranser & pant</span>
+      <div><strong>${kgFmt(x.stats?.deliveredKg || 0)}</strong> levererat</div>
+      <div class="small ${paid < del ? 'error' : 'muted'}">${del} ggr · ${paid} betalda</div>
+      <div class="small muted">Pant ${kr(x.deposit || 0)}${st === 'uppsagd' ? (x.depositRefunded ? ' · <span class="ok">återbetald</span>' : ' · <span class="error">ska tillbaka</span>') : ''}</div>
+    </div>
+    <div class="cust-btns no-print">
+      <button class="btn btn-small" data-a="deliver" data-u="${esc(x.uid)}" ${st !== 'aktiv' ? 'disabled' : ''}>Levererad</button>
+      ${paid < del ? `<button class="btn btn-small" data-a="paid" data-u="${esc(x.uid)}" title="Markera äldsta obetalda leveransen som betald">Betald</button>` : ''}
+      ${st === 'uppsagd' && !x.depositRefunded ? `<button class="btn btn-small" data-a="refund" data-u="${esc(x.uid)}">Pant betald</button>` : ''}
+      <div class="cust-minor">
+        <button class="btn btn-small" data-a="toggle" data-u="${esc(x.uid)}">${st === 'aktiv' ? 'Pausa' : 'Aktivera'}</button>
+        <button class="btn btn-small" data-a="del" data-u="${esc(x.uid)}" aria-label="Ta bort ${esc(x.name)}" title="Ta bort">×</button>
+      </div>
+    </div></article>`;
+  }).join('');
   $$('[data-a]').forEach((b) => b.onclick = () => act(b.dataset.a, b.dataset.u));
 }
 async function deliver(x) {
