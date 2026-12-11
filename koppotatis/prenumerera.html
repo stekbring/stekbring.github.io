@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prenumerera – Olles Potatis</title>
-<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -70,15 +71,20 @@
       <!-- 4 påminnelse -->
       <section class="card">
         <div class="step-title"><span class="num">4</span><h2 style="font-size:26px">Påminnelse</h2></div>
-        <label class="check"><input id="remind" type="checkbox" checked><span>Mejla mig dagen innan vi kommer, så jag hinner ställa ut den tomma lådan.</span></label>
+        <p style="margin-bottom:10px">Vi påminner dig dagen innan vi kommer, så du hinner ställa ut den tomma lådan.</p>
+        <div class="stack" style="gap:10px">
+          <label class="check"><input id="remind" type="checkbox" checked><span>Påminn mig med <strong>mejl</strong></span></label>
+          <label class="check"><input id="remindSms" type="checkbox"><span>Påminn mig med <strong>SMS</strong> <span class="small muted">(fyll i telefonnummer ovan)</span></span></label>
+        </div>
       </section>
 
       <!-- 5 betalning -->
       <section class="card">
         <div class="step-title"><span class="num">5</span><h2 style="font-size:26px">Betalning</h2></div>
         <div class="choices" role="radiogroup" aria-label="Betalsätt">
-          <label class="choice"><input type="radio" name="payment" value="autogiro" checked><span><strong>Autogiro</strong><span class="small">Dras automatiskt från ditt konto varje månad. Vi skickar ett medgivande att godkänna.</span></span></label>
-          <label class="choice"><input type="radio" name="payment" value="kort"><span><strong>Kort</strong><span class="small">Dras från ditt kort varje månad. Vi skickar en länk för att lägga in kortet.</span></span></label>
+          <label class="choice"><input type="radio" name="payment" value="kort" checked><span><strong>Kort</strong><span class="small">Dras automatiskt från ditt kort varje månad.</span></span></label>
+          <label class="choice"><input type="radio" name="payment" value="swish"><span><strong>Swish – automatiskt</strong><span class="small">Godkänn en gång med BankID i Swish-appen, sen dras beloppet automatiskt varje månad.</span></span></label>
+          <label class="choice"><input type="radio" name="payment" value="autogiro"><span><strong>Autogiro</strong><span class="small">Dras automatiskt från ditt bankkonto. Vi skickar ett medgivande att godkänna.</span></span></label>
           <label class="choice"><input type="radio" name="payment" value="faktura"><span><strong>Faktura</strong><span class="small">En faktura per mejl varje månad.</span></span></label>
         </div>
         <label class="check" style="margin-top:16px"><input id="consent" type="checkbox"><span>Jag godkänner att <strong id="consent-sum">–</strong> dras varje månad tills jag säger upp prenumerationen, och att lådan kostar <strong id="consent-box">–</strong> första gången (pengarna tillbaka när jag lämnar tillbaka lådan).</span></label>
@@ -113,7 +119,7 @@
 
 <script type="module">
 import { getSettings, onUser, getSub, saveSub, signUp } from './js/store.js';
-import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, haversineKm, ringFor, cleanPostnr, SIZES, toast } from './js/common.js';
+import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, haversineKm, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
 
 chrome('prenumerera.html');
 const s = await getSettings();
@@ -188,8 +194,9 @@ onUser(async (u) => {
     if (!P.get('kg')) kgIn.value = range.value = existing.kg;
     ['name', 'phone', 'street', 'postnr', 'city', 'boxPlace'].forEach((k) => { if (existing[k] != null) $('#' + k).value = existing[k]; });
     if (!P.get('size')) $(`input[name=size][value=${existing.size || 'ingen'}]`).checked = true;
-    $(`input[name=payment][value=${existing.payment || 'autogiro'}]`).checked = true;
+    const pm = $(`input[name=payment][value=${existing.payment || 'kort'}]`); if (pm) pm.checked = true;
     $('#remind').checked = existing.remind !== false;
+    $('#remindSms').checked = !!existing.remindSms;
     $('#consent').checked = true;
     if (existing.lat) {
       lastAddr = existing.street + cleanPostnr(existing.postnr) + existing.city;
@@ -206,6 +213,7 @@ $('#f').addEventListener('submit', async (e) => {
   const need = ['name', 'street', 'postnr', 'city', 'boxPlace'].filter((id) => !$('#' + id).value.trim());
   if (need.length) { err.textContent = 'Fyll i namn, adress och var lådan ska stå.'; $('#' + need[0]).focus(); return; }
   if (!$('#consent').checked) { err.textContent = 'Kryssa i att du godkänner månadsdragningen.'; return; }
+  if ($('#remindSms').checked && !intlPhone($('#phone').value)) { err.textContent = 'Fyll i ett telefonnummer för SMS-påminnelsen.'; $('#phone').focus(); return; }
   if (!user && (!$('#email').value.trim() || $('#pw').value.length < 6)) { err.textContent = 'Fyll i e-post och ett lösenord på minst 6 tecken för ditt konto.'; return; }
   const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Sparar…';
   try {
@@ -218,7 +226,7 @@ $('#f').addEventListener('submit', async (e) => {
       name: $('#name').value.trim(), email: user.email, phone: $('#phone').value.trim(),
       street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
       boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10,
-      kg: k, size: size(), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked,
+      kg: k, size: size(), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
       shipping: sh.price, monthlyPrice: k * s.pricePerKg + sh.price, pricePerKg: s.pricePerKg,
       boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),
       status: existing ? existing.status || 'aktiv' : 'aktiv', skip: existing ? existing.skip || [] : [],

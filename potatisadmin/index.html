@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin – Olles Potatis</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="../koppotatis/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="../koppotatis/img/favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -130,7 +130,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
 import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset } from '../koppotatis/js/store.js';
-import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast } from '../koppotatis/js/common.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 
 chrome('admin', '../koppotatis/');
@@ -203,7 +203,7 @@ function drawRows() {
     <td>${esc(SIZES[x.size] || '–')}</td>
     <td class="wrap-cell small">${esc(x.boxes || '')}</td>
     <td>${kr(priceOf(x))}</td>
-    <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind ? '<br><span class="small muted">vill ha mejl</span>' : ''}</td>
+    <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind !== false || x.remindSms ? `<br><span class="small muted">påminn: ${[x.remind !== false ? 'mejl' : '', x.remindSms ? 'SMS' : ''].filter(Boolean).join(' + ')}</span>` : ''}</td>
     <td>${statusBadge(x)}</td>
     <td>${kgFmt(x.stats?.deliveredKg || 0)}<br><span class="small muted">${x.stats?.deliveries || 0} ggr</span></td>
     <td>${kr(x.deposit || 0)}${x.status === 'uppsagd' ? (x.depositRefunded ? '<br><span class="small ok">återbetald</span>' : '<br><span class="small error">ska tillbaka</span>') : ''}</td>
@@ -312,6 +312,14 @@ function gmapsLinks(order) {
   for (let i = 0; i < pts.length - 1; i += 9) links.push({ url: 'https://www.google.com/maps/dir/' + pts.slice(i, i + 10).join('/'), from: i + 1, to: Math.min(i + 9, pts.length - 2) });
   return links;
 }
+function smsFor(order) {
+  const nrs = order.filter((x) => x.remindSms && intlPhone(x.phone)).map((x) => intlPhone(x.phone));
+  const d = s.nextDelivery ? fmtDate(s.nextDelivery) : 'imorgon';
+  const body = `Hej! Vi kör ut potatis ${d}. Ställ ut den tomma lådan på din vanliga plats så byter vi mot en full. Hoppa över? Gör det på ditt potatiskonto. /${CONFIG.appName}`;
+  const ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  const href = ios ? `sms:/open?addresses=${nrs.join(',')}&body=${encodeURIComponent(body)}` : `sms:${nrs.join(',')}?body=${encodeURIComponent(body)}`;
+  return { count: nrs.length, href, nrs, body };
+}
 function mailtoFor(order) {
   const to = order.filter((x) => x.remind !== false && x.email).map((x) => x.email);
   const d = s.nextDelivery ? fmtDate(s.nextDelivery) : 'imorgon';
@@ -342,17 +350,20 @@ $('#calc-route').addEventListener('click', async () => {
     r.order.forEach((x, n) => L.marker([x.lat, x.lng], { icon: pinIcon(c, n + 1) }).addTo(layers).bindPopup(`<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)} · Lådan: ${esc(x.boxPlace || '')}`));
   });
   $('#rounds').innerHTML = lastRounds.map((r, i) => {
-    const c = COLORS[i % COLORS.length], kg = r.order.reduce((t, x) => t + x.kg, 0), m = mailtoFor(r.order);
+    const c = COLORS[i % COLORS.length], kg = r.order.reduce((t, x) => t + x.kg, 0), m = mailtoFor(r.order), sm = smsFor(r.order);
     const h = Math.floor(r.min / 60), mm = Math.round(r.min % 60);
     return `<div class="card round stack" style="--c:${c};gap:10px">
       <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:24px;font-weight:400">Runda ${i + 1}</h3><span class="badge">${r.order.length} stopp</span></div>
       <p class="small">${r.km.toFixed(0)} km · ca ${h ? h + ' h ' : ''}${mm} min körning · ${kgFmt(kg)}${r.road ? '' : ' (uppskattat)'}</p>
       <div class="row no-print">${gmapsLinks(r.order).map((l, j, arr) => `<a class="btn btn-small btn-green" target="_blank" rel="noopener" href="${l.url}">Öppna i Google Maps${arr.length > 1 ? ` (del ${j + 1})` : ''}</a>`).join('')}
         <a class="btn btn-small" href="${m.href}">Mejla påminnelse (${m.count})</a>
+        <a class="btn btn-small" href="${sm.href}" ${sm.count ? '' : 'aria-disabled="true" style="opacity:.5;pointer-events:none"'}>SMS-påminnelse (${sm.count})</a>
+        <button class="btn btn-small" data-copy-sms="${i}" ${sm.count ? '' : 'disabled'}>Kopiera SMS-nummer</button>
         <button class="btn btn-small" data-deliver-round="${i}">Hela rundan levererad</button></div>
       <div>${r.order.map((x, n) => `<div class="stop"><span class="n">${n + 1}</span><div><strong>${esc(x.name)}</strong><br><span class="small">${esc(x.street)}, ${esc(x.city)} · ${esc(x.phone || '')}</span><br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}</span></div><strong>${kgFmt(x.kg)}</strong></div>`).join('')}</div>
     </div>`;
   }).join('');
+  $$('[data-copy-sms]').forEach((b) => b.onclick = async () => { const sm = smsFor(lastRounds[+b.dataset.copySms].order); try { await navigator.clipboard.writeText(sm.nrs.join(', ') + '\n\n' + sm.body); toast('Nummer och text kopierade'); } catch { prompt('Kopiera:', sm.nrs.join(', ')); } });
   $$('[data-deliver-round]').forEach((b) => b.onclick = async () => {
     const r = lastRounds[+b.dataset.deliverRound];
     if (!confirm(`Registrera leverans för alla ${r.order.length} i runda ${+b.dataset.deliverRound + 1}?`)) return;

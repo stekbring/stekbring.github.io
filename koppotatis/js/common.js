@@ -1,6 +1,6 @@
 // Delade hjälpfunktioner, sidhuvud och sidfot.
 import { CONFIG } from './config.js';
-import { DEMO, onUser, isAdmin } from './store.js';
+import { DEMO, onUser } from './store.js';
 
 /* ───────── format ───────── */
 export const kr = (n) => Math.round(n).toLocaleString('sv-SE') + ' kr';
@@ -18,7 +18,9 @@ export const deliveryMonth = (s) => (s.nextDelivery ? s.nextDelivery.slice(0, 7)
 export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
 export const SIZES ={ sma: 'Små potatisar', stora: 'Stora potatisar', ingen: 'Ingen preferens' };
-export const PAYMENTS = { autogiro: 'Autogiro', kort: 'Kort', faktura: 'Faktura' };
+export const PAYMENTS = { kort: 'Kort', swish: 'Swish (automatiskt)', autogiro: 'Autogiro', faktura: 'Faktura' };
+// Telefonnummer till +46-format
+export const intlPhone = (p) => { let d = String(p || '').replace(/[^\d+]/g, ''); if (d.startsWith('00')) d = '+' + d.slice(2); if (d.startsWith('0')) d = '+46' + d.slice(1); return d.length >= 9 ? d : ''; };
 
 /* ───────── avstånd & frakt ───────── */
 export function haversineKm(a, b) {
@@ -123,7 +125,6 @@ const NAV = [
 ];
 
 export function chrome(active, base = '') {
-  const adminHref = active === 'admin' ? './' : base + '../potatisadmin/';
   const head = document.createElement('div');
   head.innerHTML = `
   <div class="plaid" style="height:12px"></div>
@@ -131,7 +132,7 @@ export function chrome(active, base = '') {
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="${base}index.html" aria-label="${esc(CONFIG.appName)} – startsidan">
-        <img class="brand-word" src="${base}img/logo-olle.svg" alt="Olle" width="135" height="69">
+        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="122" height="62">
         <span class="brand-sub">Potatis från gården<br>i Åseda – hemkört</span>
       </a>
       <button class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Meny">
@@ -139,7 +140,6 @@ export function chrome(active, base = '') {
       </button>
       <nav id="main-nav" class="main-nav">
         ${NAV.map(([h, t]) => `<a href="${base}${h}" ${active === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}
-        <a href="${adminHref}" class="admin-link" hidden ${active === 'admin' ? 'aria-current="page"' : ''}>Admin</a>
         <a href="${base}konto.html" class="btn btn-primary nav-account" ${active === 'konto.html' ? 'aria-current="page"' : ''}>Mitt potatiskonto</a>
       </nav>
     </div>
@@ -151,7 +151,7 @@ export function chrome(active, base = '') {
   foot.innerHTML = `
     <div class="wrap footer-inner">
       <div class="footer-brand">
-        <img src="${base}img/logo.svg" alt="" width="52" height="54">
+        <img src="${base}img/logo-O.webp" alt="" width="52" height="54">
         <div><strong>${esc(CONFIG.appName)}</strong><br><span>${esc(CONFIG.contact.address)} · ${esc(CONFIG.contact.email)} · ${esc(CONFIG.contact.phone)}</span></div>
       </div>
       <nav class="footer-nav">
@@ -168,6 +168,5 @@ export function chrome(active, base = '') {
   onUser((u) => {
     const a = $('.nav-account');
     a.textContent = u ? 'Mitt potatiskonto' : 'Logga in';
-    $('.admin-link').hidden = !isAdmin(u);
   });
 }

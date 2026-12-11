@@ -33,14 +33,20 @@ Fler admins: lägg till adressen både i `js/config.js` och i `firestore.rules`.
 
 ## Betalning
 
-Första versionen är förberedd: kunden väljer **autogiro, kort eller faktura** och godkänner månadsbeloppet.
+Första versionen är förberedd: kunden väljer **kort (standard), Swish automatiskt, autogiro eller faktura** och godkänner månadsbeloppet.
+Swish automatiskt kräver avtalet *Swish Återkommande betalningar* hos er bank och en anslutning till Swish API (behöver en liten server/Cloud Function).
+
 Själva dragningen sköts utanför sajten tills vidare – på adminsidan syns vem som ska betala vad (exportera CSV).
 Riktig autogiro kräver ett avtal med banken/Bankgirot eller en tjänst som Billecta; kortdragningar kan kopplas via t.ex. Stripe
 (kräver Firebase Blaze-planen och en Cloud Function).
 
-## Mejlpåminnelser
+## Påminnelser (mejl och SMS)
 
-På **Admin → Utkörning & rutt** finns *Mejla påminnelse* för varje runda. Den öppnar ett färdigt mejlutkast (BCC till alla
+Kunden väljer mejl, SMS eller båda. På **Admin → Utkörning & rutt** finns *SMS-påminnelse* för varje runda: den öppnar
+mobilens SMS-app med alla nummer och en färdig text, så du ser utkastet innan du skickar. *Kopiera SMS-nummer* finns som reserv.
+Automatiska SMS kan kopplas på senare via t.ex. 46elks och en Cloudflare Worker.
+
+Där finns också *Mejla påminnelse*. Den öppnar ett färdigt mejlutkast (BCC till alla
 på rundan som vill ha påminnelse) i ditt mejlprogram, så du ser det innan du skickar.
 Vill ni automatisera senare: Firebase-tillägget *Trigger Email* (kräver Blaze).
 

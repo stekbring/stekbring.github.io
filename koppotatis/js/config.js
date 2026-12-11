@@ -53,7 +53,7 @@ export const CONFIG = {
     ],
     // Ungefärlig vikt per potatis i gram, för "cirka antal potatisar".
     gramsPerPotato: { sma: 70, ingen: 130, stora: 230 },
-    deliveryInfo: 'Vi kör ut en gång i månaden. Du får ett mejl dagen innan.',
+    deliveryInfo: 'Vi kör ut en gång i månaden. Du får mejl eller SMS dagen innan.',
     nextDelivery: '',        // datum för nästa utkörning (ÅÅÅÅ-MM-DD), sätts i admin
   },
 };

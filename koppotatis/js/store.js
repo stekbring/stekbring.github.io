@@ -161,7 +161,7 @@ export function demoSeed(settings) {
   const o = settings.origin;
   const orter = ['Lenhovda', 'Alstermo', 'Fröseke', 'Älghult', 'Norrhult', 'Klavreström', 'Nybro', 'Växjö', 'Vetlanda', 'Lessebo', 'Emmaboda', 'Kosta', 'Hultsfred', 'Eriksmåla', 'Braås', 'Rydaholm'];
   const sizes = ['sma', 'ingen', 'stora'];
-  const pays = ['autogiro', 'autogiro', 'kort', 'faktura'];
+  const pays = ['kort', 'kort', 'swish', 'swish', 'autogiro'];
   for (let i = 0; i < 16; i++) {
     const ang = Math.random() * Math.PI * 2, km = 4 + Math.random() * 85;
     const lat = o.lat + (km / 111) * Math.sin(ang), lng = o.lng + (km / (111 * Math.cos(o.lat * Math.PI / 180))) * Math.cos(ang);
@@ -172,7 +172,7 @@ export function demoSeed(settings) {
       uid, name: 'Testkund ' + (i + 1), email: 'testkund' + (i + 1) + '@exempel.se', phone: '070-000 00 ' + String(i).padStart(2, '0'),
       street: 'Testvägen ' + (i + 1), postnr: '360 ' + String(10 + i), city: orter[i % orter.length], lat, lng,
       boxPlace: ['Vid garaget', 'På trappan', 'Vid brevlådan', 'I förrådet, olåst'][i % 4],
-      kg, size: sizes[i % 3], payment: pays[i % 4], remind: i % 3 !== 0, status: i === 5 ? 'pausad' : 'aktiv', skip: [],
+      kg, size: sizes[i % 3], payment: pays[i % 5], remind: i % 3 !== 0, remindSms: i % 2 === 0, status: i === 5 ? 'pausad' : 'aktiv', skip: [],
       createdAt: new Date(Date.now() - (n + 1) * 30 * 864e5).toISOString(),
       stats: { deliveredKg: kg * n, deliveries: n }, history: [],
     };
