@@ -21,7 +21,9 @@ const stops = () => (st ? st.rounds[st.round] || [] : []);
 const handled = (uid) => !!(st.done[uid] || st.skipped[uid]);
 const doneIn = (r) => r.filter(handled).length;
 const time = (iso) => new Date(iso).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-const addr = (x) => `${x.street || ''}, ${x.postnr || ''} ${x.city || ''}`.trim();
+const pnFmt = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 5 ? d.slice(0, 3) + ' ' + d.slice(3) : String(p || ''); };
+// Kundens egen adress till Google Maps (Google känner till husnumren, det gör inte alltid vår karta)
+const addr = (x) => `${x.street || ''}, ${pnFmt(x.postnr)} ${x.city || ''}`.replace(/\s+/g, ' ').trim();
 const navUrl = (dest) => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(dest);
 
 // opt: { getSubs, getSettings, deliver(x) → historikpost, undo(x, post) }

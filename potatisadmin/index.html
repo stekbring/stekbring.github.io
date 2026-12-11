@@ -749,12 +749,14 @@ function drawRouteBase() {
   if (roadMode(s)) roadZones(s).then((z) => { if (!z) return; ringLayer.clearLayers(); z.forEach((x) => L.polygon(x.latlngs, ringSt).addTo(ringLayer)); });
   L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G') }).addTo(layers).bindPopup('Gården');
   const go = subs.filter(inThisDelivery);
-  go.forEach((x) => L.marker([x.lat, x.lng], { icon: pinIcon('#8A6033', '') }).addTo(layers).bindPopup(`<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
+  go.forEach((x) => subMarker(x, pinIcon(x.geoExact || x.geoManual ? '#8A6033' : '#C98A1E', x.geoExact || x.geoManual ? '' : '?'), `<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   const all = [[s.origin.lat, s.origin.lng], ...go.map((x) => [x.lat, x.lng])];
   if (all.length > 1) map.fitBounds(all, { padding: [30, 30] });
   else map.setView([s.origin.lat, s.origin.lng], 9);
   const kg = go.reduce((t, x) => t + x.kg, 0);
-  $('#route-sum').textContent = `${go.length} adresser i ${monthName(deliveryMonth(s))} · ${kgFmt(kg)} totalt. (Pausade och de som hoppar över är borträknade.)`;
+  const approx = go.filter((x) => !x.geoExact && !x.geoManual).length;
+  $('#route-sum').textContent = `${go.length} adresser i ${monthName(deliveryMonth(s))} · ${kgFmt(kg)} totalt. (Pausade och de som hoppar över är borträknade.)`
+    + (approx ? ` ${approx} har ungefärlig position (gul markör med ?), eftersom kartan saknar husnumret. Dra markören till rätt hus så sparas det.` : '');
   const cnt = {}; go.forEach((x) => boxesFor(x.kg, s).forEach((b) => cnt[b.name] = (cnt[b.name] || 0) + 1));
   $('#pack').innerHTML = go.length ? 'Packa: ' + esc(Object.entries(cnt).map(([n, c]) => `${c} × ${n}`).join(', '))
     + '<br>Sorter: ' + esc(varietyTotals(go).map((v) => `${kgFmt(v.kg)} ${v.name}`).join(' · ')) : '';
@@ -861,11 +863,31 @@ async function osrmTrip(stops) {
   const order = stops.map((x, i) => ({ x, idx: j.waypoints[i + 1].waypoint_index })).sort((a, b) => a.idx - b.idx).map((y) => y.x);
   return { order, km: j.trips[0].distance / 1000, min: j.trips[0].duration / 60, line: j.trips[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]), road: true };
 }
+// Google Maps får kundens egen adress (gata, nummer, postnummer, ort) – Google känner till husnumren.
+// Gården skickas som koordinater.
+const pnFmt = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 5 ? d.slice(0, 3) + ' ' + d.slice(3) : String(p || ''); };
+const addrText = (x) => (x.street && x.city ? `${x.street}, ${pnFmt(x.postnr)} ${x.city}`.replace(/\s+/g, ' ').trim() : `${x.lat.toFixed(5)},${x.lng.toFixed(5)}`);
 function gmapsLinks(order) {
-  const pts = [s.origin, ...order, s.origin].map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`);
+  const home = `${s.origin.lat.toFixed(5)},${s.origin.lng.toFixed(5)}`;
+  const pts = [home, ...order.map(addrText), home];
   const links = [];
-  for (let i = 0; i < pts.length - 1; i += 9) links.push({ url: 'https://www.google.com/maps/dir/' + pts.slice(i, i + 10).join('/'), from: i + 1, to: Math.min(i + 9, pts.length - 2) });
+  for (let i = 0; i < pts.length - 1; i += 9) links.push({ url: 'https://www.google.com/maps/dir/' + pts.slice(i, i + 10).map(encodeURIComponent).join('/'), from: i + 1, to: Math.min(i + 9, pts.length - 2) });
   return links;
+}
+// Kundmarkör på kartan. Går att dra till rätt hus – positionen sparas på kunden.
+function subMarker(x, icon, html) {
+  const approx = !x.geoExact && !x.geoManual;
+  const m = L.marker([x.lat, x.lng], { icon, draggable: true, title: 'Dra för att flytta till rätt hus' }).addTo(layers);
+  m.bindPopup(html + (approx ? '<br><span style="color:#8A2A1D">Ungefärlig position (kartan saknar husnumret). Dra markören till rätt hus.</span>' : x.geoManual ? '<br><span class="muted">Position flyttad för hand.</span>' : ''));
+  m.on('dragend', async () => {
+    const p = m.getLatLng();
+    if (!confirm(`Spara ny position för ${x.name}?`)) { m.setLatLng([x.lat, x.lng]); return; }
+    const patch = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), geoManual: true };
+    await adminUpdateSub(x.uid, patch);
+    Object.assign(x, patch);
+    toast('Positionen är sparad. Räkna om rutten för att se ändringen.');
+  });
+  return m;
 }
 function smsFor(order) {
   const nrs = order.filter((x) => x.remindSms && intlPhone(x.phone)).map((x) => intlPhone(x.phone));
@@ -912,7 +934,7 @@ async function calcRoute() {
   lastRounds.forEach((r, i) => {
     const c = COLORS[i % COLORS.length];
     L.polyline(r.line, { color: c, weight: 4, opacity: .85, dashArray: r.road ? null : '6 6' }).addTo(layers);
-    r.order.forEach((x, n) => L.marker([x.lat, x.lng], { icon: pinIcon(c, n + 1) }).addTo(layers).bindPopup(`<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
+    r.order.forEach((x, n) => subMarker(x, pinIcon(c, n + 1), `<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   });
   $('#rounds').innerHTML = lastRounds.map((r, i) => {
     const c = COLORS[i % COLORS.length], kg = r.order.reduce((t, x) => t + x.kg, 0), m = mailtoFor(r.order), sm = smsFor(r.order);

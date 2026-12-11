@@ -78,11 +78,22 @@ function gput(k, v) { const c = gcache(); c[k] = v; try { localStorage.setItem(G
 // Nominatim tillåter max en fråga per sekund, så frågorna köas
 let nomQueue = Promise.resolve();
 const nomSlot = () => { const p = nomQueue.then(() => new Promise((r) => setTimeout(r, 1100))); nomQueue = p; return nomQueue; };
-async function nominatim(params) {
-  const k = 'n:' + new URLSearchParams(params).toString();
+// place = orten kunden skrev. Bland upp till fem träffar väljs den som ligger i rätt ort
+// och helst har husnumret (det finns t.ex. en Storgatan både i Åseda och i Fröseke).
+const norm = (t) => String(t || '').toLowerCase().trim();
+function score(x, place, pn) {
+  const a = x.address || {};
+  let p = 0;
+  if (a.house_number) p += 2;
+  if (place && ['city', 'town', 'village', 'hamlet', 'suburb', 'isolated_dwelling', 'locality', 'neighbourhood', 'quarter'].some((f) => norm(a[f]) === norm(place))) p += 3;
+  if (pn && String(a.postcode || '').replace(/\D/g, '') === pn) p += 1;
+  return p;
+}
+async function nominatim(params, place = '', pn = '') {
+  const k = 'n:' + new URLSearchParams(params).toString() + (place ? '|' + norm(place) : '');
   const hit = gcache()[k];
   if (hit) return hit;
-  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&' + new URLSearchParams(params);
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${place ? 5 : 1}&countrycodes=se&addressdetails=1&` + new URLSearchParams(params);
   let r = null;
   for (let i = 0; i < 2; i++) { // ett nytt försök om servern säger "för många frågor"
     const wait = nomQueue; nomSlot(); await wait;
@@ -93,7 +104,9 @@ async function nominatim(params) {
   if (!r) throw new Error('Adressen kunde inte kontrolleras just nu. Försök igen senare.');
   if (!r.ok) throw new Error('Adressen kunde inte kontrolleras just nu. Försök igen senare.');
   const j = await r.json();
-  const res = j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
+  const best = j.reduce((b, x) => (!b || score(x, place, pn) > score(b, place, pn) ? x : b), null);
+  // exact = kartan känner till husnumret. Annars är det t.ex. mitten av gatan.
+  const res = best ? { lat: +best.lat, lng: +best.lon, label: best.display_name, exact: !!(best.address && best.address.house_number) } : null;
   if (res) gput(k, res); // bara träffar sparas, så att ett postnummer kan hittas senare
   return res;
 }
@@ -147,9 +160,9 @@ export async function geocodeCity(city) {
 export async function geocodeAddress(street, postnr, city) {
   const pn = cleanPostnr(postnr), spaced = pn.slice(0, 3) + ' ' + pn.slice(3);
   return firstHit([
-    () => nominatim({ street, city, postalcode: spaced }),
-    () => nominatim({ street, city }),
-    () => nominatim({ q: `${street}, ${city}` }),
+    () => nominatim({ street, city, postalcode: spaced }, city, pn),
+    () => nominatim({ street, city }, city, pn),
+    () => nominatim({ q: `${street}, ${city}` }, city, pn),
     () => geocodePostnr(pn),
     () => (city ? nominatim({ city }) : null),
   ]);

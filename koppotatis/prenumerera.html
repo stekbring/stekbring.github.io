@@ -234,7 +234,7 @@ async function checkAddress() {
     const g = await geocodeAddress(st, pn, city);
     if (!g) throw new Error('Adressen hittades inte. Kontrollera stavningen.');
     const { km, road } = await distanceFor(g, s), r = ringFor(km, s);
-    ship = { km, road, lat: g.lat, lng: g.lng, inside: !!r, price: r ? r.price : null };
+    ship = { km, road, lat: g.lat, lng: g.lng, exact: !!g.exact, manual: false, inside: !!r, price: r ? r.price : null };
     const mil = milFmt(km) + ' mil ' + distWord(road);
     if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} från Åseda. Frakt ${kr(r.price)}/mån.`; }
     else { info.className = 'small error'; info.textContent = `Ca ${mil} från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
@@ -266,7 +266,7 @@ onUser(async (u) => {
     if (existing.lat) {
       lastAddr = existing.street + cleanPostnr(existing.postnr) + existing.city;
       const r = ringFor(existing.km, s);
-      ship = { km: existing.km, lat: existing.lat, lng: existing.lng, inside: !!r, price: r ? r.price : null };
+      ship = { km: existing.km, lat: existing.lat, lng: existing.lng, exact: !!existing.geoExact, manual: !!existing.geoManual, inside: !!r, price: r ? r.price : null };
     }
   } else if (u.name) $('#name').value = u.name;
   await showCo();
@@ -299,7 +299,7 @@ $('#f').addEventListener('submit', async (e) => {
     await saveSub(user.uid, {
       name: $('#name').value.trim(), email: user.email, phone: $('#phone').value.trim(),
       street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
-      boxPlace: $('#boxPlace').value.trim(), driverNote: $('#driverNote').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
+      boxPlace: $('#boxPlace').value.trim(), driverNote: $('#driverNote').value.trim(), lat: sh.lat, lng: sh.lng, geoExact: !!sh.exact, geoManual: !!sh.manual, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
       kg: k, size: size(), varieties: cleanVarieties(picker.value()), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
       shipping: sh.price, monthlyPrice: k * s.pricePerKg + (exGroup && members(exGroup).length > 1 ? shipNow() : sh.price), pricePerKg: s.pricePerKg,
       boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),
