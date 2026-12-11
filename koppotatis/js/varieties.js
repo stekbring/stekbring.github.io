@@ -66,6 +66,7 @@ export function varietyTotals(subs) {
    picker.set(total) när totalen ändras, picker.value() för att läsa. */
 export function varietyPicker(root, { total, value, onChange, compact = false }) {
   // w = andelarna kunden senast valde. Används när totalen ändras, så att avrundningen inte glider.
+  root.classList.add('variety-root');
   let tot = total, alloc = cleanVarieties(value), w = Object.assign({}, alloc);
   if (Object.keys(alloc).length) alloc = distribute(Object.keys(alloc), tot, w);
 
@@ -75,13 +76,16 @@ export function varietyPicker(root, { total, value, onChange, compact = false })
       const on = alloc[v.id] != null;
       return `<div class="variety${on ? ' on' : ''}">
         <label class="variety-head"><input type="checkbox" data-v="${v.id}" ${on ? 'checked' : ''}>
-          <span><strong>${esc(v.name)}</strong> <span class="badge">${esc(v.type)}</span></span></label>
+          <strong>${esc(v.name)}</strong></label>
         ${compact ? '' : `<p class="small">${esc(v.short)}</p><p class="small"><em>Passar till:</em> ${esc(v.use.toLowerCase())}</p>`}
+        <div class="variety-foot">
         ${on ? `<div class="variety-kg" ${ids.length > 1 ? '' : 'hidden'}>
           <button type="button" class="icon-btn" data-d="-0.5" data-id="${v.id}" aria-label="Mindre ${esc(v.name)}" ${alloc[v.id] <= 0.5 ? 'disabled' : ''}>−</button>
           <strong>${kgFmt(alloc[v.id])}</strong>
           <button type="button" class="icon-btn" data-d="0.5" data-id="${v.id}" aria-label="Mer ${esc(v.name)}" ${ids.every((o) => o === v.id || alloc[o] <= 0.5) ? 'disabled' : ''}>+</button>
         </div>` : ''}
+        <span class="variety-type">${esc(v.type)}</span>
+        </div>
       </div>`;
     }).join('')}</div>
     <p class="small variety-sum" aria-live="polite">${ids.length ? (ids.length === 1 ? `Hela ${kgFmt(tot)} blir ${esc(VAR[ids[0]].name)}.` : `${esc(varietyText(alloc))}. Flytta kilon med − och +.`) : 'Ingen sort vald: du får en blandning av det vi har.'}</p>`;
