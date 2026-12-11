@@ -304,7 +304,7 @@ export function chrome(active, base = '') {
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="${base}index.html" aria-label="${esc(CONFIG.appName)} – startsidan">
-        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="131" height="62">
+        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="130" height="62">
         <span class="brand-sub">Potatisprenumeration<br>från Åseda</span>
       </a>
       <button class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Meny">
@@ -323,7 +323,7 @@ export function chrome(active, base = '') {
   foot.innerHTML = `
     <div class="wrap footer-inner">
       <div class="footer-brand">
-        <img src="${base}img/logo-O.webp" alt="" width="52" height="53">
+        <img src="${base}img/logo-O.webp" alt="" width="52" height="54">
         <div><strong>${esc(CONFIG.appName)}</strong><br><span>${esc(CONFIG.contact.address)} · ${esc(CONFIG.contact.email)} · ${esc(CONFIG.contact.phone)}</span></div>
       </div>
       <nav class="footer-nav" aria-label="Sidfot">
@@ -352,7 +352,7 @@ function adminChrome(base) {
   <header class="site-header admin-header">
     <div class="wrap header-inner">
       <a class="brand" href="${base}../potatisadmin/" aria-label="Potatiskontoret – adminstart">
-        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="131" height="62">
+        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="130" height="62">
         <span class="brand-sub">Potatiskontoret<br>admin</span>
       </a>
       <a class="btn btn-small" href="${base}index.html">Gå till huvudsidan</a>
