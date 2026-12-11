@@ -136,7 +136,14 @@
       </div>
       <div class="hero" style="padding:0;align-items:flex-start">
         <div class="hero-text" style="gap:0"><div id="ring-map" class="map" role="img" aria-label="Karta med fraktringar runt Åseda"></div></div>
-        <div class="hero-side stack" id="ring-list" style="gap:10px"></div>
+        <div class="hero-side stack" style="gap:16px">
+          <div class="stack" id="ring-list" style="gap:10px"></div>
+          <div class="card stack" id="co-tip" hidden style="gap:8px;padding:18px">
+            <h3 class="display" style="font-size:22px;font-weight:400;color:var(--red)">Frakttips: dela med grannen</h3>
+            <p class="small">Bor du nära en annan kund kan ni dela på frakten. Två grannar betalar halva frakten var, tre betalar en tredjedel var. Ju fler grannar som går med, desto lägre frakt.</p>
+            <p class="small muted" id="co-tip-how"></p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -161,9 +168,14 @@
 <script type="module">
 import { getSettings } from './js/store.js';
 import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, kgNeeded, shippingForPostnr, cleanPostnr, roundHalf, roadMode, roadZones, distWord, milFmt } from './js/common.js';
+import { coOn, radiusText } from './js/coship.js';
 
 chrome('index.html');
 const s = await getSettings();
+if (coOn(s)) {
+  $('#co-tip').hidden = false;
+  $('#co-tip-how').textContent = `Ni ska bo inom ${radiusText(s)} från varandra. Skapa en samfraktskod på ditt potatiskonto och skicka den till grannen. Vi föreslår också samfrakt när vi ser att två kunder bor nära.`;
+}
 const minTxt = String(s.minKg).replace('.', ',');
 $$('.min-kg').forEach((e) => e.textContent = minTxt);
 $('#q-kg').min = s.minKg;

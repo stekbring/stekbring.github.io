@@ -109,6 +109,7 @@
           <h2 style="font-size:28px">Samfrakt med grannar</h2>
           <span id="co-badge" class="badge" hidden></span>
         </div>
+        <div id="co-inv" class="stack" style="gap:12px"></div>
         <p id="co-text"></p>
         <div id="co-code" class="stack" style="gap:8px"></div>
         <form id="co-join" class="stack" style="gap:8px" novalidate>
@@ -157,12 +158,12 @@ import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSet
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
 import { varietyPicker, cleanVarieties } from './js/varieties.js';
-import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText, createMyCode, joinGroup, leaveGroup, syncMember, shareLink, cleanCode } from './js/coship.js';
+import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText, createMyCode, joinGroup, leaveGroup, syncMember, shareLink, cleanCode, whoText, myInvites, answer, inviteOther, inviteCount, shareOf } from './js/coship.js';
 
 chrome('konto.html');
 const s = await getSettings();
 const next = new URLSearchParams(location.search).get('next');
-let mode = 'in', user = null, sub = null, cog = null, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
+let mode = 'in', user = null, sub = null, cog = null, invs = { open: [], joined: [] }, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
 
 /* ── inloggning ── */
 $$('[data-t]').forEach((b) => b.addEventListener('click', () => {
@@ -193,8 +194,12 @@ onUser(async (u) => {
   if (!u) return;
   $('#hello').textContent = 'Hej ' + (u.name || u.email.split('@')[0]) + '!';
   [sub, udoc] = await Promise.all([getSub(u.uid), getUserDoc(u.uid)]);
+  invs = { open: [], joined: [] };
+  if (sub && coOn(s)) invs = await myInvites(sub);
   cog = await myGroup(sub);
   drawSub(); drawRecipes();
+  if (invs.joined.length) toast('Nu delar du frakten med en granne', 4000);
+  if (location.hash === '#co' && !$('#co').hidden) $('#co').scrollIntoView({ behavior: 'smooth' });
 });
 
 /* ── prenumeration ── */
@@ -244,7 +249,7 @@ function drawCo() {
   $('#co-badge').hidden = !inGroup;
   $('#co-badge').className = 'badge badge-green'; $('#co-badge').textContent = n > 1 ? `Ni delar ${n}` : 'Med i grupp';
   if (inGroup) {
-    const names = others.map((e) => esc(e.n) + (e.a === false ? ' <span class="muted">(pausad)</span>' : ''));
+    const names = others.map((e) => esc(whoText(e)) + (e.a === false ? ' <span class="muted">(pausad)</span>' : ''));
     $('#co-text').innerHTML = `Du delar frakten med ${names.length > 1 ? names.slice(0, -1).join(', ') + ' och ' + names[names.length - 1] : names[0]}. `
       + (sh.n > 1 ? `Din frakt är <strong>${kr(sh.price)}</strong> i stället för ${kr(sh.full)} (${shareWord(sh.n)}).` : 'Just nu är ingen annan i gruppen aktiv, så du betalar hela frakten.')
       + ` <span class="small muted">Pausade räknas inte.</span>`;
@@ -267,6 +272,36 @@ function drawCo() {
   }
   $('#co-join').hidden = inGroup;
   $('#co-leave').hidden = !inGroup;
+  drawInvites();
+}
+// Förslag om samfrakt från Olle
+async function drawInvites() {
+  const box = $('#co-inv'), list = invs.open.filter((v) => !(v.acc || {})[user.uid] || !(v.acc || {})[inviteOther(v, user.uid)]);
+  if (!list.length) { box.innerHTML = ''; return; }
+  const sh = myShipping(sub, s, null);
+  const parts = await Promise.all(list.map(async (v) => {
+    const other = inviteOther(v, user.uid), mine = !!(v.acc || {})[user.uid], theirs = (v.acc || {})[other] && (v.info || {})[other];
+    const n = await inviteCount(v), km = v.km != null ? String(Math.round(v.km * 10) / 10).replace('.', ',') : null;
+    return `<div class="card stack" style="gap:10px;background:#FBF6E8;border-color:var(--green)">
+      <strong>Förslag: dela frakten med en granne${km ? ` ca ${km} km bort` : ''}</strong>
+      ${theirs ? `<p><strong>${esc(theirs.n)}${theirs.st ? ', ' + esc(theirs.st) : ''}</strong> har redan sagt ja.</p>` : ''}
+      <p>Ni blir ${n} som delar. Din frakt blir <strong>${kr(shareOf(sh.full, n))}</strong> i stället för ${kr(sh.full)}. Ju fler grannar som går med, desto lägre frakt.</p>
+      ${mine ? '<p class="small ok">Du har sagt ja. Vi väntar på grannen.</p>' : '<p class="small muted">När ni båda har sagt ja ser ni varandras förnamn och gata.</p>'}
+      <div class="row" style="gap:8px">${mine ? `<button type="button" class="btn btn-small" data-inv-no="${esc(v.id)}">Ångra</button>` : `<button type="button" class="btn btn-primary btn-small" data-inv-yes="${esc(v.id)}">Ja, dela frakten</button><button type="button" class="btn btn-small" data-inv-no="${esc(v.id)}">Nej tack</button>`}</div>
+    </div>`;
+  }));
+  box.innerHTML = parts.join('');
+  $$('[data-inv-yes],[data-inv-no]', box).forEach((b) => b.onclick = async () => {
+    const yes = !!b.dataset.invYes, v = invs.open.find((x) => x.id === (b.dataset.invYes || b.dataset.invNo));
+    if (!yes && !confirm('Tacka nej till förslaget?')) return;
+    b.disabled = true; $('#co-err').textContent = '';
+    try {
+      await answer(sub, v, yes);
+      if (!yes || v.declined) invs.open = invs.open.filter((x) => x !== v);
+      cog = await myGroup(sub);
+      await patch({}, yes ? (cog && members(cog).length > 1 ? 'Nu delar ni frakten' : 'Tack! Vi väntar på grannen.') : 'Förslaget är stängt');
+    } catch (ex) { $('#co-err').textContent = ex.message; b.disabled = false; }
+  });
 }
 $('#co-join').addEventListener('submit', async (e) => {
   e.preventDefault();
