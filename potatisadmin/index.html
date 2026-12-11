@@ -57,7 +57,7 @@
         <button class="btn" id="csv">Exportera CSV</button>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Namn</th><th>Adress & lådplats</th><th>Avstånd</th><th>Kg/mån</th><th>Storlek</th><th>Lådor</th><th>Kr/mån</th><th>Betalning</th><th>Status</th><th>Levererat</th><th>Pant</th><th>Åtgärder</th></tr></thead>
+        <thead><tr><th>Namn</th><th>Adress & lådplats</th><th>Avstånd</th><th>Kg/mån</th><th>Storlek & sorter</th><th>Lådor</th><th>Kr/mån</th><th>Betalning</th><th>Status</th><th>Levererat</th><th>Pant</th><th>Åtgärder</th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
       <p id="no-rows" class="muted" hidden>Inga prenumeranter här än.</p>
@@ -143,6 +143,7 @@
 import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
+import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
 import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 
@@ -214,7 +215,7 @@ function drawRows() {
     <td class="wrap-cell">${esc(x.street)}, ${esc(x.postnr)} ${esc(x.city)}<br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}</span></td>
     <td>${x.km != null ? (x.km / 10).toFixed(1).replace('.', ',') + ' mil' : '–'}</td>
     <td><strong>${kgFmt(x.kg)}</strong></td>
-    <td>${esc(SIZES[x.size] || '–')}</td>
+    <td class="wrap-cell small">${esc(SIZES[x.size] || '–')}<br><span class="muted">${esc(varietyText(x.varieties)).replace(/, /g, '<br>')}</span></td>
     <td class="wrap-cell small">${esc(x.boxes || '')}</td>
     <td>${kr(priceOf(x))}</td>
     <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind !== false || x.remindSms ? `<br><span class="small muted">påminn: ${[x.remind !== false ? 'mejl' : '', x.remindSms ? 'SMS' : ''].filter(Boolean).join(' + ')}</span>` : ''}</td>
@@ -264,7 +265,8 @@ async function drawReviews() {
 
 $('#csv').addEventListener('click', () => {
   const cols = ['name', 'email', 'phone', 'street', 'postnr', 'city', 'boxPlace', 'km', 'kg', 'size', 'boxes', 'payment', 'status', 'remind', 'deposit'];
-  const rows = [cols.concat('krPerManad', 'levereratKg').join(';')].concat(filtered().map((x) => cols.map((c) => `"${String(x[c] ?? '').replace(/"/g, '""')}"`).concat(Math.round(priceOf(x)), x.stats?.deliveredKg || 0).join(';')));
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [cols.concat('sorter', 'krPerManad', 'levereratKg').join(';')].concat(filtered().map((x) => cols.map((c) => q(x[c])).concat(q(varietyText(x.varieties)), Math.round(priceOf(x)), x.stats?.deliveredKg || 0).join(';')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv' }));
   a.download = 'prenumeranter.csv'; a.click();
@@ -290,14 +292,15 @@ function drawRouteBase() {
   if (roadMode(s)) roadZones(s).then((z) => { if (!z) return; ringLayer.clearLayers(); z.forEach((x) => L.polygon(x.latlngs, ringSt).addTo(ringLayer)); });
   L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G') }).addTo(layers).bindPopup('Gården');
   const go = subs.filter(inThisDelivery);
-  go.forEach((x) => L.marker([x.lat, x.lng], { icon: pinIcon('#8A6033', '') }).addTo(layers).bindPopup(`<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)} · ${esc(x.boxPlace || '')}`));
+  go.forEach((x) => L.marker([x.lat, x.lng], { icon: pinIcon('#8A6033', '') }).addTo(layers).bindPopup(`<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   const all = [[s.origin.lat, s.origin.lng], ...go.map((x) => [x.lat, x.lng])];
   if (all.length > 1) map.fitBounds(all, { padding: [30, 30] });
   else map.setView([s.origin.lat, s.origin.lng], 9);
   const kg = go.reduce((t, x) => t + x.kg, 0);
   $('#route-sum').textContent = `${go.length} adresser i ${monthName(deliveryMonth(s))} · ${kgFmt(kg)} totalt. (Pausade och de som hoppar över är borträknade.)`;
   const cnt = {}; go.forEach((x) => boxesFor(x.kg, s).forEach((b) => cnt[b.name] = (cnt[b.name] || 0) + 1));
-  $('#pack').textContent = go.length ? 'Packa: ' + Object.entries(cnt).map(([n, c]) => `${c} × ${n}`).join(', ') : '';
+  $('#pack').innerHTML = go.length ? 'Packa: ' + esc(Object.entries(cnt).map(([n, c]) => `${c} × ${n}`).join(', '))
+    + '<br>Sorter: ' + esc(varietyTotals(go).map((v) => `${kgFmt(v.kg)} ${v.name}`).join(' · ')) : '';
   $('#rounds').innerHTML = ''; $('#route-msg').textContent = '';
 }
 
@@ -451,20 +454,20 @@ $('#calc-route').addEventListener('click', async () => {
   lastRounds.forEach((r, i) => {
     const c = COLORS[i % COLORS.length];
     L.polyline(r.line, { color: c, weight: 4, opacity: .85, dashArray: r.road ? null : '6 6' }).addTo(layers);
-    r.order.forEach((x, n) => L.marker([x.lat, x.lng], { icon: pinIcon(c, n + 1) }).addTo(layers).bindPopup(`<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)} · Lådan: ${esc(x.boxPlace || '')}`));
+    r.order.forEach((x, n) => L.marker([x.lat, x.lng], { icon: pinIcon(c, n + 1) }).addTo(layers).bindPopup(`<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)}: ${esc(varietyText(x.varieties))}<br>Lådan: ${esc(x.boxPlace || '')}`));
   });
   $('#rounds').innerHTML = lastRounds.map((r, i) => {
     const c = COLORS[i % COLORS.length], kg = r.order.reduce((t, x) => t + x.kg, 0), m = mailtoFor(r.order), sm = smsFor(r.order);
     const h = Math.floor(r.min / 60), mm = Math.round(r.min % 60);
     return `<div class="card round stack" style="--c:${c};gap:10px">
       <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:24px;font-weight:400">Runda ${i + 1}</h3><span class="badge">${r.order.length} stopp</span></div>
-      <p class="small">${r.km.toFixed(0)} km · ca ${h ? h + ' h ' : ''}${mm} min körning · ${kgFmt(kg)}${r.road ? '' : ' (uppskattat)'}</p>
+      <p class="small">${r.km.toFixed(0)} km · ca ${h ? h + ' h ' : ''}${mm} min körning · ${kgFmt(kg)}${r.road ? '' : ' (uppskattat)'}<br>Sorter: ${esc(varietyTotals(r.order).map((v) => `${kgFmt(v.kg)} ${v.name}`).join(' · '))}</p>
       <div class="row no-print">${gmapsLinks(r.order).map((l, j, arr) => `<a class="btn btn-small btn-green" target="_blank" rel="noopener" href="${l.url}">Öppna i Google Maps${arr.length > 1 ? ` (del ${j + 1})` : ''}</a>`).join('')}
         <a class="btn btn-small" href="${m.href}">Mejla påminnelse (${m.count})</a>
         <a class="btn btn-small" href="${sm.href}" ${sm.count ? '' : 'aria-disabled="true" style="opacity:.5;pointer-events:none"'}>SMS-påminnelse (${sm.count})</a>
         <button class="btn btn-small" data-copy-sms="${i}" ${sm.count ? '' : 'disabled'}>Kopiera SMS-nummer</button>
         <button class="btn btn-small" data-deliver-round="${i}">Hela rundan levererad</button></div>
-      <div>${r.order.map((x, n) => `<div class="stop"><span class="n">${n + 1}</span><div><strong>${esc(x.name)}</strong><br><span class="small">${esc(x.street)}, ${esc(x.city)} · ${esc(x.phone || '')}</span><br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}</span></div><strong>${kgFmt(x.kg)}</strong></div>`).join('')}</div>
+      <div>${r.order.map((x, n) => `<div class="stop"><span class="n">${n + 1}</span><div><strong>${esc(x.name)}</strong><br><span class="small">${esc(x.street)}, ${esc(x.city)} · ${esc(x.phone || '')}</span><br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}</span></div><div style="text-align:right"><strong>${kgFmt(x.kg)}</strong><br><span class="small">${esc(varietyText(x.varieties, { short: true })).replace(/, /g, '<br>')}</span></div></div>`).join('')}</div>
     </div>`;
   }).join('');
   $$('[data-copy-sms]').forEach((b) => b.onclick = async () => { const sm = smsFor(lastRounds[+b.dataset.copySms].order); try { await navigator.clipboard.writeText(sm.nrs.join(', ') + '\n\n' + sm.body); toast('Nummer och text kopierade'); } catch { prompt('Kopiera:', sm.nrs.join(', ')); } });

@@ -72,8 +72,12 @@
               <button type="button" data-s="sma">Små</button><button type="button" data-s="ingen">Ingen preferens</button><button type="button" data-s="stora">Stora</button>
             </div>
           </div>
+          <div class="stack" style="gap:8px">
+            <span style="font-weight:700">Sorter</span>
+            <div id="varieties"></div>
+          </div>
           <div class="row">
-            <button class="btn btn-primary" id="save-kg" disabled>Spara ny mängd</button>
+            <button class="btn btn-primary" id="save-kg" disabled>Spara ändringar</button>
             <span id="new-price" class="small"></span>
           </div>
           <div class="row" style="border-top:1px dashed var(--line);padding-top:16px">
@@ -131,12 +135,13 @@
 <script type="module">
 import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO } from './js/store.js';
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate } from './js/common.js';
-import { byId, recipeArt, showRecipe } from './js/recipes.js';
+import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
+import { varietyPicker, cleanVarieties } from './js/varieties.js';
 
 chrome('konto.html');
 const s = await getSettings();
 const next = new URLSearchParams(location.search).get('next');
-let mode = 'in', user = null, sub = null, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null;
+let mode = 'in', user = null, sub = null, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
 
 /* ── inloggning ── */
 $$('[data-t]').forEach((b) => b.addEventListener('click', () => {
@@ -176,6 +181,8 @@ function drawSub() {
   $('#no-sub').hidden = !!sub; $('#sub').hidden = !sub;
   if (!sub) return;
   newKg = sub.kg; newSize = sub.size || 'ingen';
+  if (!picker) picker = varietyPicker($('#varieties'), { total: newKg, value: sub.varieties, compact: true, onChange: drawKg });
+  else picker.reset(sub.varieties, newKg);
   $('#kg').min = s.minKg; $('#kg').max = s.maxKg; $('#kg').value = sub.kg;
   const st = sub.status || 'aktiv', dm = deliveryMonth(s), skipped = (sub.skip || []).includes(dm);
   const badge = st === 'uppsagd' ? ['badge-red', 'Uppsagd'] : st === 'pausad' ? ['badge-gray', 'Pausad'] : skipped ? ['badge-gray', 'Hoppar över ' + monthName(dm).split(' ')[0]] : ['badge-green', 'Aktiv'];
@@ -207,12 +214,14 @@ function drawSub() {
 function drawKg() {
   $$('#sizes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === newSize));
   $('#kg-info').textContent = `≈ ${potatoes(newKg, newSize, s)} potatisar · ${boxText(boxesFor(newKg, s))}`;
-  const changed = newKg !== sub.kg || newSize !== (sub.size || 'ingen');
+  const vNow = cleanVarieties(picker.value()), vOld = cleanVarieties(sub.varieties);
+  const vChanged = JSON.stringify(Object.entries(vNow).sort()) !== JSON.stringify(Object.entries(vOld).sort());
+  const changed = newKg !== sub.kg || newSize !== (sub.size || 'ingen') || vChanged;
   $('#save-kg').disabled = !changed;
-  $('#new-price').textContent = changed ? `Nytt pris: ${kr(newKg * s.pricePerKg + shippingOf(sub))}/mån` : '';
+  $('#new-price').textContent = changed && newKg !== sub.kg ? `Nytt pris: ${kr(newKg * s.pricePerKg + shippingOf(sub))}/mån` : '';
 }
-$$('[data-step]').forEach((b) => b.addEventListener('click', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, newKg + +b.dataset.step)); $('#kg').value = newKg; drawKg(); }));
-$('#kg').addEventListener('change', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, roundHalf(+$('#kg').value || s.minKg))); $('#kg').value = newKg; drawKg(); });
+$$('[data-step]').forEach((b) => b.addEventListener('click', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, newKg + +b.dataset.step)); $('#kg').value = newKg; picker.set(newKg); drawKg(); }));
+$('#kg').addEventListener('change', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, roundHalf(+$('#kg').value || s.minKg))); $('#kg').value = newKg; picker.set(newKg); drawKg(); });
 $$('#sizes button').forEach((b) => b.addEventListener('click', () => { newSize = b.dataset.s; drawKg(); }));
 
 async function patch(p, msg) {
@@ -221,7 +230,7 @@ async function patch(p, msg) {
   await saveSub(user.uid, Object.assign({}, p, { monthlyPrice: sub.monthlyPrice }));
   drawSub(); if (msg) toast(msg);
 }
-$('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, boxes: boxText(boxesFor(newKg, s)) }, 'Sparat. Gäller från nästa leverans.'));
+$('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, varieties: cleanVarieties(picker.value()), boxes: boxText(boxesFor(newKg, s)) }, 'Sparat. Gäller från nästa leverans.'));
 $('#skip').addEventListener('click', () => {
   const dm = deliveryMonth(s), list = new Set(sub.skip || []);
   list.has(dm) ? list.delete(dm) : list.add(dm);
@@ -242,7 +251,7 @@ function drawRecipes() {
   const list = all.filter((x) => rfilter === 'alla' || x.v.status === rfilter);
   $('#no-recipes').hidden = all.length > 0;
   $('#my-recipes').innerHTML = list.map(({ r, v }) => `<article class="recipe-card">${recipeArt(r)}<div class="body">
-    <h3>${esc(r.title)}</h3>
+    <h3>${esc(r.title)}</h3>${varietyChips(r)}
     <div class="seg" role="group" aria-label="Status för ${esc(r.title)}" style="align-self:flex-start">
       <button type="button" data-st="testa" data-id="${r.id}" aria-pressed="${v.status === 'testa'}">Vill testa</button>
       <button type="button" data-st="gjort" data-id="${r.id}" aria-pressed="${v.status === 'gjort'}">✓ Har gjort</button>

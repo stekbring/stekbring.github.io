@@ -26,6 +26,7 @@
           <button type="button" data-s="avg" aria-pressed="false">Betyg</button><button type="button" data-s="n" aria-pressed="false">Antal recensioner</button>
         </div></div>
     </div>
+    <div class="row" style="gap:8px"><span class="small" id="var-label">Sort</span><div class="seg" role="group" aria-labelledby="var-label" id="vfilter"></div></div>
     <div class="field" style="flex:0 1 280px"><label for="q" style="position:absolute;left:-9999px">Sök recept</label><input id="q" type="text" placeholder="Sök recept…"></div>
   </div>
   <div id="list" class="grid"></div>
@@ -36,11 +37,12 @@
 <script type="module">
 import { onUser, getUserDoc, saveUserDoc, listRecipeReviews, saveRecipeReview, deleteRecipeReview } from './js/store.js';
 import { chrome, $, $$, esc, toast } from './js/common.js';
-import { RECIPES, CATS, recipeArt, showRecipe, byId } from './js/recipes.js';
+import { RECIPES, CATS, recipeArt, showRecipe, byId, varietyChips } from './js/recipes.js';
+import { VARIETIES, VAR } from './js/varieties.js';
 import { summarize, summaryHtml, reviewHtml, formHtml, bindForm, stars, avgFmt, firstName } from './js/reviews.js';
 chrome('recept.html');
 
-let user = null, udoc = { recipes: {} }, cat = 'alla', reviews = [], sums = {};
+let user = null, udoc = { recipes: {} }, cat = 'alla', vsort = new URLSearchParams(location.search).get('sort') || 'alla', reviews = [], sums = {};
 const sortBy = new Set();
 $$('#sort button').forEach((b) => b.addEventListener('click', () => {
   const k = b.dataset.s;
@@ -68,10 +70,13 @@ function ratingHtml(id) {
 $('#cats').innerHTML = [['alla', 'Alla'], ...Object.entries(CATS)].map(([k, v]) => `<button type="button" data-c="${k}" aria-pressed="${k === 'alla'}">${v}</button>`).join('');
 $$('#cats button').forEach((b) => b.addEventListener('click', () => { cat = b.dataset.c; $$('#cats button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw(); }));
 $('#q').addEventListener('input', draw);
+if (!VAR[vsort]) vsort = 'alla';
+$('#vfilter').innerHTML = [['alla', 'Alla'], ...VARIETIES.map((v) => [v.id, v.name])].map(([k, v]) => `<button type="button" data-v="${k}" aria-pressed="${k === vsort}">${v}</button>`).join('');
+$$('#vfilter button').forEach((b) => b.addEventListener('click', () => { vsort = b.dataset.v; $$('#vfilter button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw(); }));
 
 function draw() {
   const q = $('#q').value.trim().toLowerCase();
-  const list = RECIPES.filter((r) => (cat === 'alla' || r.cat === cat) && (!q || (r.title + r.intro + r.ingredients.join(' ')).toLowerCase().includes(q)));
+  const list = RECIPES.filter((r) => (cat === 'alla' || r.cat === cat) && (vsort === 'alla' || (r.varieties || []).includes(vsort)) && (!q || (r.title + r.intro + r.ingredients.join(' ')).toLowerCase().includes(q)));
   if (sortBy.size) list.sort((a, b) => score(b.id) - score(a.id));
   $('#empty').hidden = list.length > 0;
   $('#list').innerHTML = list.map((r) => {
@@ -79,6 +84,7 @@ function draw() {
     return `<article class="recipe-card">${recipeArt(r)}<div class="body">
       <span class="kicker" style="font-size:12px">${esc(CATS[r.cat])}</span>
       <h3>${esc(r.title)}</h3>${ratingHtml(r.id)}<p class="small">${esc(r.intro)}</p>
+      ${varietyChips(r)}
       <div class="row small"><span class="badge">${esc(r.time)}</span><span class="badge">${esc(r.potato)}</span></div>
       <div class="actions">
         <button class="btn btn-small" data-open="${r.id}">Visa recept</button>

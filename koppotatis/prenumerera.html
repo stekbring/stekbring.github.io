@@ -44,9 +44,16 @@
         </div>
       </section>
 
-      <!-- 2 storlek -->
+      <!-- 2 sorter -->
       <section class="card">
-        <div class="step-title"><span class="num">2</span><h2 style="font-size:26px">Små eller stora potatisar?</h2></div>
+        <div class="step-title"><span class="num">2</span><h2 style="font-size:26px">Vilka sorter?</h2></div>
+        <p style="margin-bottom:14px">Välj en sort eller flera och fördela kilona. Väljer du ingen får du en blandning.</p>
+        <div id="varieties"></div>
+      </section>
+
+      <!-- 3 storlek -->
+      <section class="card">
+        <div class="step-title"><span class="num">3</span><h2 style="font-size:26px">Små eller stora potatisar?</h2></div>
         <div class="choices" role="radiogroup" aria-label="Storlek">
           <label class="choice"><input type="radio" name="size" value="sma"><span><strong>Små</strong><span class="small">Passar att koka eller ugnsbaka hela.</span></span></label>
           <label class="choice"><input type="radio" name="size" value="stora"><span><strong>Stora</strong><span class="small">Passar till bakpotatis, pommes och mos.</span></span></label>
@@ -56,7 +63,7 @@
 
       <!-- 3 adress -->
       <section class="card">
-        <div class="step-title"><span class="num">3</span><h2 style="font-size:26px">Leveransadress</h2></div>
+        <div class="step-title"><span class="num">4</span><h2 style="font-size:26px">Leveransadress</h2></div>
         <div class="form-grid">
           <div class="field"><label for="name">Namn</label><input id="name" type="text" autocomplete="name" required></div>
           <div class="field"><label for="phone">Telefon</label><input id="phone" type="tel" autocomplete="tel"></div>
@@ -70,7 +77,7 @@
 
       <!-- 4 påminnelse -->
       <section class="card">
-        <div class="step-title"><span class="num">4</span><h2 style="font-size:26px">Påminnelse</h2></div>
+        <div class="step-title"><span class="num">5</span><h2 style="font-size:26px">Påminnelse</h2></div>
         <p style="margin-bottom:10px">Dagen före leverans, så att du hinner ställa ut den tomma lådan.</p>
         <div class="stack" style="gap:10px">
           <label class="check"><input id="remind" type="checkbox" checked><span>Påminn mig med <strong>mejl</strong></span></label>
@@ -80,7 +87,7 @@
 
       <!-- 5 betalning -->
       <section class="card">
-        <div class="step-title"><span class="num">5</span><h2 style="font-size:26px">Betalning</h2></div>
+        <div class="step-title"><span class="num">6</span><h2 style="font-size:26px">Betalning</h2></div>
         <div class="choices" role="radiogroup" aria-label="Betalsätt">
           <label class="choice"><input type="radio" name="payment" value="kort" checked><span><strong>Kort</strong><span class="small">Dras från ditt kort varje månad.</span></span></label>
           <label class="choice"><input type="radio" name="payment" value="swish"><span><strong>Swish – automatiskt</strong><span class="small">Godkänn en gång i Swish-appen. Därefter dras beloppet varje månad.</span></span></label>
@@ -92,7 +99,7 @@
 
       <!-- 6 konto -->
       <section class="card" id="account-box">
-        <div class="step-title"><span class="num">6</span><h2 style="font-size:26px">Ditt potatiskonto</h2></div>
+        <div class="step-title"><span class="num">7</span><h2 style="font-size:26px">Ditt potatiskonto</h2></div>
         <p style="margin-bottom:14px">Med kontot hanterar du prenumerationen och sparar recept. Har du redan ett konto? <a href="konto.html?next=prenumerera.html">Logga in</a>.</p>
         <div class="form-grid">
           <div class="field"><label for="email">E-post</label><input id="email" type="email" autocomplete="email"></div>
@@ -108,6 +115,7 @@
       <div class="card card-shadow stack" style="gap:6px">
         <div class="display" style="font-size:24px;color:var(--red)">Din låda</div>
         <div class="price-row"><span id="s-kg">–</span><span id="s-potato">–</span></div>
+        <div class="price-row small"><span>Sorter</span><span id="s-var" style="text-align:right">–</span></div>
         <div class="price-row"><span>Frakt</span><span id="s-ship">beräknas efter adress</span></div>
         <div class="price-row"><strong>Per månad</strong><strong id="s-total" class="display" style="font-size:26px;color:var(--red)">–</strong></div>
         <div class="price-row small"><span>Pant för låda (engångsbelopp)<br><span id="s-boxes" class="muted"></span></span><span id="s-dep">–</span></div>
@@ -119,6 +127,7 @@
 
 <script type="module">
 import { getSettings, onUser, getSub, saveSub, signUp } from './js/store.js';
+import { varietyPicker, cleanVarieties, varietyText } from './js/varieties.js';
 import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, distanceFor, distWord, milFmt, ringFor, cleanPostnr, SIZES, toast, intlPhone } from './js/common.js';
 
 chrome('prenumerera.html');
@@ -133,13 +142,17 @@ if (P.get('pnr')) $('#postnr').value = P.get('pnr');
 if (['sma', 'stora', 'ingen'].includes(P.get('size'))) $(`input[name=size][value=${P.get('size')}]`).checked = true;
 $('#s-delivery').textContent = s.deliveryInfo;
 
+const picker = varietyPicker($('#varieties'), { total: +kgIn.value, value: P.get('sort') ? { [P.get('sort')]: 1 } : {}, onChange: render });
+let lastKg = null;
 const size = () => $('input[name=size]:checked').value;
 const kg = () => Math.max(s.minKg, Math.min(s.maxKg, roundHalf(+kgIn.value || s.minKg)));
 
 function render() {
   const k = kg();
+  if (k !== lastKg) { lastKg = k; picker.set(k); }
   $('#kg-info').innerHTML = `<strong>Cirka ${kgFmt(k)}</strong>, ungefär <strong>${potatoes(k, size(), s)} ${size() === 'ingen' ? '' : (size() === 'sma' ? 'små ' : 'stora ')}potatisar</strong> i månaden. Levereras i: ${boxText(boxesFor(k, s))}.`;
   $('#s-kg').textContent = `${kgFmt(k)} · ${SIZES[size()].toLowerCase()}`;
+  $('#s-var').textContent = varietyText(picker.value());
   $('#s-potato').textContent = kr(k * s.pricePerKg);
   const dep = depositFor(k, s);
   $('#s-dep').textContent = kr(dep); $('#s-boxes').textContent = boxText(boxesFor(k, s));
@@ -193,6 +206,7 @@ onUser(async (u) => {
     $('#submit').textContent = 'Spara ändringar';
     if (!P.get('kg')) kgIn.value = range.value = existing.kg;
     ['name', 'phone', 'street', 'postnr', 'city', 'boxPlace'].forEach((k) => { if (existing[k] != null) $('#' + k).value = existing[k]; });
+    lastKg = kg(); picker.reset(existing.varieties, kg());
     if (!P.get('size')) $(`input[name=size][value=${existing.size || 'ingen'}]`).checked = true;
     const pm = $(`input[name=payment][value=${existing.payment || 'kort'}]`); if (pm) pm.checked = true;
     $('#remind').checked = existing.remind !== false;
@@ -226,7 +240,7 @@ $('#f').addEventListener('submit', async (e) => {
       name: $('#name').value.trim(), email: user.email, phone: $('#phone').value.trim(),
       street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
       boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10, kmRoad: !!sh.road,
-      kg: k, size: size(), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
+      kg: k, size: size(), varieties: cleanVarieties(picker.value()), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked, remindSms: $('#remindSms').checked,
       shipping: sh.price, monthlyPrice: k * s.pricePerKg + sh.price, pricePerKg: s.pricePerKg,
       boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),
       status: existing ? existing.status || 'aktiv' : 'aktiv', skip: existing ? existing.skip || [] : [],
