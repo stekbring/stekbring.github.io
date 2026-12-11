@@ -746,7 +746,20 @@ function pinIcon(color, label) {
 function drawRouteBase() {
   if (!map) {
     map = L.map('route-map', { zoomSnap: 0.5 }).setView([s.origin.lat, s.origin.lng], 8);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    // Karta eller satellit (Esri World Imagery) med vägnamn ovanpå. Valet sparas i webbläsaren.
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+    const base = {
+      'Karta': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }),
+      'Satellit': L.layerGroup([
+        L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Bild &copy; Esri, Maxar, Earthstar Geographics och GIS-användare' }),
+        L.tileLayer(esri + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+        L.tileLayer(esri + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+      ]),
+    };
+    const MKEY = 'potatisadmin_karta';
+    (base[localStorage.getItem(MKEY)] || base['Karta']).addTo(map);
+    L.control.layers(base, null, { position: 'topright', collapsed: false }).addTo(map);
+    map.on('baselayerchange', (e) => { try { localStorage.setItem(MKEY, e.name); } catch {} });
     layers = L.layerGroup().addTo(map);
   }
   map.invalidateSize();
