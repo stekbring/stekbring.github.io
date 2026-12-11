@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Olles Potatis – potatis på prenumeration från Åseda</title>
+<meta name="description" content="Potatis från gården i Åseda, hemkörd varje månad. Välj själv hur många kilo – vi byter tom låda mot full.">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <section class="wrap hero">
+    <div class="hero-text">
+      <span class="kicker">Gårdsbutiken – nu på nätet</span>
+      <h1>Potatis från gården, hemkörd varje månad.</h1>
+      <p class="lead">Välj precis hur många kilo du vill ha i månaden – från 2,5 kg. Vi kör ut en full låda och tar med den tomma. Ingen behöver vara hemma, och betalningen sköter sig själv.</p>
+      <div class="row">
+        <a href="#rakna" class="btn btn-primary btn-lg">Vad kostar det för mig?</a>
+        <a href="#lada" class="btn btn-lg">Så funkar lådbytet</a>
+      </div>
+    </div>
+    <div class="hero-side">
+      <div class="card card-shadow sign">
+        <div class="center display" style="font-size:28px;color:var(--red)">Dagens priser</div>
+        <div class="center small" style="font-style:italic;margin:4px 0 14px">per månad</div>
+        <div id="price-sign" class="stack" style="gap:0;font-size:17px"></div>
+        <div class="center small" style="margin-top:16px;font-style:italic">Frakt efter avstånd från Åseda · max <span id="max-mil">10</span> mil</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="plaid" style="height:8px"></div>
+
+  <!-- PRISKALKYLATOR -->
+  <section id="rakna" class="section section-hay">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Vad kostar det för mig?</h2>
+        <p>Skriv ditt postnummer och hur mycket potatis du vill ha – så får du ett ungefärligt månadspris.</p>
+      </div>
+      <div class="card card-shadow" style="max-width:900px;margin:0 auto">
+        <div class="stack" style="gap:26px">
+          <div class="stack" style="gap:10px">
+            <div class="row" style="gap:12px"><span class="num">1</span><h3>Var bor du?</h3></div>
+            <div class="row">
+              <div class="field" style="flex:1 1 200px">
+                <label for="pnr">Postnummer</label>
+                <input id="pnr" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="t.ex. 364 33" maxlength="6">
+              </div>
+              <button id="pnr-btn" class="btn" style="align-self:flex-end">Kolla frakten</button>
+            </div>
+            <p id="pnr-out" class="small" aria-live="polite"></p>
+          </div>
+
+          <div class="stack" style="gap:10px">
+            <div class="row" style="gap:12px"><span class="num">2</span><h3>Hur mycket potatis?</h3></div>
+            <div class="seg" role="group" aria-label="Välj sätt">
+              <button type="button" data-mode="calc" aria-pressed="true">Räkna ut åt mig</button>
+              <button type="button" data-mode="self" aria-pressed="false">Jag vet själv</button>
+            </div>
+            <div id="mode-calc" class="form-grid">
+              <div class="field"><label for="q-vuxna">Vuxna</label><input id="q-vuxna" type="number" min="0" max="12" value="2"></div>
+              <div class="field"><label for="q-barn">Barn</label><input id="q-barn" type="number" min="0" max="12" value="0"></div>
+              <div class="field"><label for="q-ggr">Potatis gånger i veckan</label><input id="q-ggr" type="number" min="1" max="14" value="3"></div>
+            </div>
+            <div id="mode-self" hidden>
+              <div class="field"><label for="q-kg">Kilo per månad <small>(minst <span class="min-kg">2,5</span> kg)</small></label>
+                <div class="stepper">
+                  <button type="button" class="icon-btn" data-step="-0.5" aria-label="Mindre">−</button>
+                  <input id="q-kg" type="number" min="2.5" step="0.5" value="5">
+                  <button type="button" class="icon-btn" data-step="0.5" aria-label="Mer">+</button>
+                </div>
+              </div>
+            </div>
+            <a href="kalkylator.html" class="small">Fler val i den stora potatiskalkylatorn →</a>
+          </div>
+
+          <div class="result-box stack" style="gap:6px" aria-live="polite">
+            <div class="row" style="justify-content:space-between;align-items:baseline">
+              <span>Ungefärligt månadspris</span>
+              <span class="big-price" id="r-total">–</span>
+            </div>
+            <div class="price-row"><span id="r-kg">–</span><span id="r-potato">–</span></div>
+            <div class="price-row"><span>Frakt</span><span id="r-ship">Skriv postnummer</span></div>
+            <div class="price-row"><span>Låda första gången (pant, du får tillbaka den om du slutar)</span><span id="r-box">–</span></div>
+            <a id="r-go" href="prenumerera.html" class="btn btn-primary btn-lg" style="margin-top:12px">Starta prenumeration</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LÅDBYTET -->
+  <section id="lada" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Som att byta gasolflaska</h2>
+        <p>Ingen behöver vara hemma. Vi byter din tomma låda mot en full.</p>
+      </div>
+      <div class="grid">
+        <div class="card stack" style="gap:10px">
+          <svg width="90" height="70" viewBox="0 0 90 70" aria-hidden="true"><path d="M10 24h70v40H10z" fill="#C9A26A" stroke="#3A2A1B" stroke-width="3"/><path d="M10 24l8-12h54l8 12" fill="#DDBB84" stroke="#3A2A1B" stroke-width="3"/><ellipse cx="32" cy="20" rx="9" ry="6" fill="#B98A4F" stroke="#3A2A1B" stroke-width="2"/><ellipse cx="52" cy="18" rx="10" ry="6" fill="#C49A5A" stroke="#3A2A1B" stroke-width="2"/><path d="M30 44h30" stroke="#3A2A1B" stroke-width="3"/></svg>
+          <h3>1. Första lådan</h3>
+          <p>Första gången köper du lådan för en liten engångspant. Den kommer full med potatis.</p>
+        </div>
+        <div class="card stack" style="gap:10px">
+          <svg width="90" height="70" viewBox="0 0 90 70" aria-hidden="true"><path d="M6 64h78" stroke="#3A2A1B" stroke-width="3"/><path d="M14 30h44v34H14z" fill="#E9DCBC" stroke="#3A2A1B" stroke-width="3"/><path d="M14 30l6-9h32l6 9" fill="none" stroke="#3A2A1B" stroke-width="3"/><path d="M66 64V26l12-6v44" fill="#8A2A1D" stroke="#3A2A1B" stroke-width="3"/></svg>
+          <h3>2. Ställ ut den tomma</h3>
+          <p>När potatisen är slut ställer du den tomma lådan på din plats – vid trappan, garaget eller var du vill.</p>
+        </div>
+        <div class="card stack" style="gap:10px">
+          <svg width="90" height="70" viewBox="0 0 90 70" aria-hidden="true"><path d="M4 50h56V22H4z" fill="#8A2A1D" stroke="#3A2A1B" stroke-width="3"/><path d="M60 30h14l10 12v8H60z" fill="#DCCBA2" stroke="#3A2A1B" stroke-width="3"/><circle cx="18" cy="54" r="8" fill="#3A2A1B"/><circle cx="70" cy="54" r="8" fill="#3A2A1B"/><path d="M14 36h30" stroke="#F4EBD4" stroke-width="3"/></svg>
+          <h3>3. Vi byter</h3>
+          <p>Vi kommer en gång i månaden, tar den tomma och ställer en full i stället. Du får ett mejl dagen innan om du vill.</p>
+        </div>
+      </div>
+      <p class="center small" style="margin-top:22px">Slutar du prenumerera lämnar du tillbaka lådan – då får du pengarna för den tillbaka.</p>
+    </div>
+  </section>
+
+  <!-- FRAKTRINGAR -->
+  <section id="frakt" class="section section-paper">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Frakt efter avstånd</h2>
+        <p>Vi kör från Åseda. Ju närmare du bor, desto billigare frakt.</p>
+      </div>
+      <div class="hero" style="padding:0;align-items:flex-start">
+        <div class="hero-text" style="gap:0"><div id="ring-map" class="map" role="img" aria-label="Karta med fraktringar runt Åseda"></div></div>
+        <div class="hero-side stack" id="ring-list" style="gap:10px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap grid">
+      <div class="card stack" style="gap:12px">
+        <h3 class="display" style="font-size:26px">Recept med vår potatis</h3>
+        <p>Pommes, chips, mos och allt däremellan. Spara favoriterna i din egen receptbok.</p>
+        <a href="recept.html" class="btn" style="align-self:flex-start">Till receptboken</a>
+      </div>
+      <div class="card stack" style="gap:12px">
+        <h3 class="display" style="font-size:26px">Ditt potatiskonto</h3>
+        <p>Ändra mängden, hoppa över en månad och se hur många kilo du fått hemkört.</p>
+        <a href="konto.html" class="btn" style="align-self:flex-start">Logga in</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module">
+import { getSettings } from './js/store.js';
+import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, kgNeeded, shippingForPostnr, cleanPostnr, roundHalf } from './js/common.js';
+
+chrome('index.html');
+const s = await getSettings();
+const minTxt = String(s.minKg).replace('.', ',');
+$$('.min-kg').forEach((e) => e.textContent = minTxt);
+$('#q-kg').min = s.minKg;
+$('#max-mil').textContent = String(s.maxKm / 10).replace('.', ',');
+
+// skylten
+const sign = [[s.minKg, 'Minsta säcken'], [5, 'Lilla hushållet'], [10, 'Familjen'], [20, 'Storhushållet']];
+$('#price-sign').innerHTML = sign.map(([k, t]) => `<div class="price-row"><span>${t} · ${kgFmt(k)}</span><strong>${kr(k * s.pricePerKg)}</strong></div>`).join('')
+  + `<div class="price-row"><span>Egen mängd</span><strong>${kr(s.pricePerKg)}/kg</strong></div>`;
+
+// kalkylatorn
+let mode = 'calc', ship = null;
+$$('.seg button').forEach((b) => b.addEventListener('click', () => {
+  mode = b.dataset.mode;
+  $$('.seg button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  $('#mode-calc').hidden = mode !== 'calc'; $('#mode-self').hidden = mode !== 'self';
+  if (mode === 'self') $('#q-kg').value = currentKg();
+  update();
+}));
+$$('[data-step]').forEach((b) => b.addEventListener('click', () => {
+  const v = Math.max(s.minKg, Math.min(s.maxKg, roundHalf((+$('#q-kg').value || 0) + +b.dataset.step)));
+  $('#q-kg').value = v; update();
+}));
+$$('#rakna input').forEach((i) => i.addEventListener('input', update));
+
+function currentKg() {
+  if (mode === 'self') return Math.max(s.minKg, Math.min(s.maxKg, roundHalf(+$('#q-kg').value || s.minKg)));
+  return Math.min(s.maxKg, kgNeeded({ vuxna: +$('#q-vuxna').value, barn: +$('#q-barn').value, ggr: +$('#q-ggr').value }, s));
+}
+function update() {
+  const kg = currentKg();
+  $('#r-kg').textContent = `${kgFmt(kg)} ≈ ${potatoes(kg, 'ingen', s)} potatisar`;
+  $('#r-potato').textContent = kr(kg * s.pricePerKg);
+  const box = boxesFor(kg, s);
+  $('#r-box').textContent = `${boxText(box)} · ${kr(depositFor(kg, s))}`;
+  if (ship && ship.inside) {
+    $('#r-ship').textContent = kr(ship.price);
+    $('#r-total').textContent = kr(kg * s.pricePerKg + ship.price);
+  } else {
+    $('#r-ship').textContent = ship ? 'Utanför området' : 'Skriv postnummer';
+    $('#r-total').textContent = '≈ ' + kr(kg * s.pricePerKg) + ' + frakt';
+  }
+  const q = new URLSearchParams({ kg });
+  if (cleanPostnr($('#pnr').value).length === 5) q.set('pnr', cleanPostnr($('#pnr').value));
+  $('#r-go').href = 'prenumerera.html?' + q;
+}
+async function checkPnr() {
+  const out = $('#pnr-out');
+  out.className = 'small'; out.textContent = 'Letar…';
+  try {
+    ship = await shippingForPostnr($('#pnr').value, s);
+    const mil = (ship.km / 10).toFixed(1).replace('.', ',');
+    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} mil från Åseda – frakt ${kr(ship.price)}/mån.`; }
+    else { out.className = 'small error'; out.textContent = `Ca ${mil} mil från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
+  } catch (e) { ship = null; out.className = 'small error'; out.textContent = e.message; }
+  update();
+}
+$('#pnr-btn').addEventListener('click', checkPnr);
+$('#pnr').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkPnr(); });
+update();
+
+// ringkartan
+const COLORS = ['#2F5A2C', '#C98A1E', '#8A2A1D', '#5B3D7A', '#1F5F7A'];
+const rings = [...s.rings].sort((a, b) => a.toKm - b.toKm);
+const map = L.map('ring-map', { scrollWheelZoom: false, zoomSnap: 0.5 }).setView([s.origin.lat, s.origin.lng], 8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+let outer = null;
+[...rings].reverse().forEach((r, i) => {
+  const idx = rings.length - 1 - i;
+  const c = L.circle([s.origin.lat, s.origin.lng], { radius: r.toKm * 1000, color: COLORS[idx % 5], weight: 2, fillOpacity: .08 }).addTo(map);
+  if (!outer) outer = c;
+});
+L.marker([s.origin.lat, s.origin.lng]).addTo(map).bindPopup('Gården i Åseda');
+if (outer) map.fitBounds(outer.getBounds());
+$('#ring-list').innerHTML = rings.map((r, i) => `
+  <div class="card" style="padding:16px;display:flex;justify-content:space-between;gap:12px;align-items:center;border-left:10px solid ${COLORS[i % 5]}">
+    <span>${i ? rings[i - 1].toKm / 10 : 0}–${r.toKm / 10} mil</span><strong>${r.price ? kr(r.price) + '/mån' : 'Gratis'}</strong>
+  </div>`).join('');
+</script>
+</body>
+</html>

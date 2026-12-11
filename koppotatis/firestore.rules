@@ -1,0 +1,36 @@
+rules_version = '2';
+// Klistra in i Firebase-konsolen: Firestore Database → Regler → Publicera.
+// Byt ut e-postadressen nedan mot samma adresser som i js/config.js (adminEmails).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      // Skapa adminkontot på sajten INNAN du publicerar reglerna, så att ingen annan hinner ta adressen.
+      return request.auth != null
+        && request.auth.token.email in ['din@epost.se'];
+    }
+    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // Priser, ringar, lådor – alla får läsa, bara admin ändrar
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // En prenumeration per kund (dokument-id = kundens uid)
+    match /subscriptions/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      // Kunden får skapa och ändra sin egen, men inte leveransstatistik eller pantstatus
+      allow create: if isAdmin() || (isOwner(uid)
+        && !request.resource.data.keys().hasAny(['stats', 'history', 'depositRefunded', 'lastDelivery']));
+      allow update: if isAdmin() || (isOwner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stats', 'history', 'depositRefunded', 'lastDelivery']));
+      allow delete: if isAdmin();
+    }
+
+    // Egen receptbok
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+  }
+}

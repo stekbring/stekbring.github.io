@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mitt potatiskonto – Olles Potatis</title>
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap" style="padding:20px 20px 64px">
+
+  <!-- INLOGGNING -->
+  <section id="auth" hidden style="max-width:520px;margin:20px auto">
+    <div class="card card-shadow stack">
+      <h1 style="font-size:36px">Mitt potatiskonto</h1>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-t="in">Logga in</button>
+        <button role="tab" aria-selected="false" data-t="up">Skapa konto</button>
+      </div>
+      <form id="auth-form" class="stack" novalidate>
+        <div class="field" id="name-field" hidden><label for="a-name">Namn</label><input id="a-name" type="text" autocomplete="name"></div>
+        <div class="field"><label for="a-email">E-post</label><input id="a-email" type="email" autocomplete="email"></div>
+        <div class="field"><label for="a-pw">Lösenord</label><input id="a-pw" type="password" autocomplete="current-password"></div>
+        <p id="a-err" class="error" aria-live="assertive"></p>
+        <button class="btn btn-primary btn-lg" id="a-btn">Logga in</button>
+        <button type="button" class="btn btn-small" id="a-reset" style="align-self:flex-start">Glömt lösenordet?</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- KONTOT -->
+  <section id="dash" hidden class="stack" style="gap:28px">
+    <div class="row" style="justify-content:space-between">
+      <div class="stack" style="gap:4px"><span class="kicker">Mitt potatiskonto</span><h1 id="hello" style="font-size:clamp(32px,5vw,48px)">Hej!</h1></div>
+      <button class="btn" id="logout">Logga ut</button>
+    </div>
+
+    <div id="no-sub" class="card stack" hidden>
+      <h2 style="font-size:28px">Du har ingen prenumeration än</h2>
+      <p>Välj hur mycket potatis du vill ha i månaden, så kör vi hem den.</p>
+      <a href="prenumerera.html" class="btn btn-primary btn-lg" style="align-self:flex-start">Starta prenumeration</a>
+    </div>
+
+    <div id="sub" hidden class="stack" style="gap:28px">
+      <div class="hero" style="padding:0;align-items:stretch;gap:24px">
+        <!-- prenumerationen -->
+        <div class="hero-text card card-shadow" style="gap:18px">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="font-size:28px">Min prenumeration</h2>
+            <span id="status" class="badge"></span>
+          </div>
+          <p id="next" class="small"></p>
+          <div class="stack" style="gap:8px">
+            <span style="font-weight:700">Mängd per månad</span>
+            <div class="stepper">
+              <button type="button" class="icon-btn" data-step="-0.5" aria-label="Mindre potatis">−</button>
+              <label for="kg" style="position:absolute;left:-9999px">Kilo per månad</label>
+              <input id="kg" type="number" step="0.5">
+              <button type="button" class="icon-btn" data-step="0.5" aria-label="Mer potatis">+</button>
+              <span class="display" style="font-size:20px">kg</span>
+            </div>
+            <p id="kg-info" class="small" aria-live="polite"></p>
+          </div>
+          <div class="stack" style="gap:8px">
+            <span style="font-weight:700">Storlek</span>
+            <div class="seg" role="group" aria-label="Storlek" id="sizes">
+              <button type="button" data-s="sma">Små</button><button type="button" data-s="ingen">Ingen preferens</button><button type="button" data-s="stora">Stora</button>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" id="save-kg" disabled>Spara ny mängd</button>
+            <span id="new-price" class="small"></span>
+          </div>
+          <div class="row" style="border-top:1px dashed var(--line);padding-top:16px">
+            <button class="btn" id="skip"></button>
+            <button class="btn" id="pause"></button>
+            <a class="btn" href="prenumerera.html">Ändra adress & betalning</a>
+          </div>
+        </div>
+        <!-- uppgifter -->
+        <div class="hero-side card stack" style="gap:6px">
+          <h3>Leverans & betalning</h3>
+          <div class="price-row"><span>Per månad</span><strong id="i-price"></strong></div>
+          <div class="price-row"><span>Betalsätt</span><span id="i-pay"></span></div>
+          <div class="price-row"><span>Adress</span><span id="i-addr" style="text-align:right"></span></div>
+          <div class="price-row"><span>Lådan står</span><span id="i-place" style="text-align:right"></span></div>
+          <div class="price-row"><span>Lådor</span><span id="i-box" style="text-align:right"></span></div>
+          <div class="price-row"><span>Pant på lådan</span><span id="i-dep"></span></div>
+          <label class="check" style="margin-top:8px"><input type="checkbox" id="remind"><span>Mejla mig dagen innan utkörning</span></label>
+          <button class="btn btn-small" id="cancel" style="align-self:flex-start;margin-top:10px">Säg upp prenumerationen</button>
+        </div>
+      </div>
+
+      <!-- statistik -->
+      <div class="stack">
+        <h2 style="font-size:30px">Min potatisstatistik</h2>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+          <div class="stat"><span class="small">Hemkört totalt</span><b id="st-kg">0 kg</b></div>
+          <div class="stat"><span class="small">Leveranser</span><b id="st-n">0</b></div>
+          <div class="stat"><span class="small">Ungefär potatisar</span><b id="st-count">0</b></div>
+          <div class="stat"><span class="small">Kund sedan</span><b id="st-since" style="font-size:20px"></b></div>
+        </div>
+        <details class="card" style="padding:18px"><summary style="cursor:pointer;font-weight:700">Leveranshistorik</summary><div id="history" class="stack" style="gap:0;margin-top:10px"></div></details>
+      </div>
+    </div>
+
+    <!-- receptbok -->
+    <div class="stack">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="font-size:30px">Min receptbok</h2>
+        <div class="seg" role="group" aria-label="Filter" id="rfilter">
+          <button type="button" data-f="alla" aria-pressed="true">Alla</button>
+          <button type="button" data-f="testa" aria-pressed="false">Vill testa</button>
+          <button type="button" data-f="gjort" aria-pressed="false">Har gjort</button>
+        </div>
+      </div>
+      <div id="my-recipes" class="grid"></div>
+      <p id="no-recipes" class="muted" hidden>Inga sparade recept än. <a href="recept.html">Bläddra i receptboken</a> och tryck på "Spara".</p>
+    </div>
+  </section>
+  <dialog id="dlg" aria-label="Recept"></dialog>
+</main>
+
+<script type="module">
+import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO } from './js/store.js';
+import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate } from './js/common.js';
+import { byId, recipeArt, showRecipe } from './js/recipes.js';
+
+chrome('konto.html');
+const s = await getSettings();
+const next = new URLSearchParams(location.search).get('next');
+let mode = 'in', user = null, sub = null, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null;
+
+/* ── inloggning ── */
+$$('[data-t]').forEach((b) => b.addEventListener('click', () => {
+  mode = b.dataset.t;
+  $$('[data-t]').forEach((x) => x.setAttribute('aria-selected', x === b));
+  $('#name-field').hidden = mode !== 'up';
+  $('#a-btn').textContent = mode === 'up' ? 'Skapa konto' : 'Logga in';
+  $('#a-pw').autocomplete = mode === 'up' ? 'new-password' : 'current-password';
+  $('#a-err').textContent = '';
+}));
+$('#auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('#a-err').textContent = '';
+  try {
+    if (mode === 'up') await signUp($('#a-name').value.trim(), $('#a-email').value, $('#a-pw').value);
+    else await signIn($('#a-email').value, $('#a-pw').value);
+    if (next) location.href = next;
+  } catch (ex) { $('#a-err').textContent = ex.message; }
+});
+$('#a-reset').addEventListener('click', async () => {
+  try { await resetPassword($('#a-email').value); toast('Vi har mejlat en länk för nytt lösenord'); }
+  catch (ex) { $('#a-err').textContent = ex.message || 'Skriv din e-post först.'; }
+});
+$('#logout').addEventListener('click', () => signOut());
+
+onUser(async (u) => {
+  user = u;
+  $('#auth').hidden = !!u; $('#dash').hidden = !u;
+  if (!u) return;
+  $('#hello').textContent = 'Hej ' + (u.name || u.email.split('@')[0]) + '!';
+  [sub, udoc] = await Promise.all([getSub(u.uid), getUserDoc(u.uid)]);
+  drawSub(); drawRecipes();
+});
+
+/* ── prenumeration ── */
+function shippingOf(x) { const r = ringFor(x.km || 0, s); return r ? r.price : (x.shipping || 0); }
+function drawSub() {
+  $('#no-sub').hidden = !!sub; $('#sub').hidden = !sub;
+  if (!sub) return;
+  newKg = sub.kg; newSize = sub.size || 'ingen';
+  $('#kg').min = s.minKg; $('#kg').max = s.maxKg; $('#kg').value = sub.kg;
+  const st = sub.status || 'aktiv', dm = deliveryMonth(s), skipped = (sub.skip || []).includes(dm);
+  const badge = st === 'uppsagd' ? ['badge-red', 'Uppsagd'] : st === 'pausad' ? ['badge-gray', 'Pausad'] : skipped ? ['badge-gray', 'Hoppar över ' + monthName(dm).split(' ')[0]] : ['badge-green', 'Aktiv'];
+  $('#status').className = 'badge ' + badge[0]; $('#status').textContent = badge[1];
+  $('#next').textContent = st !== 'aktiv' ? '' : skipped ? `Ingen leverans i ${monthName(dm)}.` : s.nextDelivery ? `Nästa utkörning: ${fmtDate(s.nextDelivery)}.` : `Nästa utkörning: ${monthName(dm)} – vi mejlar datum.`;
+  $('#skip').textContent = skipped ? `Ångra – leverera i ${monthName(dm).split(' ')[0]}` : `Hoppa över ${monthName(dm).split(' ')[0]}`;
+  $('#skip').hidden = st !== 'aktiv';
+  $('#pause').textContent = st === 'aktiv' ? 'Pausa tills vidare' : 'Starta igen';
+  $('#cancel').hidden = st === 'uppsagd';
+  $('#i-price').textContent = kr(sub.kg * s.pricePerKg + shippingOf(sub));
+  $('#i-pay').textContent = PAYMENTS[sub.payment] || '–';
+  $('#i-addr').innerHTML = `${esc(sub.street)}<br>${esc(sub.postnr)} ${esc(sub.city)}`;
+  $('#i-place').textContent = sub.boxPlace || '–';
+  $('#i-box').textContent = sub.boxes || boxText(boxesFor(sub.kg, s));
+  $('#i-dep').textContent = sub.depositRefunded ? 'Återbetald' : kr(sub.deposit || 0);
+  $('#remind').checked = sub.remind !== false;
+  const stt = sub.stats || {};
+  $('#st-kg').textContent = kgFmt(stt.deliveredKg || 0);
+  $('#st-n').textContent = stt.deliveries || 0;
+  $('#st-count').textContent = '≈ ' + potatoes(stt.deliveredKg || 0, sub.size || 'ingen', s);
+  $('#st-since').textContent = fmtDate(sub.createdAt);
+  const h = [...(sub.history || [])].reverse();
+  $('#history').innerHTML = h.length ? h.map((x) => `<div class="price-row"><span>${fmtDate(x.date)}</span><strong>${kgFmt(x.kg)}</strong></div>`).join('') : '<p class="small muted">Inga leveranser registrerade än.</p>';
+  drawKg();
+}
+function drawKg() {
+  $$('#sizes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === newSize));
+  $('#kg-info').textContent = `≈ ${potatoes(newKg, newSize, s)} potatisar · ${boxText(boxesFor(newKg, s))}`;
+  const changed = newKg !== sub.kg || newSize !== (sub.size || 'ingen');
+  $('#save-kg').disabled = !changed;
+  $('#new-price').textContent = changed ? `Nytt pris: ${kr(newKg * s.pricePerKg + shippingOf(sub))}/mån` : '';
+}
+$$('[data-step]').forEach((b) => b.addEventListener('click', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, newKg + +b.dataset.step)); $('#kg').value = newKg; drawKg(); }));
+$('#kg').addEventListener('change', () => { newKg = Math.max(s.minKg, Math.min(s.maxKg, roundHalf(+$('#kg').value || s.minKg))); $('#kg').value = newKg; drawKg(); });
+$$('#sizes button').forEach((b) => b.addEventListener('click', () => { newSize = b.dataset.s; drawKg(); }));
+
+async function patch(p, msg) {
+  Object.assign(sub, p);
+  sub.monthlyPrice = sub.kg * s.pricePerKg + shippingOf(sub);
+  await saveSub(user.uid, Object.assign({}, p, { monthlyPrice: sub.monthlyPrice }));
+  drawSub(); if (msg) toast(msg);
+}
+$('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, boxes: boxText(boxesFor(newKg, s)) }, 'Ny mängd sparad – gäller från nästa utkörning'));
+$('#skip').addEventListener('click', () => {
+  const dm = deliveryMonth(s), list = new Set(sub.skip || []);
+  list.has(dm) ? list.delete(dm) : list.add(dm);
+  patch({ skip: [...list] }, list.has(dm) ? `Vi hoppar över ${monthName(dm)}` : 'Leveransen är tillbaka');
+});
+$('#pause').addEventListener('click', () => patch({ status: sub.status === 'aktiv' ? 'pausad' : 'aktiv' }, sub.status === 'aktiv' ? 'Pausad – inga dragningar eller leveranser' : 'Välkommen tillbaka!'));
+$('#remind').addEventListener('change', (e) => patch({ remind: e.target.checked }, e.target.checked ? 'Du får mejl dagen innan' : 'Inga påminnelser'));
+$('#cancel').addEventListener('click', () => {
+  if (!confirm(`Säga upp prenumerationen? Ställ ut den tomma lådan vid nästa utkörning så hämtar vi den och betalar tillbaka panten (${kr(sub.deposit || 0)}).`)) return;
+  patch({ status: 'uppsagd', cancelledAt: new Date().toISOString() }, 'Uppsagd. Ställ ut lådan så hämtar vi den.');
+});
+
+/* ── receptbok ── */
+$$('#rfilter button').forEach((b) => b.addEventListener('click', () => { rfilter = b.dataset.f; $$('#rfilter button').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawRecipes(); }));
+function drawRecipes() {
+  const all = Object.entries(udoc.recipes || {}).map(([id, v]) => ({ r: byId(id), v })).filter((x) => x.r);
+  const list = all.filter((x) => rfilter === 'alla' || x.v.status === rfilter);
+  $('#no-recipes').hidden = all.length > 0;
+  $('#my-recipes').innerHTML = list.map(({ r, v }) => `<article class="recipe-card">${recipeArt(r)}<div class="body">
+    <h3>${esc(r.title)}</h3>
+    <div class="seg" role="group" aria-label="Status för ${esc(r.title)}" style="align-self:flex-start">
+      <button type="button" data-st="testa" data-id="${r.id}" aria-pressed="${v.status === 'testa'}">Vill testa</button>
+      <button type="button" data-st="gjort" data-id="${r.id}" aria-pressed="${v.status === 'gjort'}">✓ Har gjort</button>
+    </div>
+    <div class="actions"><button class="btn btn-small" data-open="${r.id}">Visa</button><button class="btn btn-small" data-rm="${r.id}">Ta bort</button></div>
+  </div></article>`).join('');
+  $$('[data-st]').forEach((b) => b.onclick = async () => { udoc.recipes[b.dataset.id].status = b.dataset.st; if (b.dataset.st === 'gjort') udoc.recipes[b.dataset.id].doneAt = new Date().toISOString(); drawRecipes(); await saveUserDoc(user.uid, udoc); });
+  $$('[data-rm]').forEach((b) => b.onclick = async () => { delete udoc.recipes[b.dataset.rm]; drawRecipes(); await saveUserDoc(user.uid, udoc); });
+  $$('[data-open]').forEach((b) => b.onclick = () => showRecipe($('#dlg'), byId(b.dataset.open)));
+}
+if (DEMO) { $('#a-email').placeholder = 'Demoläge: valfri e-post'; }
+</script>
+</body>
+</html>

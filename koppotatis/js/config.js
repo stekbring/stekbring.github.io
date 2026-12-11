@@ -1,0 +1,59 @@
+// ─────────────────────────────────────────────────────────────
+//  Olles Potatis – inställningar
+//  Så länge "firebase" är null körs sajten i DEMOLÄGE: allt sparas
+//  bara i webbläsaren och man kan testa allt utan riktiga konton.
+//  Se README.md för hur du kopplar på Firebase.
+// ─────────────────────────────────────────────────────────────
+
+export const CONFIG = {
+  appName: 'Olles Potatis',
+
+  // Klistra in från Firebase-konsolen:
+  // Projektinställningar → Allmänt → Dina appar → Webbapp → Config
+  // Exempel:
+  // firebase: {
+  //   apiKey: '...',
+  //   authDomain: 'koppotatis.firebaseapp.com',
+  //   projectId: 'koppotatis',
+  //   storageBucket: 'koppotatis.firebasestorage.app',
+  //   messagingSenderId: '...',
+  //   appId: '...',
+  // },
+  firebase: null,
+
+  // E-postadresser som får öppna adminsidan.
+  // Samma adresser måste stå i firestore.rules (funktionen isAdmin).
+  adminEmails: ['din@epost.se'],
+
+  contact: {
+    email: '[E-POST]',
+    phone: '[TELEFON]',
+    address: 'Åseda',
+  },
+
+  // Startvärden. När sajten väl körs ändras allt detta på adminsidan
+  // (fliken Inställningar) och sparas i databasen.
+  defaults: {
+    origin: { name: 'Åseda', lat: 57.1686, lng: 15.3429 },
+    pricePerKg: 20,          // kr per kg potatis
+    minKg: 2.5,              // minsta mängd per månad
+    maxKg: 60,               // högsta mängd man kan välja på sidan
+    maxKm: 100,              // längsta avstånd vi kör (10 mil)
+    // Fraktringar räknade fågelvägen från Åseda. toKm = ringens yttre kant.
+    rings: [
+      { toKm: 20, price: 29 },
+      { toKm: 50, price: 59 },
+      { toKm: 100, price: 99 },
+    ],
+    // Lådor. Engångskostnad första gången – sen byts tom mot full.
+    boxes: [
+      { id: 'liten', name: 'Liten låda', maxKg: 5, price: 99 },
+      { id: 'mellan', name: 'Mellanlåda', maxKg: 12, price: 149 },
+      { id: 'stor', name: 'Stor låda', maxKg: 25, price: 199 },
+    ],
+    // Ungefärlig vikt per potatis i gram, för "cirka antal potatisar".
+    gramsPerPotato: { sma: 70, ingen: 130, stora: 230 },
+    deliveryInfo: 'Vi kör ut en gång i månaden. Du får ett mejl dagen innan.',
+    nextDelivery: '',        // datum för nästa utkörning (ÅÅÅÅ-MM-DD), sätts i admin
+  },
+};

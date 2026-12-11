@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prenumerera – Olles Potatis</title>
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .layout{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;padding:28px 0 64px}
+  .layout>form{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:22px}
+  .summary{flex:1 1 300px;min-width:0;position:sticky;top:16px}
+  @media (max-width:860px){.summary{position:static}}
+  .step-title{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="stack" style="gap:8px;padding-top:20px">
+    <span class="kicker" id="page-kicker">Ny prenumeration</span>
+    <h1 id="page-title">Sätt ihop din potatislåda</h1>
+  </div>
+
+  <div class="layout">
+    <form id="f" novalidate>
+      <!-- 1 mängd -->
+      <section class="card">
+        <div class="step-title"><span class="num">1</span><h2 style="font-size:26px">Hur mycket i månaden?</h2></div>
+        <div class="stack">
+          <div class="stepper">
+            <button type="button" class="icon-btn" data-step="-0.5" aria-label="Mindre potatis">−</button>
+            <label for="kg" class="sr" style="position:absolute;left:-9999px">Kilo per månad</label>
+            <input id="kg" type="number" step="0.5" value="5">
+            <button type="button" class="icon-btn" data-step="0.5" aria-label="Mer potatis">+</button>
+            <span class="display" style="font-size:22px">kg / månad</span>
+          </div>
+          <input id="kg-range" type="range" step="0.5" aria-label="Kilo per månad">
+          <p id="kg-info" aria-live="polite"></p>
+          <p class="small muted">Vikten blir cirka – potatis är inte exakt. Osäker? <a href="kalkylator.html">Räkna ut hur mycket ni behöver</a>.</p>
+        </div>
+      </section>
+
+      <!-- 2 storlek -->
+      <section class="card">
+        <div class="step-title"><span class="num">2</span><h2 style="font-size:26px">Små eller stora potatisar?</h2></div>
+        <div class="choices" role="radiogroup" aria-label="Storlek">
+          <label class="choice"><input type="radio" name="size" value="sma"><span><strong>Små</strong><span class="small">Bra till färskpotatis-känsla och hela i ugn.</span></span></label>
+          <label class="choice"><input type="radio" name="size" value="stora"><span><strong>Stora</strong><span class="small">Bra till bakpotatis, pommes och mos.</span></span></label>
+          <label class="choice"><input type="radio" name="size" value="ingen" checked><span><strong>Ingen preferens</strong><span class="small">Blandat, som det blir.</span></span></label>
+        </div>
+      </section>
+
+      <!-- 3 adress -->
+      <section class="card">
+        <div class="step-title"><span class="num">3</span><h2 style="font-size:26px">Vart ska lådan?</h2></div>
+        <div class="form-grid">
+          <div class="field"><label for="name">Namn</label><input id="name" type="text" autocomplete="name" required></div>
+          <div class="field"><label for="phone">Telefon</label><input id="phone" type="tel" autocomplete="tel"></div>
+          <div class="field" style="grid-column:1/-1"><label for="street">Gatuadress</label><input id="street" type="text" autocomplete="street-address" required></div>
+          <div class="field"><label for="postnr">Postnummer</label><input id="postnr" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" required></div>
+          <div class="field"><label for="city">Ort</label><input id="city" type="text" autocomplete="address-level2" required></div>
+          <div class="field" style="grid-column:1/-1"><label for="boxPlace">Var ställer du lådan? <small>T.ex. "vid garaget", "på trappan", "i förrådet till vänster"</small></label><textarea id="boxPlace" required></textarea></div>
+        </div>
+        <p id="ship-info" class="small" style="margin-top:10px" aria-live="polite"></p>
+      </section>
+
+      <!-- 4 påminnelse -->
+      <section class="card">
+        <div class="step-title"><span class="num">4</span><h2 style="font-size:26px">Påminnelse</h2></div>
+        <label class="check"><input id="remind" type="checkbox" checked><span>Mejla mig dagen innan vi kommer, så jag hinner ställa ut den tomma lådan.</span></label>
+      </section>
+
+      <!-- 5 betalning -->
+      <section class="card">
+        <div class="step-title"><span class="num">5</span><h2 style="font-size:26px">Betalning</h2></div>
+        <div class="choices" role="radiogroup" aria-label="Betalsätt">
+          <label class="choice"><input type="radio" name="payment" value="autogiro" checked><span><strong>Autogiro</strong><span class="small">Dras automatiskt från ditt konto varje månad. Vi skickar ett medgivande att godkänna.</span></span></label>
+          <label class="choice"><input type="radio" name="payment" value="kort"><span><strong>Kort</strong><span class="small">Dras från ditt kort varje månad. Vi skickar en länk för att lägga in kortet.</span></span></label>
+          <label class="choice"><input type="radio" name="payment" value="faktura"><span><strong>Faktura</strong><span class="small">En faktura per mejl varje månad.</span></span></label>
+        </div>
+        <label class="check" style="margin-top:16px"><input id="consent" type="checkbox"><span>Jag godkänner att <strong id="consent-sum">–</strong> dras varje månad tills jag säger upp prenumerationen, och att lådan kostar <strong id="consent-box">–</strong> första gången (pengarna tillbaka när jag lämnar tillbaka lådan).</span></label>
+      </section>
+
+      <!-- 6 konto -->
+      <section class="card" id="account-box">
+        <div class="step-title"><span class="num">6</span><h2 style="font-size:26px">Ditt potatiskonto</h2></div>
+        <p style="margin-bottom:14px">Här ser du din prenumeration, ändrar mängd och sparar recept. Har du redan ett konto? <a href="konto.html?next=prenumerera.html">Logga in</a>.</p>
+        <div class="form-grid">
+          <div class="field"><label for="email">E-post</label><input id="email" type="email" autocomplete="email"></div>
+          <div class="field"><label for="pw">Välj lösenord <small>(minst 6 tecken)</small></label><input id="pw" type="password" autocomplete="new-password"></div>
+        </div>
+      </section>
+
+      <p id="form-err" class="error" aria-live="assertive"></p>
+      <button class="btn btn-primary btn-lg" id="submit" type="submit">Starta prenumeration</button>
+    </form>
+
+    <aside class="summary">
+      <div class="card card-shadow stack" style="gap:6px">
+        <div class="display" style="font-size:24px;color:var(--red)">Din låda</div>
+        <div class="price-row"><span id="s-kg">–</span><span id="s-potato">–</span></div>
+        <div class="price-row"><span>Frakt</span><span id="s-ship">fylls i efter adress</span></div>
+        <div class="price-row"><strong>Per månad</strong><strong id="s-total" class="display" style="font-size:26px;color:var(--red)">–</strong></div>
+        <div class="price-row small"><span>Låda första gången<br><span id="s-boxes" class="muted"></span></span><span id="s-dep">–</span></div>
+        <p class="small muted" style="margin-top:8px" id="s-delivery"></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script type="module">
+import { getSettings, onUser, getSub, saveSub, signUp } from './js/store.js';
+import { chrome, $, $$, kr, kgFmt, boxesFor, boxText, depositFor, potatoes, roundHalf, geocodeAddress, haversineKm, ringFor, cleanPostnr, SIZES, toast } from './js/common.js';
+
+chrome('prenumerera.html');
+const s = await getSettings();
+const P = new URLSearchParams(location.search);
+let user = null, existing = null, ship = null, lastAddr = '';
+
+const kgIn = $('#kg'), range = $('#kg-range');
+[kgIn, range].forEach((i) => { i.min = s.minKg; i.max = s.maxKg; });
+kgIn.value = range.value = Math.max(s.minKg, +(P.get('kg') || 5));
+if (P.get('pnr')) $('#postnr').value = P.get('pnr');
+if (['sma', 'stora', 'ingen'].includes(P.get('size'))) $(`input[name=size][value=${P.get('size')}]`).checked = true;
+$('#s-delivery').textContent = s.deliveryInfo;
+
+const size = () => $('input[name=size]:checked').value;
+const kg = () => Math.max(s.minKg, Math.min(s.maxKg, roundHalf(+kgIn.value || s.minKg)));
+
+function render() {
+  const k = kg();
+  $('#kg-info').innerHTML = `Det blir <strong>cirka ${kgFmt(k)}</strong> – ungefär <strong>${potatoes(k, size(), s)} ${size() === 'ingen' ? '' : (size() === 'sma' ? 'små ' : 'stora ')}potatisar</strong> i månaden. Kommer i: ${boxText(boxesFor(k, s))}.`;
+  $('#s-kg').textContent = `${kgFmt(k)} · ${SIZES[size()].toLowerCase()}`;
+  $('#s-potato').textContent = kr(k * s.pricePerKg);
+  const dep = depositFor(k, s);
+  $('#s-dep').textContent = kr(dep); $('#s-boxes').textContent = boxText(boxesFor(k, s));
+  $('#consent-box').textContent = kr(dep);
+  if (ship && ship.inside) {
+    $('#s-ship').textContent = kr(ship.price);
+    $('#s-total').textContent = kr(k * s.pricePerKg + ship.price);
+    $('#consent-sum').textContent = kr(k * s.pricePerKg + ship.price);
+  } else {
+    $('#s-ship').textContent = ship ? 'utanför området' : 'fylls i efter adress';
+    $('#s-total').textContent = kr(k * s.pricePerKg) + ' + frakt';
+    $('#consent-sum').textContent = kr(k * s.pricePerKg) + ' + frakt';
+  }
+}
+$$('[data-step]').forEach((b) => b.addEventListener('click', () => { kgIn.value = range.value = Math.max(s.minKg, Math.min(s.maxKg, kg() + +b.dataset.step)); render(); }));
+kgIn.addEventListener('input', () => { range.value = kgIn.value; render(); });
+kgIn.addEventListener('change', () => { kgIn.value = range.value = kg(); render(); });
+range.addEventListener('input', () => { kgIn.value = range.value; render(); });
+$$('input[name=size]').forEach((r) => r.addEventListener('change', render));
+
+async function checkAddress() {
+  const st = $('#street').value.trim(), pn = cleanPostnr($('#postnr').value), city = $('#city').value.trim();
+  if (!st || pn.length !== 5 || !city) return null;
+  const key = st + pn + city;
+  if (key === lastAddr && ship) return ship;
+  lastAddr = key;
+  const info = $('#ship-info');
+  info.className = 'small'; info.textContent = 'Kollar avståndet…';
+  try {
+    const g = await geocodeAddress(st, pn, city);
+    if (!g) throw new Error('Hittade inte adressen – kolla stavningen.');
+    const km = haversineKm(s.origin, g), r = ringFor(km, s);
+    ship = { km, lat: g.lat, lng: g.lng, inside: !!r, price: r ? r.price : null };
+    const mil = (km / 10).toFixed(1).replace('.', ',');
+    if (r) { info.className = 'small ok'; info.textContent = `Ca ${mil} mil från Åseda – frakt ${kr(r.price)}/mån.`; }
+    else { info.className = 'small error'; info.textContent = `Ca ${mil} mil från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
+  } catch (e) { ship = null; info.className = 'small error'; info.textContent = e.message; }
+  render();
+  return ship;
+}
+['street', 'postnr', 'city'].forEach((id) => $('#' + id).addEventListener('change', checkAddress));
+
+onUser(async (u) => {
+  user = u;
+  $('#account-box').hidden = !!u;
+  if (!u) return;
+  existing = await getSub(u.uid);
+  if (existing) {
+    $('#page-kicker').textContent = 'Ändra prenumeration';
+    $('#page-title').textContent = 'Ändra din potatislåda';
+    $('#submit').textContent = 'Spara ändringar';
+    if (!P.get('kg')) kgIn.value = range.value = existing.kg;
+    ['name', 'phone', 'street', 'postnr', 'city', 'boxPlace'].forEach((k) => { if (existing[k] != null) $('#' + k).value = existing[k]; });
+    if (!P.get('size')) $(`input[name=size][value=${existing.size || 'ingen'}]`).checked = true;
+    $(`input[name=payment][value=${existing.payment || 'autogiro'}]`).checked = true;
+    $('#remind').checked = existing.remind !== false;
+    $('#consent').checked = true;
+    if (existing.lat) {
+      lastAddr = existing.street + cleanPostnr(existing.postnr) + existing.city;
+      const r = ringFor(existing.km, s);
+      ship = { km: existing.km, lat: existing.lat, lng: existing.lng, inside: !!r, price: r ? r.price : null };
+    }
+  } else if (u.name) $('#name').value = u.name;
+  render();
+});
+
+$('#f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#form-err'); err.textContent = '';
+  const need = ['name', 'street', 'postnr', 'city', 'boxPlace'].filter((id) => !$('#' + id).value.trim());
+  if (need.length) { err.textContent = 'Fyll i namn, adress och var lådan ska stå.'; $('#' + need[0]).focus(); return; }
+  if (!$('#consent').checked) { err.textContent = 'Kryssa i att du godkänner månadsdragningen.'; return; }
+  if (!user && (!$('#email').value.trim() || $('#pw').value.length < 6)) { err.textContent = 'Fyll i e-post och ett lösenord på minst 6 tecken för ditt konto.'; return; }
+  const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Sparar…';
+  try {
+    const sh = await checkAddress();
+    if (!sh) throw new Error('Vi hittade inte adressen. Kolla gatuadress, postnummer och ort.');
+    if (!sh.inside) throw new Error(`Adressen ligger utanför vårt område (max ${s.maxKm / 10} mil från Åseda).`);
+    if (!user) user = await signUp($('#name').value.trim(), $('#email').value, $('#pw').value);
+    const k = kg();
+    await saveSub(user.uid, {
+      name: $('#name').value.trim(), email: user.email, phone: $('#phone').value.trim(),
+      street: $('#street').value.trim(), postnr: cleanPostnr($('#postnr').value), city: $('#city').value.trim(),
+      boxPlace: $('#boxPlace').value.trim(), lat: sh.lat, lng: sh.lng, km: Math.round(sh.km * 10) / 10,
+      kg: k, size: size(), payment: $('input[name=payment]:checked').value, remind: $('#remind').checked,
+      shipping: sh.price, monthlyPrice: k * s.pricePerKg + sh.price, pricePerKg: s.pricePerKg,
+      boxes: boxText(boxesFor(k, s)), deposit: existing ? (existing.deposit ?? depositFor(k, s)) : depositFor(k, s),
+      status: existing ? existing.status || 'aktiv' : 'aktiv', skip: existing ? existing.skip || [] : [],
+      createdAt: existing ? existing.createdAt : new Date().toISOString(), consentAt: new Date().toISOString(),
+    });
+    toast(existing ? 'Ändringarna är sparade' : 'Välkommen! Din prenumeration är startad');
+    setTimeout(() => location.href = 'konto.html', 700);
+  } catch (ex) {
+    err.textContent = ex.message; btn.disabled = false; btn.textContent = existing ? 'Spara ändringar' : 'Starta prenumeration';
+  }
+});
+render();
+</script>
+</body>
+</html>

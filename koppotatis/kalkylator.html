@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Potatiskalkylator – Olles Potatis</title>
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="wrap" style="padding-bottom:64px">
+  <div class="stack" style="gap:8px;padding:20px 0 24px">
+    <span class="kicker">Potatiskalkylator</span>
+    <h1>Hur mycket potatis behöver ni?</h1>
+    <p class="lead">Fyll i hur ni äter, så räknar vi ut ungefär hur många kilo ni gör av med i månaden.</p>
+  </div>
+
+  <div class="hero" style="padding:0;align-items:flex-start">
+    <div class="hero-text card" style="gap:24px">
+      <div class="form-grid">
+        <div class="field"><label for="vuxna">Vuxna</label><input id="vuxna" type="number" min="0" max="20" value="2"></div>
+        <div class="field"><label for="tonaringar">Tonåringar</label><input id="tonaringar" type="number" min="0" max="20" value="0"></div>
+        <div class="field"><label for="barn">Barn under 12</label><input id="barn" type="number" min="0" max="20" value="0"></div>
+      </div>
+      <div class="field">
+        <label for="ggr">Hur många gånger i veckan äter ni potatis? <span id="ggr-out" class="display" style="color:var(--red);font-size:20px">3</span></label>
+        <input id="ggr" type="range" min="1" max="14" value="3">
+        <span class="small muted">Räkna med mos, pommes, gratäng och allt annat där potatisen är med.</span>
+      </div>
+      <div class="field">
+        <span style="font-weight:700;font-size:15px">Hur stora portioner?</span>
+        <div class="seg" role="group" aria-label="Portionsstorlek">
+          <button type="button" data-p="liten" aria-pressed="false">Små</button>
+          <button type="button" data-p="normal" aria-pressed="true">Normala</button>
+          <button type="button" data-p="stor" aria-pressed="false">Stora</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="extra">Extra till chips, pommes eller bakning <small>(kg i månaden)</small></label>
+        <input id="extra" type="number" min="0" step="0.5" value="0">
+      </div>
+      <div class="field">
+        <span style="font-weight:700;font-size:15px">Föredrar ni små eller stora potatisar?</span>
+        <div class="seg" role="group" aria-label="Potatisstorlek">
+          <button type="button" data-s="sma" aria-pressed="false">Små</button>
+          <button type="button" data-s="ingen" aria-pressed="true">Ingen preferens</button>
+          <button type="button" data-s="stora" aria-pressed="false">Stora</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="hero-side card card-shadow stack" style="gap:10px" aria-live="polite">
+      <span class="display" style="font-size:22px">Ni behöver cirka</span>
+      <span class="big-price" id="o-kg" style="font-size:54px">–</span>
+      <span>i månaden</span>
+      <div class="price-row"><span>Per vecka</span><strong id="o-week">–</strong></div>
+      <div class="price-row"><span>Antal potatisar / mån</span><strong id="o-count">–</strong></div>
+      <div class="price-row"><span>Potatis / mån</span><strong id="o-price">–</strong></div>
+      <div class="price-row"><span>Låda</span><strong id="o-box">–</strong></div>
+      <p class="small muted">Frakten beror på var du bor – du ser den när du fyller i adressen.</p>
+      <a id="go" class="btn btn-primary btn-lg" href="prenumerera.html">Prenumerera på den mängden</a>
+    </aside>
+  </div>
+
+  <p class="small muted" style="margin-top:24px">Kalkylatorn räknar med ungefär 230 g potatis per vuxen och måltid, 260 g för tonåringar och 130 g för barn. Det är en uppskattning – du kan alltid ändra mängden i ditt konto.</p>
+</main>
+
+<script type="module">
+import { getSettings } from './js/store.js';
+import { chrome, $, $$, kr, kgFmt, kgNeeded, potatoes, boxesFor, boxText } from './js/common.js';
+chrome('kalkylator.html');
+const s = await getSettings();
+let portion = 'normal', size = 'ingen';
+$$('[data-p]').forEach((b) => b.addEventListener('click', () => { portion = b.dataset.p; $$('[data-p]').forEach((x) => x.setAttribute('aria-pressed', x === b)); calc(); }));
+$$('[data-s]').forEach((b) => b.addEventListener('click', () => { size = b.dataset.s; $$('[data-s]').forEach((x) => x.setAttribute('aria-pressed', x === b)); calc(); }));
+$$('input').forEach((i) => i.addEventListener('input', calc));
+function calc() {
+  $('#ggr-out').textContent = $('#ggr').value;
+  const kg = Math.min(s.maxKg, kgNeeded({ vuxna: +$('#vuxna').value, tonaringar: +$('#tonaringar').value, barn: +$('#barn').value, ggr: +$('#ggr').value, portion, extra: +$('#extra').value }, s));
+  $('#o-kg').textContent = kgFmt(kg);
+  $('#o-week').textContent = kgFmt(kg * 12 / 52);
+  $('#o-count').textContent = '≈ ' + potatoes(kg, size, s);
+  $('#o-price').textContent = kr(kg * s.pricePerKg);
+  $('#o-box').textContent = boxText(boxesFor(kg, s));
+  $('#go').href = 'prenumerera.html?kg=' + kg + '&size=' + size;
+}
+calc();
+</script>
+</body>
+</html>

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – Olles Potatis</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .tab-panel{padding-top:22px}
+  .round{border-left:10px solid var(--c)}
+  .stop{display:grid;grid-template-columns:32px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);align-items:start}
+  .stop:last-child{border-bottom:0}
+  .stop .n{width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .set-table td,.set-table th{white-space:normal}
+  .set-table input{min-height:40px;padding:6px 8px}
+  .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #2E2014;display:flex;align-items:center;justify-content:center}
+  .pin span{transform:rotate(45deg);color:#fff;font:700 11px/1 sans-serif}
+  @media print{
+    .site-header,.site-footer,.plaid,.demo-bar,.tabs,.no-print,#tiles,.map{display:none!important}
+    body{background:#fff} .card{box-shadow:none;border:1px solid #000;break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<main class="wrap" style="padding:20px 20px 64px">
+  <div id="gate" class="card stack" hidden style="max-width:560px;margin:30px auto">
+    <h1 style="font-size:34px">Admin</h1>
+    <p id="gate-msg"></p>
+    <a href="konto.html?next=admin.html" class="btn btn-primary" style="align-self:flex-start">Logga in</a>
+  </div>
+
+  <div id="app" hidden class="stack" style="gap:20px">
+    <div class="row" style="justify-content:space-between">
+      <div class="stack" style="gap:4px"><span class="kicker">Admin</span><h1 style="font-size:clamp(32px,5vw,48px)">Potatiskontoret</h1></div>
+      <button class="btn no-print" id="reload">Uppdatera</button>
+    </div>
+    <div id="tiles" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"></div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="subs" aria-selected="true">Prenumeranter</button>
+      <button role="tab" data-tab="route" aria-selected="false">Utkörning & rutt</button>
+      <button role="tab" data-tab="settings" aria-selected="false">Inställningar</button>
+    </div>
+
+    <!-- PRENUMERANTER -->
+    <section id="tab-subs" class="tab-panel stack">
+      <div class="row no-print">
+        <div class="field" style="flex:1 1 220px"><label for="search" style="position:absolute;left:-9999px">Sök</label><input id="search" type="text" placeholder="Sök namn, ort, e-post…"></div>
+        <select id="fstatus" aria-label="Status" style="width:auto"><option value="">Alla</option><option value="aktiv">Aktiva</option><option value="pausad">Pausade</option><option value="uppsagd">Uppsagda</option></select>
+        <button class="btn" id="csv">Exportera CSV</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Namn</th><th>Adress & lådplats</th><th>Avstånd</th><th>Kg/mån</th><th>Storlek</th><th>Lådor</th><th>Kr/mån</th><th>Betalning</th><th>Status</th><th>Levererat</th><th>Pant</th><th>Åtgärder</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p id="no-rows" class="muted" hidden>Inga prenumeranter här än.</p>
+    </section>
+
+    <!-- UTKÖRNING -->
+    <section id="tab-route" class="tab-panel stack" hidden>
+      <div class="card stack no-print">
+        <div class="row" style="align-items:flex-end">
+          <div class="field"><label for="ddate">Nästa utkörning</label><input id="ddate" type="date" style="width:auto"></div>
+          <button class="btn" id="save-date">Spara datum</button>
+          <div class="field"><span style="font-weight:700;font-size:15px">Antal rundor</span>
+            <div class="seg" role="group" aria-label="Antal rundor" id="nrounds">
+              <button type="button" data-k="1" aria-pressed="true">1</button><button type="button" data-k="2" aria-pressed="false">2</button><button type="button" data-k="3" aria-pressed="false">3</button>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="calc-route">Räkna ut bästa rutt</button>
+          <button class="btn" onclick="window.print()">Skriv ut körlista</button>
+        </div>
+        <p id="route-sum" class="small"></p>
+        <p id="pack" class="small"></p>
+      </div>
+      <div id="route-map" class="map" style="height:480px"></div>
+      <p id="route-msg" class="small" aria-live="polite"></p>
+      <div id="rounds" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+    </section>
+
+    <!-- INSTÄLLNINGAR -->
+    <section id="tab-settings" class="tab-panel stack" hidden>
+      <div class="card stack">
+        <h2 style="font-size:26px">Priser</h2>
+        <div class="form-grid">
+          <div class="field"><label for="s-price">Pris per kg (kr)</label><input id="s-price" type="number" min="0" step="0.5"></div>
+          <div class="field"><label for="s-min">Minsta mängd (kg)</label><input id="s-min" type="number" min="0.5" step="0.5"></div>
+          <div class="field"><label for="s-max">Största mängd (kg)</label><input id="s-max" type="number" min="1" step="0.5"></div>
+          <div class="field"><label for="s-maxkm">Längsta körsträcka (km fågelvägen)</label><input id="s-maxkm" type="number" min="1"></div>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2 style="font-size:26px">Fraktringar</h2>
+        <p class="small muted">Räknas fågelvägen från gården. "Upp till km" är ringens yttre kant.</p>
+        <div class="table-wrap"><table class="set-table"><thead><tr><th>Upp till km</th><th>Frakt kr/mån</th><th></th></tr></thead><tbody id="rings"></tbody></table></div>
+        <button class="btn btn-small" id="add-ring" style="align-self:flex-start">+ Lägg till ring</button>
+      </div>
+      <div class="card stack">
+        <h2 style="font-size:26px">Lådor och pant</h2>
+        <div class="table-wrap"><table class="set-table"><thead><tr><th>Namn</th><th>Rymmer kg</th><th>Pant kr</th><th></th></tr></thead><tbody id="boxes"></tbody></table></div>
+        <button class="btn btn-small" id="add-box" style="align-self:flex-start">+ Lägg till låda</button>
+      </div>
+      <div class="card stack">
+        <h2 style="font-size:26px">Övrigt</h2>
+        <div class="form-grid">
+          <div class="field"><label for="g-sma">Gram per liten potatis</label><input id="g-sma" type="number" min="10"></div>
+          <div class="field"><label for="g-ingen">Gram per potatis (blandat)</label><input id="g-ingen" type="number" min="10"></div>
+          <div class="field"><label for="g-stora">Gram per stor potatis</label><input id="g-stora" type="number" min="10"></div>
+          <div class="field"><label for="o-lat">Gårdens latitud</label><input id="o-lat" type="number" step="0.0001"></div>
+          <div class="field"><label for="o-lng">Gårdens longitud</label><input id="o-lng" type="number" step="0.0001"></div>
+          <div class="field" style="grid-column:1/-1"><label for="s-info">Leveranstext till kunder</label><input id="s-info" type="text"></div>
+        </div>
+      </div>
+      <div class="row"><button class="btn btn-primary btn-lg" id="save-settings">Spara inställningar</button></div>
+      <div class="card stack" id="demo-tools" hidden>
+        <h2 style="font-size:26px">Demoläge</h2>
+        <p class="small">Lägg in påhittade testkunder runt Åseda för att testa rutter och listor.</p>
+        <div class="row"><button class="btn" id="seed">Skapa 16 testkunder</button><button class="btn" id="reset">Töm all demodata</button></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module">
+import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset } from './js/store.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast } from './js/common.js';
+import { CONFIG } from './js/config.js';
+
+chrome('admin.html');
+let s = await getSettings();
+let subs = [], map = null, layers = null, K = 1, lastRounds = [];
+const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
+
+onUser(async (u) => {
+  const ok = isAdmin(u);
+  $('#gate').hidden = ok; $('#app').hidden = !ok;
+  if (!u) $('#gate-msg').textContent = 'Logga in med ett adminkonto för att se prenumeranterna.';
+  else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin. Lägg till adressen i js/config.js och firestore.rules.`;
+  if (ok) { $('#demo-tools').hidden = !DEMO; await load(); }
+});
+
+async function load() {
+  s = await getSettings();
+  subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
+  drawTiles(); drawRows(); fillSettings();
+  $('#ddate').value = s.nextDelivery || '';
+  if (!$('#tab-route').hidden) drawRouteBase();
+}
+$('#reload').addEventListener('click', load);
+
+/* ── flikar ── */
+$$('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+  $$('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
+  ['subs', 'route', 'settings'].forEach((t) => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  if (b.dataset.tab === 'route') drawRouteBase();
+}));
+
+/* ── siffror ── */
+const priceOf = (x) => x.kg * s.pricePerKg + (ringFor(x.km || 0, s)?.price ?? x.shipping ?? 0);
+const inThisDelivery = (x) => (x.status || 'aktiv') === 'aktiv' && !(x.skip || []).includes(deliveryMonth(s)) && x.lat;
+function drawTiles() {
+  const act = subs.filter((x) => (x.status || 'aktiv') === 'aktiv');
+  const go = subs.filter(inThisDelivery);
+  const refund = subs.filter((x) => x.status === 'uppsagd' && !x.depositRefunded).reduce((t, x) => t + (x.deposit || 0), 0);
+  const tiles = [
+    ['Aktiva prenumeranter', act.length],
+    ['Kg i ' + monthName(deliveryMonth(s)).split(' ')[0], kgFmt(go.reduce((t, x) => t + x.kg, 0))],
+    ['Intäkt per månad', kr(act.reduce((t, x) => t + priceOf(x), 0))],
+    ['Pausade', subs.filter((x) => x.status === 'pausad').length],
+    ['Pant att betala tillbaka', kr(refund)],
+  ];
+  $('#tiles').innerHTML = tiles.map(([t, v]) => `<div class="stat"><span class="small">${t}</span><b>${v}</b></div>`).join('');
+}
+
+/* ── tabellen ── */
+$('#search').addEventListener('input', drawRows);
+$('#fstatus').addEventListener('change', drawRows);
+function filtered() {
+  const q = $('#search').value.trim().toLowerCase(), f = $('#fstatus').value;
+  return subs.filter((x) => (!f || (x.status || 'aktiv') === f) && (!q || [x.name, x.email, x.city, x.street, x.postnr, x.phone].join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'sv'));
+}
+function statusBadge(x) {
+  const st = x.status || 'aktiv';
+  if (st === 'aktiv' && (x.skip || []).includes(deliveryMonth(s))) return '<span class="badge badge-gray">Hoppar över</span>';
+  return { aktiv: '<span class="badge badge-green">Aktiv</span>', pausad: '<span class="badge badge-gray">Pausad</span>', uppsagd: '<span class="badge badge-red">Uppsagd</span>' }[st];
+}
+function drawRows() {
+  const list = filtered();
+  $('#no-rows').hidden = list.length > 0;
+  $('#rows').innerHTML = list.map((x) => `<tr>
+    <td class="wrap-cell"><strong>${esc(x.name)}</strong><br><span class="small">${esc(x.email)}<br>${esc(x.phone || '')}</span></td>
+    <td class="wrap-cell">${esc(x.street)}, ${esc(x.postnr)} ${esc(x.city)}<br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}</span></td>
+    <td>${x.km != null ? (x.km / 10).toFixed(1).replace('.', ',') + ' mil' : '–'}</td>
+    <td><strong>${kgFmt(x.kg)}</strong></td>
+    <td>${esc(SIZES[x.size] || '–')}</td>
+    <td class="wrap-cell small">${esc(x.boxes || '')}</td>
+    <td>${kr(priceOf(x))}</td>
+    <td>${esc(PAYMENTS[x.payment] || '–')}${x.remind ? '<br><span class="small muted">vill ha mejl</span>' : ''}</td>
+    <td>${statusBadge(x)}</td>
+    <td>${kgFmt(x.stats?.deliveredKg || 0)}<br><span class="small muted">${x.stats?.deliveries || 0} ggr</span></td>
+    <td>${kr(x.deposit || 0)}${x.status === 'uppsagd' ? (x.depositRefunded ? '<br><span class="small ok">återbetald</span>' : '<br><span class="small error">ska tillbaka</span>') : ''}</td>
+    <td><div class="row" style="gap:6px;flex-wrap:nowrap">
+      <button class="btn btn-small" data-a="deliver" data-u="${esc(x.uid)}" ${(x.status || 'aktiv') !== 'aktiv' ? 'disabled' : ''}>Levererad</button>
+      <button class="btn btn-small" data-a="toggle" data-u="${esc(x.uid)}">${(x.status || 'aktiv') === 'aktiv' ? 'Pausa' : 'Aktivera'}</button>
+      ${x.status === 'uppsagd' && !x.depositRefunded ? `<button class="btn btn-small" data-a="refund" data-u="${esc(x.uid)}">Pant betald</button>` : ''}
+      <button class="btn btn-small" data-a="del" data-u="${esc(x.uid)}" aria-label="Ta bort ${esc(x.name)}">×</button>
+    </div></td></tr>`).join('');
+  $$('[data-a]').forEach((b) => b.onclick = () => act(b.dataset.a, b.dataset.u));
+}
+async function deliver(x) {
+  const stats = { deliveredKg: (x.stats?.deliveredKg || 0) + x.kg, deliveries: (x.stats?.deliveries || 0) + 1 };
+  const history = [...(x.history || []), { date: new Date().toISOString(), kg: x.kg }];
+  await adminUpdateSub(x.uid, { stats, history, lastDelivery: new Date().toISOString() });
+  Object.assign(x, { stats, history });
+}
+async function act(a, uid) {
+  const x = subs.find((y) => y.uid === uid); if (!x) return;
+  if (a === 'deliver') { await deliver(x); toast(`${x.name}: ${kgFmt(x.kg)} registrerat`); }
+  if (a === 'toggle') { x.status = (x.status || 'aktiv') === 'aktiv' ? 'pausad' : 'aktiv'; await adminUpdateSub(uid, { status: x.status }); }
+  if (a === 'refund') { x.depositRefunded = true; await adminUpdateSub(uid, { depositRefunded: true }); toast('Pant markerad som återbetald'); }
+  if (a === 'del') { if (!confirm(`Ta bort ${x.name} helt?`)) return; await adminDeleteSub(uid); subs = subs.filter((y) => y.uid !== uid); }
+  drawTiles(); drawRows();
+}
+$('#csv').addEventListener('click', () => {
+  const cols = ['name', 'email', 'phone', 'street', 'postnr', 'city', 'boxPlace', 'km', 'kg', 'size', 'boxes', 'payment', 'status', 'remind', 'deposit'];
+  const rows = [cols.concat('krPerManad', 'levereratKg').join(';')].concat(filtered().map((x) => cols.map((c) => `"${String(x[c] ?? '').replace(/"/g, '""')}"`).concat(Math.round(priceOf(x)), x.stats?.deliveredKg || 0).join(';')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv' }));
+  a.download = 'prenumeranter.csv'; a.click();
+});
+
+/* ── utkörning & rutt ── */
+$$('#nrounds button').forEach((b) => b.addEventListener('click', () => { K = +b.dataset.k; $$('#nrounds button').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
+$('#save-date').addEventListener('click', async () => { s.nextDelivery = $('#ddate').value; await saveSettings(s); toast('Datum sparat – kunderna ser det på sitt konto'); load(); });
+
+function pinIcon(color, label) {
+  return L.divIcon({ className: '', html: `<div class="pin" style="background:${color}"><span>${label}</span></div>`, iconSize: [26, 26], iconAnchor: [13, 26] });
+}
+function drawRouteBase() {
+  if (!map) {
+    map = L.map('route-map', { zoomSnap: 0.5 }).setView([s.origin.lat, s.origin.lng], 8);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    layers = L.layerGroup().addTo(map);
+  }
+  map.invalidateSize();
+  layers.clearLayers();
+  [...s.rings].sort((a, b) => b.toKm - a.toKm).forEach((r) => L.circle([s.origin.lat, s.origin.lng], { radius: r.toKm * 1000, color: '#8C7656', weight: 1, fill: false, dashArray: '4 6' }).addTo(layers));
+  L.marker([s.origin.lat, s.origin.lng], { icon: pinIcon('#2E2014', 'G') }).addTo(layers).bindPopup('Gården');
+  const go = subs.filter(inThisDelivery);
+  go.forEach((x) => L.marker([x.lat, x.lng], { icon: pinIcon('#8A6033', '') }).addTo(layers).bindPopup(`<b>${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)} · ${esc(x.boxPlace || '')}`));
+  const all = [[s.origin.lat, s.origin.lng], ...go.map((x) => [x.lat, x.lng])];
+  if (all.length > 1) map.fitBounds(all, { padding: [30, 30] });
+  else map.setView([s.origin.lat, s.origin.lng], 9);
+  const kg = go.reduce((t, x) => t + x.kg, 0);
+  $('#route-sum').textContent = `${go.length} adresser i ${monthName(deliveryMonth(s))} · ${kgFmt(kg)} totalt. (Pausade och de som hoppar över är borträknade.)`;
+  const cnt = {}; go.forEach((x) => boxesFor(x.kg, s).forEach((b) => cnt[b.name] = (cnt[b.name] || 0) + 1));
+  $('#pack').textContent = go.length ? 'Packa: ' + Object.entries(cnt).map(([n, c]) => `${c} × ${n}`).join(', ') : '';
+  $('#rounds').innerHTML = ''; $('#route-msg').textContent = '';
+}
+
+// Rundtur: närmaste granne + 2-opt (fågelvägen) – används för att dela upp och som reserv
+function tourLen(pts) { let d = 0; for (let i = 0; i < pts.length - 1; i++) d += haversineKm(pts[i], pts[i + 1]); return d; }
+function localTour(stops) {
+  const o = s.origin, left = [...stops], order = [];
+  let cur = o;
+  while (left.length) { let bi = 0, bd = Infinity; left.forEach((p, i) => { const d = haversineKm(cur, p); if (d < bd) { bd = d; bi = i; } }); cur = left.splice(bi, 1)[0]; order.push(cur); }
+  let path = [o, ...order, o], improved = true, guard = 0;
+  while (improved && guard++ < 50) {
+    improved = false;
+    for (let i = 1; i < path.length - 2; i++) for (let j = i + 1; j < path.length - 1; j++) {
+      const a = path[i - 1], b = path[i], c = path[j], d = path[j + 1];
+      if (haversineKm(a, c) + haversineKm(b, d) < haversineKm(a, b) + haversineKm(c, d) - 1e-6) { path = [...path.slice(0, i), ...path.slice(i, j + 1).reverse(), ...path.slice(j + 1)]; improved = true; }
+    }
+  }
+  return path.slice(1, -1);
+}
+// Delar upp i k rundor som "tårtbitar" runt gården och väljer den uppdelning som ger kortast total körning
+function splitRounds(stops, k) {
+  if (k <= 1 || stops.length <= k) return k <= 1 ? [stops] : stops.map((x) => [x]);
+  const o = s.origin;
+  const sorted = [...stops].sort((a, b) => Math.atan2(a.lat - o.lat, a.lng - o.lng) - Math.atan2(b.lat - o.lat, b.lng - o.lng));
+  const n = sorted.length, step = Math.max(1, Math.floor(n / 24));
+  let best = null;
+  for (let r = 0; r < n; r += step) {
+    const rot = [...sorted.slice(r), ...sorted.slice(0, r)];
+    const groups = []; let at = 0;
+    for (let g = 0; g < k; g++) { const size = Math.round((n - at) / (k - g)); groups.push(rot.slice(at, at + size)); at += size; }
+    const total = groups.reduce((t, g) => t + tourLen([o, ...localTour(g), o]), 0);
+    if (!best || total < best.total) best = { total, groups };
+  }
+  return best.groups;
+}
+async function osrmTrip(stops) {
+  const pts = [s.origin, ...stops];
+  const url = 'https://router.project-osrm.org/trip/v1/driving/' + pts.map((p) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';') + '?roundtrip=true&source=first&geometries=geojson&overview=full';
+  const r = await fetch(url); if (!r.ok) throw new Error('OSRM ' + r.status);
+  const j = await r.json(); if (j.code !== 'Ok') throw new Error(j.code);
+  const order = stops.map((x, i) => ({ x, idx: j.waypoints[i + 1].waypoint_index })).sort((a, b) => a.idx - b.idx).map((y) => y.x);
+  return { order, km: j.trips[0].distance / 1000, min: j.trips[0].duration / 60, line: j.trips[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]), road: true };
+}
+function gmapsLinks(order) {
+  const pts = [s.origin, ...order, s.origin].map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`);
+  const links = [];
+  for (let i = 0; i < pts.length - 1; i += 9) links.push({ url: 'https://www.google.com/maps/dir/' + pts.slice(i, i + 10).join('/'), from: i + 1, to: Math.min(i + 9, pts.length - 2) });
+  return links;
+}
+function mailtoFor(order) {
+  const to = order.filter((x) => x.remind !== false && x.email).map((x) => x.email);
+  const d = s.nextDelivery ? fmtDate(s.nextDelivery) : 'imorgon';
+  const body = `Hej!\n\nNu är det dags – vi kör ut potatis ${d}.\nStäll ut den tomma lådan på din vanliga plats senast på morgonen, så byter vi den mot en full.\n\nVill du hoppa över den här gången? Gör det på ditt potatiskonto.\n\nHälsningar\n${CONFIG.appName}`;
+  return { count: to.length, href: `mailto:?bcc=${encodeURIComponent(to.join(','))}&subject=${encodeURIComponent('Potatisen kommer ' + d + ' – ställ ut lådan')}&body=${encodeURIComponent(body)}` };
+}
+
+$('#calc-route').addEventListener('click', async () => {
+  drawRouteBase();
+  const go = subs.filter(inThisDelivery);
+  if (!go.length) { $('#route-msg').textContent = 'Inga adresser att köra till.'; return; }
+  $('#route-msg').textContent = 'Räknar ut rutter…';
+  const groups = splitRounds(go, K);
+  lastRounds = [];
+  let fallback = false;
+  for (const g of groups) {
+    let res;
+    try { res = await osrmTrip(g); }
+    catch { fallback = true; const order = localTour(g); const pts = [s.origin, ...order, s.origin]; res = { order, km: tourLen(pts) * 1.3, min: tourLen(pts) * 1.3 / 70 * 60, line: pts.map((p) => [p.lat, p.lng]), road: false }; }
+    lastRounds.push(res);
+  }
+  const allPts = lastRounds.flatMap((r) => r.line);
+  if (allPts.length) map.fitBounds(allPts, { padding: [30, 30] });
+  $('#route-msg').textContent = fallback ? 'Vägrutten kunde inte hämtas just nu – visar uppskattning fågelvägen (×1,3).' : '';
+  lastRounds.forEach((r, i) => {
+    const c = COLORS[i % COLORS.length];
+    L.polyline(r.line, { color: c, weight: 4, opacity: .85, dashArray: r.road ? null : '6 6' }).addTo(layers);
+    r.order.forEach((x, n) => L.marker([x.lat, x.lng], { icon: pinIcon(c, n + 1) }).addTo(layers).bindPopup(`<b>${n + 1}. ${esc(x.name)}</b><br>${esc(x.street)}, ${esc(x.city)}<br>${kgFmt(x.kg)} · Lådan: ${esc(x.boxPlace || '')}`));
+  });
+  $('#rounds').innerHTML = lastRounds.map((r, i) => {
+    const c = COLORS[i % COLORS.length], kg = r.order.reduce((t, x) => t + x.kg, 0), m = mailtoFor(r.order);
+    const h = Math.floor(r.min / 60), mm = Math.round(r.min % 60);
+    return `<div class="card round stack" style="--c:${c};gap:10px">
+      <div class="row" style="justify-content:space-between"><h3 class="display" style="font-size:24px;font-weight:400">Runda ${i + 1}</h3><span class="badge">${r.order.length} stopp</span></div>
+      <p class="small">${r.km.toFixed(0)} km · ca ${h ? h + ' h ' : ''}${mm} min körning · ${kgFmt(kg)}${r.road ? '' : ' (uppskattat)'}</p>
+      <div class="row no-print">${gmapsLinks(r.order).map((l, j, arr) => `<a class="btn btn-small btn-green" target="_blank" rel="noopener" href="${l.url}">Öppna i Google Maps${arr.length > 1 ? ` (del ${j + 1})` : ''}</a>`).join('')}
+        <a class="btn btn-small" href="${m.href}">Mejla påminnelse (${m.count})</a>
+        <button class="btn btn-small" data-deliver-round="${i}">Hela rundan levererad</button></div>
+      <div>${r.order.map((x, n) => `<div class="stop"><span class="n">${n + 1}</span><div><strong>${esc(x.name)}</strong><br><span class="small">${esc(x.street)}, ${esc(x.city)} · ${esc(x.phone || '')}</span><br><span class="small muted">Lådan: ${esc(x.boxPlace || '–')}</span></div><strong>${kgFmt(x.kg)}</strong></div>`).join('')}</div>
+    </div>`;
+  }).join('');
+  $$('[data-deliver-round]').forEach((b) => b.onclick = async () => {
+    const r = lastRounds[+b.dataset.deliverRound];
+    if (!confirm(`Registrera leverans för alla ${r.order.length} i runda ${+b.dataset.deliverRound + 1}?`)) return;
+    b.disabled = true;
+    for (const x of r.order) await deliver(subs.find((y) => y.uid === x.uid));
+    drawTiles(); drawRows(); toast('Rundan registrerad');
+  });
+});
+
+/* ── inställningar ── */
+function ringRow(r = { toKm: '', price: '' }) { return `<tr><td><input type="number" min="1" value="${r.toKm}" data-f="toKm" aria-label="Upp till km"></td><td><input type="number" min="0" value="${r.price}" data-f="price" aria-label="Frakt"></td><td><button class="btn btn-small" data-rm aria-label="Ta bort">×</button></td></tr>`; }
+function boxRow(b = { name: '', maxKg: '', price: '' }) { return `<tr><td><input type="text" value="${esc(b.name)}" data-f="name" aria-label="Namn"></td><td><input type="number" min="0.5" step="0.5" value="${b.maxKg}" data-f="maxKg" aria-label="Rymmer kg"></td><td><input type="number" min="0" value="${b.price}" data-f="price" aria-label="Pant"></td><td><button class="btn btn-small" data-rm aria-label="Ta bort">×</button></td></tr>`; }
+function bindRm() { $$('[data-rm]').forEach((b) => b.onclick = () => b.closest('tr').remove()); }
+function fillSettings() {
+  $('#s-price').value = s.pricePerKg; $('#s-min').value = s.minKg; $('#s-max').value = s.maxKg; $('#s-maxkm').value = s.maxKm;
+  $('#rings').innerHTML = [...s.rings].sort((a, b) => a.toKm - b.toKm).map(ringRow).join('');
+  $('#boxes').innerHTML = [...s.boxes].sort((a, b) => a.maxKg - b.maxKg).map(boxRow).join('');
+  $('#g-sma').value = s.gramsPerPotato.sma; $('#g-ingen').value = s.gramsPerPotato.ingen; $('#g-stora').value = s.gramsPerPotato.stora;
+  $('#o-lat').value = s.origin.lat; $('#o-lng').value = s.origin.lng; $('#s-info').value = s.deliveryInfo || '';
+  bindRm();
+}
+$('#add-ring').onclick = () => { $('#rings').insertAdjacentHTML('beforeend', ringRow()); bindRm(); };
+$('#add-box').onclick = () => { $('#boxes').insertAdjacentHTML('beforeend', boxRow()); bindRm(); };
+const readRows = (sel) => $$(sel + ' tr').map((tr) => Object.fromEntries($$('input', tr).map((i) => [i.dataset.f, i.type === 'number' ? +i.value : i.value.trim()])));
+$('#save-settings').addEventListener('click', async () => {
+  const rings = readRows('#rings').filter((r) => r.toKm > 0).sort((a, b) => a.toKm - b.toKm);
+  const boxes = readRows('#boxes').filter((b) => b.name && b.maxKg > 0).map((b) => Object.assign(b, { id: b.name.toLowerCase().replace(/[^a-z0-9åäö]+/g, '-') }));
+  if (!rings.length || !boxes.length) { toast('Det behövs minst en ring och en låda'); return; }
+  const maxKm = +$('#s-maxkm').value;
+  if (rings[rings.length - 1].toKm < maxKm) rings[rings.length - 1].toKm = maxKm;
+  s = Object.assign(s, {
+    pricePerKg: +$('#s-price').value, minKg: +$('#s-min').value, maxKg: +$('#s-max').value, maxKm, rings, boxes,
+    gramsPerPotato: { sma: +$('#g-sma').value, ingen: +$('#g-ingen').value, stora: +$('#g-stora').value },
+    origin: { name: s.origin.name || 'Åseda', lat: +$('#o-lat').value, lng: +$('#o-lng').value }, deliveryInfo: $('#s-info').value.trim(),
+  });
+  try { await saveSettings(s); toast('Inställningarna är sparade'); load(); } catch (e) { toast('Kunde inte spara: ' + e.message); }
+});
+$('#seed').onclick = async () => { demoSeed(s); toast('16 testkunder skapade'); load(); };
+$('#reset').onclick = () => { if (confirm('Tömma all demodata, även testkonton?')) { demoReset(); location.reload(); } };
+</script>
+</body>
+</html>
