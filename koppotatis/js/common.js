@@ -294,6 +294,7 @@ const NAV = [
 ];
 
 export function chrome(active, base = '') {
+  if (active === 'admin') return adminChrome(base);
   const head = document.createElement('div');
   head.innerHTML = `
   <div class="plaid" style="height:12px"></div>
@@ -338,4 +339,26 @@ export function chrome(active, base = '') {
     const a = $('.nav-account');
     a.textContent = u ? 'Mitt potatiskonto' : 'Logga in';
   });
+}
+
+// Adminsidornas eget sidhuvud: bara admin, ingen butiksmeny. En knapp tar en till butiken.
+function adminChrome(base) {
+  const head = document.createElement('div');
+  head.innerHTML = `
+  <div class="plaid" style="height:12px"></div>
+  ${DEMO ? '<div class="demo-bar">Demoläge – allt sparas bara i den här webbläsaren. <a href="https://github.com/stekbring/stekbring.github.io/tree/main/koppotatis#readme">Så kopplar du Firebase</a></div>' : ''}
+  <header class="site-header admin-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="${base}../potatisadmin/" aria-label="Potatiskontoret – adminstart">
+        <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="122" height="62">
+        <span class="brand-sub">Potatiskontoret<br>admin</span>
+      </a>
+      <a class="btn btn-small" href="${base}index.html">Gå till huvudsidan</a>
+    </div>
+  </header>`;
+  document.body.prepend(...head.children);
+  const foot = document.createElement('div');
+  foot.className = 'plaid site-footer';
+  foot.style.height = '12px';
+  document.body.appendChild(foot);
 }

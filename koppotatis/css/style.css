@@ -36,6 +36,8 @@ p{margin:0}
 
 /* header */
 .site-header{background:var(--bg)}
+.admin-header .header-inner{flex-wrap:nowrap}
+@media (max-width:480px){.admin-header .brand-sub{display:none}}
 .header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;padding-bottom:14px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
 .brand-word{height:62px;width:auto;display:block}
