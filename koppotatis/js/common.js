@@ -72,33 +72,62 @@ export function kgNeeded({ vuxna = 2, tonaringar = 0, barn = 0, ggr = 3, portion
 }
 
 /* ───────── geokodning (OpenStreetMap / Nominatim) ───────── */
-const GKEY = 'koppotatis_geo';
+const GKEY = 'koppotatis_geo2'; // ny nyckel: gamla cachen kunde ha sparat "hittades inte"
 function gcache() { try { return JSON.parse(localStorage.getItem(GKEY)) || {}; } catch { return {}; } }
+function gput(k, v) { const c = gcache(); c[k] = v; try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch {} }
 async function nominatim(params) {
-  const k = new URLSearchParams(params).toString();
-  const c = gcache();
-  if (c[k]) return c[k];
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&' + k, { headers: { 'Accept-Language': 'sv' } });
+  const k = 'n:' + new URLSearchParams(params).toString();
+  const hit = gcache()[k];
+  if (hit) return hit;
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&' + new URLSearchParams(params), { headers: { 'Accept-Language': 'sv' } });
   if (!r.ok) throw new Error('Adressen kunde inte kontrolleras just nu. Försök igen senare.');
   const j = await r.json();
   const res = j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
-  c[k] = res; try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch {}
+  if (res) gput(k, res); // bara träffar sparas, så att ett postnummer kan hittas senare
   return res;
+}
+// Reserv för postnummer: Zippopotam (bygger på GeoNames postnummerlista, har nästan alla svenska postnummer)
+async function zippo(pn) {
+  const k = 'z:' + pn, hit = gcache()[k];
+  if (hit) return hit;
+  for (const q of [pn.slice(0, 3) + ' ' + pn.slice(3), pn]) {
+    try {
+      const r = await fetch('https://api.zippopotam.us/se/' + encodeURIComponent(q));
+      if (!r.ok) continue;
+      const p = ((await r.json()).places || [])[0];
+      if (p) { const res = { lat: +p.latitude, lng: +p['longitude'], label: p['place name'] + ' ' + q }; gput(k, res); return res; }
+    } catch {}
+  }
+  return null;
+}
+// Prövar källorna i tur och ordning. Ett fel i en källa hoppar vidare till nästa.
+async function firstHit(tries) {
+  let err = null;
+  for (const t of tries) { try { const r = await t(); if (r) return r; } catch (e) { err = e; } }
+  if (err) throw err;
+  return null;
 }
 export const cleanPostnr = (p) => String(p || '').replace(/\D/g, '').slice(0, 5);
 export async function geocodePostnr(p) {
   const pn = cleanPostnr(p);
   if (pn.length !== 5) throw new Error('Skriv ett postnummer med fem siffror.');
-  const r = await nominatim({ postalcode: pn.slice(0, 3) + ' ' + pn.slice(3) });
-  return r || nominatim({ postalcode: pn });
+  const spaced = pn.slice(0, 3) + ' ' + pn.slice(3);
+  return firstHit([
+    () => nominatim({ postalcode: spaced }),
+    () => nominatim({ postalcode: pn }),
+    () => zippo(pn),
+    () => nominatim({ q: spaced + ', Sverige' }),
+  ]);
 }
 export async function geocodeAddress(street, postnr, city) {
-  const pn = cleanPostnr(postnr);
-  let r = null;
-  try { r = await nominatim({ street, city, postalcode: pn.slice(0, 3) + ' ' + pn.slice(3) }); } catch {}
-  if (!r) try { r = await nominatim({ q: `${street}, ${city}` }); } catch {}
-  if (!r) r = await geocodePostnr(pn);
-  return r;
+  const pn = cleanPostnr(postnr), spaced = pn.slice(0, 3) + ' ' + pn.slice(3);
+  return firstHit([
+    () => nominatim({ street, city, postalcode: spaced }),
+    () => nominatim({ street, city }),
+    () => nominatim({ q: `${street}, ${city}` }),
+    () => geocodePostnr(pn),
+    () => (city ? nominatim({ city }) : null),
+  ]);
 }
 // Postnummer → { km, road, ring, price, inside }
 export async function shippingForPostnr(p, s) {
