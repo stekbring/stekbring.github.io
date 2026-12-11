@@ -22,9 +22,9 @@ service cloud.firestore {
       allow read: if isOwner(uid) || isAdmin();
       // Kunden får skapa och ändra sin egen, men inte leveransstatistik eller pantstatus
       allow create: if isAdmin() || (isOwner(uid)
-        && !request.resource.data.keys().hasAny(['stats', 'history', 'depositRefunded', 'lastDelivery']));
+        && !request.resource.data.keys().hasAny(['stats', 'history', 'depositRefunded', 'lastDelivery', 'custNo']));
       allow update: if isAdmin() || (isOwner(uid)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stats', 'history', 'depositRefunded', 'lastDelivery']));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stats', 'history', 'depositRefunded', 'lastDelivery', 'custNo']));
       allow delete: if isAdmin();
     }
 

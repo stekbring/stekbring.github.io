@@ -15,6 +15,8 @@ export const monthName = (key) => { const [y, m] = key.split('-').map(Number); r
 
 // Månaden som nästa utkörning gäller (för "hoppa över")
 export const deliveryMonth = (s) => (s.nextDelivery ? s.nextDelivery.slice(0, 7) : nextMonthKey());
+// Ordernummer för en månadsleverans: ÅÅMM-kundnummer, t.ex. 2612-101. Kundnumret (custNo) sätts av admin.
+export const orderNo = (month, custNo) => (custNo ? month.slice(2, 4) + month.slice(5, 7) + '-' + custNo : '');
 export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
 export const SIZES ={ sma: 'Små potatisar', stora: 'Stora potatisar', ingen: 'Ingen preferens' };

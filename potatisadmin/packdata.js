@@ -1,8 +1,9 @@
 /* Gemensamt för packlistan och fraktsedlarna: vilka som ska ha potatis, i vilken ordning,
    och hur mycket av varje sort, storlek och låda. */
-import { getSettings, listSubs } from '../koppotatis/js/store.js';
+import { getSettings, listSubs, adminUpdateSub } from '../koppotatis/js/store.js';
 import { VARIETIES, cleanVarieties, NO_PREF } from '../koppotatis/js/varieties.js';
-import { haversineKm, boxesFor, depositFor, deliveryMonth } from '../koppotatis/js/common.js';
+import { haversineKm, boxesFor, depositFor, deliveryMonth, orderNo } from '../koppotatis/js/common.js';
+import { cap } from '../koppotatis/js/coship.js';
 
 export const SIZE = { sma: 'Små', stora: 'Stora', ingen: 'Blandat' };
 export const SIZE_COLS = ['sma', 'stora', 'ingen'];
@@ -21,11 +22,28 @@ export function sortsOf(x) {
   return Object.keys(c).length ? c : { [MIX]: x.kg };
 }
 
+// Stor bokstav om texten är skriven helt med små eller stora bokstäver ("olle ahlgren", "KLAVRESTRÖM")
+export const nice = (v) => { const w = String(v || '').trim(); return w && (w === w.toLocaleLowerCase('sv') || w === w.toLocaleUpperCase('sv')) ? cap(w) : w; };
+export const orderOf = (x, month) => orderNo(month, x.custNo);
+
+// Ger kunder utan kundnummer ett, i den ordning de blev kunder (101, 102, …). Behövs för ordernumret.
+export async function ensureCustNos(subs) {
+  const missing = subs.filter((x) => !x.custNo).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.uid).localeCompare(String(b.uid)));
+  if (!missing.length) return;
+  let next = Math.max(100, ...subs.map((x) => +x.custNo || 0)) + 1;
+  for (const x of missing) {
+    const n = next++;
+    try { await adminUpdateSub(x.uid, { custNo: n }); x.custNo = n; } catch { /* försöker igen nästa gång */ }
+  }
+}
+
 // { s, month, go } – samma urval som utkörningen: aktiva som inte hoppar över månaden
 export async function loadDelivery() {
   const s = await getSettings();
   const month = deliveryMonth(s);
-  const go = (await listSubs()).filter((x) => (x.status || 'aktiv') === 'aktiv' && !(x.skip || []).includes(month));
+  const all = await listSubs();
+  await ensureCustNos(all);
+  const go = all.filter((x) => (x.status || 'aktiv') === 'aktiv' && !(x.skip || []).includes(month));
   return { s, month, go };
 }
 

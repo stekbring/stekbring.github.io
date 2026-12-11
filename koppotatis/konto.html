@@ -155,7 +155,7 @@
 
 <script type="module">
 import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO } from './js/store.js';
-import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate } from './js/common.js';
+import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate, orderNo } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
 import { varietyPicker, cleanVarieties } from './js/varieties.js';
 import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText, createMyCode, joinGroup, leaveGroup, syncMember, shareLink, cleanCode, whoText, myInvites, answer, inviteOther, inviteShare, baseText, cap } from './js/coship.js';
@@ -217,6 +217,7 @@ function drawSub() {
   const badge = st === 'uppsagd' ? ['badge-red', 'Uppsagd'] : st === 'pausad' ? ['badge-gray', 'Pausad'] : skipped ? ['badge-gray', 'Hoppar över ' + monthName(dm).split(' ')[0]] : ['badge-green', 'Aktiv'];
   $('#status').className = 'badge ' + badge[0]; $('#status').textContent = badge[1];
   $('#next').textContent = st !== 'aktiv' ? '' : skipped ? `Ingen leverans i ${monthName(dm)}.` : s.nextDelivery ? `Nästa leverans: ${fmtDate(s.nextDelivery)}.` : `Nästa leverans: ${monthName(dm)}. Datum meddelas via mejl.`;
+  if (st === 'aktiv' && !skipped && sub.custNo) $('#next').textContent += ` Ordernummer: ${orderNo(dm, sub.custNo)}.`;
   $('#skip').textContent = skipped ? `Ångra, leverera i ${monthName(dm).split(' ')[0]}` : `Hoppa över ${monthName(dm).split(' ')[0]}`;
   $('#skip').hidden = st !== 'aktiv';
   $('#pause').textContent = st === 'aktiv' ? 'Pausa tills vidare' : 'Starta igen';
@@ -238,7 +239,7 @@ function drawSub() {
   $('#st-count').textContent = '≈ ' + potatoes(stt.deliveredKg || 0, sub.size || 'ingen', s);
   $('#st-since').textContent = fmtDate(sub.createdAt);
   const h = [...(sub.history || [])].reverse();
-  $('#history').innerHTML = h.length ? h.map((x) => `<div class="price-row"><span>${fmtDate(x.date)}</span><strong>${kgFmt(x.kg)}</strong></div>`).join('') : '<p class="small muted">Inga leveranser registrerade än.</p>';
+  $('#history').innerHTML = h.length ? h.map((x) => `<div class="price-row"><span>${fmtDate(x.date)}${x.order ? `<br><span class="small muted">Order ${esc(x.order)}</span>` : ''}</span><strong>${kgFmt(x.kg)}</strong></div>`).join('') : '<p class="small muted">Inga leveranser registrerade än.</p>';
   drawKg(); drawCo();
 }
 

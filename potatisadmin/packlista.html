@@ -42,6 +42,7 @@
   .pk-n{font-weight:700;padding-top:3px}
   .pk-name{font-weight:700;overflow-wrap:anywhere}
   .pk-addr{font-size:13px;color:var(--muted)}
+  .pk-order{font-size:12px;font-weight:700;letter-spacing:.03em}
   .pk-kg{font-family:var(--display);font-size:22px;line-height:1.1;text-align:right}
   .pk-vars{font-size:14px;line-height:1.45}
   .pk-vars b{display:inline-block;min-width:52px}
@@ -129,7 +130,7 @@
 <script type="module">
 import { onUser, isAdmin } from '../koppotatis/js/store.js';
 import { chrome, $, $$, esc, kr, kgFmt, boxesFor, boxText, monthName, fmtDate } from '../koppotatis/js/common.js';
-import { SIZE, SIZE_COLS, MIX, SORTS, num, sizeOf, isNew, addr, sortsOf, loadDelivery, makeGroups, boxCounts as boxCountsS, pantOf as pantOfS } from './packdata.js';
+import { SIZE, SIZE_COLS, MIX, SORTS, num, sizeOf, isNew, addr, sortsOf, nice, orderOf, loadDelivery, makeGroups, boxCounts as boxCountsS, pantOf as pantOfS } from './packdata.js';
 
 chrome('admin', '../koppotatis/');
 let D = null, s = null, go = [], groups = [], ticks = {}, month = '', how = '';
@@ -186,7 +187,7 @@ function rowHtml(x, n) {
   return `<div class="pk-row${done ? ' done' : ''}" data-u="${esc(x.uid)}">
     <button class="pk-chk" type="button" role="checkbox" aria-checked="${done}" aria-label="Packad: ${esc(x.name)}">${done ? '✓' : ''}</button>
     <span class="pk-n">${n}</span>
-    <div class="pk-who"><div class="pk-name">${esc(x.name)}</div><div class="pk-addr">${esc(addr(x))}</div></div>
+    <div class="pk-who"><div class="pk-name">${esc(nice(x.name))}</div><div class="pk-addr">${esc([nice(x.street), [x.postnr, nice(x.city)].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</div>${orderOf(x, month) ? `<div class="pk-order">Order ${esc(orderOf(x, month))}</div>` : ''}</div>
     <div class="pk-kg">${num(x.kg)}<span style="font-size:.6em"> kg</span></div>
     <div class="pk-vars">${vars}</div>
     <div class="pk-size"><span class="lbl">Storlek: </span>${SIZE[sizeOf(x)]}</div>
@@ -234,10 +235,10 @@ $('#print').addEventListener('click', () => window.print());
 /* ── CSV ── */
 $('#csv').addEventListener('click', () => {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Runda', 'Stopp', 'Packad', 'Namn', 'Gata', 'Postnr', 'Ort', 'Kg', 'Storlek', ...SORTS.map((v) => v.name + ' kg'), 'Lådor', 'Första leveransen', 'Pant kr', 'Lådan står', 'Bra att veta', 'Telefon'];
+  const head = ['Runda', 'Stopp', 'Ordernr', 'Packad', 'Namn', 'Gata', 'Postnr', 'Ort', 'Kg', 'Storlek', ...SORTS.map((v) => v.name + ' kg'), 'Lådor', 'Första leveransen', 'Pant kr', 'Lådan står', 'Bra att veta', 'Telefon'];
   const rows = groups.flatMap((g) => { let n = 0; return g.list.map((x) => {
     const c = sortsOf(x), nu = isNew(x);
-    return [g.title || '', ++n, ticks[x.uid] ? 'ja' : '', x.name, x.street, x.postnr, x.city, num(x.kg), SIZE[sizeOf(x)], ...SORTS.map((v) => (c[v.id] ? num(c[v.id]) : '')),
+    return [g.title || '', ++n, orderOf(x, month), ticks[x.uid] ? 'ja' : '', nice(x.name), nice(x.street), x.postnr, nice(x.city), num(x.kg), SIZE[sizeOf(x)], ...SORTS.map((v) => (c[v.id] ? num(c[v.id]) : '')),
       boxText(boxesFor(x.kg, s)), nu ? 'ja' : '', nu ? pantOf(x) : '', x.boxPlace, x.driverNote, x.phone].map(q).join(';');
   }); });
   const a = document.createElement('a');

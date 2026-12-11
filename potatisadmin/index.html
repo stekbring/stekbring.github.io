@@ -152,7 +152,7 @@
     <!-- PRENUMERANTER -->
     <section id="tab-subs" class="tab-panel stack">
       <div class="row no-print">
-        <div class="field" style="flex:1 1 220px"><label for="search" style="position:absolute;left:-9999px">Sök</label><input id="search" type="text" placeholder="Sök namn, ort, e-post…"></div>
+        <div class="field" style="flex:1 1 220px"><label for="search" style="position:absolute;left:-9999px">Sök</label><input id="search" type="text" placeholder="Sök namn, ort, e-post, ordernr…"></div>
         <select id="fstatus" aria-label="Status" style="width:auto"><option value="">Alla</option><option value="aktiv">Aktiva</option><option value="pausad">Pausade</option><option value="uppsagd">Uppsagda</option></select>
         <button class="btn" id="csv">Exportera CSV</button>
       </div>
@@ -294,11 +294,12 @@ import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, a
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
-import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone } from '../koppotatis/js/common.js';
+import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, roadZones, computeRoadZones, roadKmMany, boxesFor, SIZES, PAYMENTS, deliveryMonth, monthName, fmtDate, toast, intlPhone, orderNo } from '../koppotatis/js/common.js';
 import { CONFIG } from '../koppotatis/js/config.js';
 import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup, listInvites, createInvite, adminUpdateInvite, deleteInvite } from '../koppotatis/js/store.js';
 import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail, cap } from '../koppotatis/js/coship.js';
 import { initDrive, startDrive, resumeDrive, savedDrive, clearDrive } from './utkorning.js';
+import { ensureCustNos } from './packdata.js';
 
 chrome('admin', '../koppotatis/');
 let s = await getSettings();
@@ -316,6 +317,7 @@ onUser(async (u) => {
 async function load() {
   s = await getSettings();
   subs = (await listSubs()).map((x) => Object.assign(x, { km: x.km ?? (x.lat ? haversineKm(s.origin, x) : null) }));
+  await ensureCustNos(subs);
   groups = Object.fromEntries((await listCoGroups().catch(() => [])).map((g) => [g.id, g]));
   invites = await listInvites().catch(() => []);
   drawTiles(); drawRows(); fillSettings(); drawDriveSaved();
@@ -372,7 +374,7 @@ $('#search').addEventListener('input', drawRows);
 $('#fstatus').addEventListener('change', drawRows);
 function filtered() {
   const q = $('#search').value.trim().toLowerCase(), f = $('#fstatus').value;
-  return subs.filter((x) => (!f || (x.status || 'aktiv') === f) && (!q || [x.name, x.email, x.city, x.street, x.postnr, x.phone].join(' ').toLowerCase().includes(q)))
+  return subs.filter((x) => (!f || (x.status || 'aktiv') === f) && (!q || [x.name, x.email, x.city, x.street, x.postnr, x.phone, x.custNo, orderNo(deliveryMonth(s), x.custNo), ...(x.history || []).map((h) => h.order)].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'sv'));
 }
 function statusBadge(x) {
@@ -391,7 +393,7 @@ function drawRows() {
     const boxKm = [x.boxes ? esc(x.boxes) : '', x.km != null ? (x.km / 10).toFixed(1).replace('.', ',') + ' mil' : ''].filter(Boolean).join(' · ');
     return `<article class="cust${st !== 'aktiv' ? ' cust-paused' : ''}">
     <div class="cust-who">
-      <div class="cust-name"><strong>${esc(x.name)}</strong>${statusBadge(x)}</div>
+      <div class="cust-name"><strong>${esc(x.name)}</strong>${statusBadge(x)}${x.custNo ? `<span class="small muted">Kundnr ${x.custNo}</span>` : ''}</div>
       <div>${esc(x.street)}, ${esc(x.postnr)} ${esc(x.city)}</div>
       <div class="small muted">Lådan: ${esc(x.boxPlace || '–')}${x.driverNote ? ' · Bra att veta: ' + esc(x.driverNote) : ''}</div>
       ${contact ? `<div class="small muted">${contact}</div>` : ''}
@@ -430,7 +432,10 @@ function drawRows() {
 }
 async function deliver(x) {
   const stats = { deliveredKg: (x.stats?.deliveredKg || 0) + x.kg, deliveries: (x.stats?.deliveries || 0) + 1, paidDeliveries: x.stats?.paidDeliveries || 0, firstDeliveryMs: x.stats?.firstDeliveryMs || Date.now() };
-  const history = [...(x.history || []), { date: new Date().toISOString(), kg: x.kg }];
+  // Ordernumret (ÅÅMM-kundnr) står på fraktsedeln och i kundens leveranshistorik
+  let order = orderNo(deliveryMonth(s), x.custNo);
+  if (order && (x.history || []).some((h) => h.order === order)) { let k = 2; while ((x.history || []).some((h) => h.order === order + '-' + k)) k++; order += '-' + k; }
+  const history = [...(x.history || []), Object.assign({ date: new Date().toISOString(), kg: x.kg }, order ? { order } : {})];
   const entry = history[history.length - 1];
   await adminUpdateSub(x.uid, { stats, history, lastDelivery: entry.date });
   Object.assign(x, { stats, history, lastDelivery: entry.date });

@@ -116,7 +116,7 @@ export async function getSub(uid) {
 // Kunden sparar sin prenumeration (stats/history/pant-fält rörs inte här)
 export async function saveSub(uid, data) {
   const clean = Object.assign({}, data);
-  ['stats', 'history', 'depositRefunded'].forEach((k) => delete clean[k]);
+  ['stats', 'history', 'depositRefunded', 'custNo'].forEach((k) => delete clean[k]);
   clean.updatedAt = new Date().toISOString();
   if (DEMO) { const d = ddb(); d.subs[uid] = Object.assign({ stats: { deliveredKg: 0, deliveries: 0 }, history: [] }, d.subs[uid] || {}, clean, { uid }); dsave(d); return; }
   const { fs, D } = await initFb();
