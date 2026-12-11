@@ -238,8 +238,10 @@ function drawSub() {
   $('#st-n').textContent = stt.deliveries || 0;
   $('#st-count').textContent = '≈ ' + potatoes(stt.deliveredKg || 0, sub.size || 'ingen', s);
   $('#st-since').textContent = fmtDate(sub.createdAt);
-  const h = [...(sub.history || [])].reverse();
-  $('#history').innerHTML = h.length ? h.map((x) => `<div class="price-row"><span>${fmtDate(x.date)}${x.order ? `<br><span class="small muted">Order ${esc(x.order)}</span>` : ''}</span><strong>${kgFmt(x.kg)}</strong></div>`).join('') : '<p class="small muted">Inga leveranser registrerade än.</p>';
+  // Senaste först. Varje leverans har ett kvitto (betald) eller en faktura (obetald).
+  const h = (sub.history || []).map((x, i) => [x, i]).reverse();
+  const docLink = (x, i) => `kvitto.html?${x.order ? 'order=' + encodeURIComponent(x.order) : 'i=' + i}`;
+  $('#history').innerHTML = h.length ? h.map(([x, i]) => `<div class="price-row"><span>${fmtDate(x.date)}${x.order ? `<br><span class="small muted">Order ${esc(x.order)}</span>` : ''}</span><span style="text-align:right"><strong>${kgFmt(x.kg)}</strong><br><a class="small" href="${docLink(x, i)}">${x.paid ? 'Kvitto' : 'Faktura'}</a> ${x.paid ? '<span class="badge badge-green">Betald</span>' : '<span class="badge badge-red">Att betala</span>'}</span></div>`).join('') : '<p class="small muted">Inga leveranser registrerade än.</p>';
   drawKg(); drawCo();
 }
 

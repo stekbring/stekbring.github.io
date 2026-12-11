@@ -531,7 +531,7 @@ async function act(a, uid) {
   if (a === 'paid') {
     const stats = Object.assign({}, x.stats, { paidDeliveries: Math.min((x.stats?.paidDeliveries || 0) + 1, x.stats?.deliveries || 0) });
     const history = [...(x.history || [])]; const i = history.findIndex((h) => !h.paid);
-    if (i >= 0) history[i] = Object.assign({}, history[i], { paid: true });
+    if (i >= 0) history[i] = Object.assign({}, history[i], { paid: true, paidAt: new Date().toISOString() });
     await adminUpdateSub(uid, { stats, history }); Object.assign(x, { stats, history });
     toast(`${x.name}: leverans markerad som betald`);
   }

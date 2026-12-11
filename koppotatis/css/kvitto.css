@@ -1,0 +1,70 @@
+/* Kvitto och faktura: ett A4-papper på skärmen, och samma papper vid utskrift / Spara som PDF */
+.kv-page{background:var(--bg)}
+.kv-bar{max-width:210mm;margin:0 auto;padding:16px 16px 8px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.kv-tools{display:flex;flex-wrap:wrap;gap:8px}
+.kv-hint{max-width:210mm;margin:0 auto;padding:0 16px 8px;font-size:14px;text-align:right}
+.kv-main{padding:0 16px 48px}
+.kv-msg{max-width:520px;margin:40px auto;display:flex;flex-direction:column;gap:12px}
+
+.kv-doc{position:relative;max-width:210mm;min-height:270mm;margin:0 auto;background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:0 6px 0 var(--shadow);
+  padding:0 14mm 12mm;display:flex;flex-direction:column;gap:22px;font-size:14.5px;line-height:1.5;overflow:hidden}
+.kv-plaid{height:10px;margin:0 -14mm}
+.kv-head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start;padding-top:6mm}
+.kv-seller{display:flex;gap:14px;align-items:flex-start}
+.kv-logo{width:110px;height:auto;flex:none}
+.kv-title{text-align:right}
+.kv-title h1{font-size:40px;letter-spacing:.06em;text-transform:uppercase;color:var(--red);margin-bottom:6px}
+.kv-meta{margin:0;display:grid;gap:2px}
+.kv-meta div{display:flex;gap:12px;justify-content:space-between}
+.kv-meta dt{color:var(--muted)}
+.kv-meta dd{margin:0;text-align:right}
+.kv-title .kv-meta{min-width:230px}
+.kv-parties{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:2px solid var(--ink);padding-top:14px}
+.kv-parties h2,.kv-pay h2{font-family:var(--body);font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--red);margin-bottom:6px}
+.kv-small{font-size:12.5px;color:var(--muted);margin-top:4px}
+.kv-ph{color:var(--muted);border-bottom:1px dashed var(--line)}
+
+.kv-table{width:100%;border-collapse:collapse}
+.kv-table th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px 6px;border-bottom:2px solid var(--ink);font-weight:700}
+.kv-table td{padding:9px 6px;border-bottom:1px dashed var(--line);text-align:right;vertical-align:top;white-space:nowrap}
+.kv-table th:first-child,.kv-table td:first-child{text-align:left;white-space:normal;padding-left:0}
+.kv-table th:last-child,.kv-table td:last-child{padding-right:0}
+.kv-note{display:block;font-size:12.5px;color:var(--muted)}
+.kv-unit-m{display:none}
+.kv-table tfoot td{border-bottom:0;border-top:2px solid var(--ink);font-family:var(--display);font-size:22px;padding-top:10px;color:var(--ink-dark)}
+
+.kv-pay{border:2px solid var(--ink);border-radius:6px;padding:12px 16px;max-width:360px;margin-left:auto;width:100%;background:#FBF6E8}
+.kv-paid{display:flex;align-items:center;justify-content:space-between;gap:14px;border-color:var(--green);background:#EEF0DC}
+.kv-paid p{margin:0}
+.kv-stamp{order:2;flex:none;transform:rotate(-8deg);font-family:var(--display);font-size:24px;letter-spacing:.12em;text-transform:uppercase;color:var(--green);
+  border:3px solid var(--green);border-radius:6px;padding:2px 12px}
+.kv-foot{margin-top:auto;border-top:1px dashed var(--line);padding-top:10px;text-align:center}
+
+@media (max-width:640px){
+  .kv-main{padding:0 8px 32px}
+  .kv-doc{padding:0 16px 18px;min-height:0;gap:18px;font-size:14px}
+  .kv-plaid{margin:0 -16px}
+  .kv-head{padding-top:14px}
+  .kv-title{text-align:left;width:100%}
+  .kv-title h1{font-size:32px}
+  .kv-title .kv-meta{min-width:0}
+  .kv-logo{width:84px}
+  .kv-parties{grid-template-columns:1fr;gap:12px}
+  .kv-unit,.kv-table thead th:nth-child(2),.kv-table tbody td:nth-child(2){display:none}
+  .kv-unit-m{display:block}
+  .kv-pay{max-width:none}
+}
+
+@page{size:A4;margin:12mm}
+@media print{
+  .no-print{display:none!important}
+  html,body,.kv-page{background:#fff}
+  .kv-main{padding:0}
+  .kv-doc{max-width:none;min-height:271mm;border:0;border-radius:0;box-shadow:none;background:#fff;padding:0 2mm;font-size:11pt;gap:18px;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .kv-plaid{margin:0 -2mm}
+  .kv-head{padding-top:5mm}
+  .kv-pay{background:#fff}
+  .kv-paid{background:#fff}
+  .kv-table tr{break-inside:avoid}
+}

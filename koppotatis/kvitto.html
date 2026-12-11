@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kvitto – Olles Potatis</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/kvitto.css">
+</head>
+<body class="kv-page">
+<div class="kv-bar no-print">
+  <a class="btn btn-small" id="kv-back" href="konto.html">‹ Till mitt konto</a>
+  <div class="kv-tools" id="kv-tools" hidden>
+    <a class="btn btn-small" id="kv-switch" href="#" hidden></a>
+    <button class="btn btn-small" id="kv-print" type="button">Skriv ut</button>
+    <button class="btn btn-small btn-primary" id="kv-pdf" type="button">Ladda ner PDF</button>
+  </div>
+</div>
+<p class="kv-hint no-print" id="kv-hint" hidden>Välj <strong>Spara som PDF</strong> som skrivare i rutan som öppnas.</p>
+<main id="kv-main" class="kv-main"><p class="kv-msg">Hämtar…</p></main>
+
+<script type="module">
+import { onUser, getSub, getSettings, isAdmin } from './js/store.js';
+import { $, esc, fmtDate } from './js/common.js';
+import { CONFIG } from './js/config.js';
+import { findEntry, orderFromHistory, docHtml } from './js/kvitto.js';
+
+const p = new URLSearchParams(location.search);
+const msg = (html) => { $('#kv-main').innerHTML = `<div class="card kv-msg">${html}</div>`; };
+let done = false;
+
+onUser(async (u) => {
+  if (done) return;
+  if (!u) { msg('<p>Logga in för att se kvittot.</p><p><a class="btn btn-primary" href="konto.html">Logga in</a></p>'); return; }
+  done = true;
+  // Admin öppnar en kunds kvitto med ?kund=<uid>. Alla andra ser bara sina egna (Firebase-reglerna kräver det också).
+  const admin = isAdmin(u) && p.get('kund');
+  const uid = admin ? p.get('kund') : u.uid;
+  if (admin) { $('#kv-back').textContent = '‹ Till orderkortet'; $('#kv-back').href = '../potatisadmin/' + (p.get('order') ? '#order/' + encodeURIComponent(p.get('order')) : ''); }
+  try {
+    const [s, sub] = await Promise.all([getSettings(), getSub(uid)]);
+    const i = findEntry(sub, p.get('order'), p.get('i'));
+    if (i < 0) { msg('<p>Ordern hittades inte.</p><p class="small muted">Kvitton finns för levererade ordrar. Kontrollera länken eller gå tillbaka till kontot.</p>'); return; }
+    const o = orderFromHistory(sub, i, s);
+    // Betald order = kvitto. Obetald = faktura. En betald order kan också visas som faktura (märkt betald).
+    const kind = !o.paid || p.get('typ') === 'faktura' ? 'faktura' : 'kvitto';
+    const title = (kind === 'faktura' ? 'Faktura' : 'Kvitto') + ' ' + (o.no || fmtDate(o.date));
+    document.title = `${title} – ${CONFIG.seller?.name || CONFIG.appName}`; // blir filnamnet när man sparar som PDF
+    $('#kv-main').innerHTML = docHtml(o, sub, kind);
+    $('#kv-tools').hidden = false;
+    if (o.paid) {
+      const q = new URLSearchParams(p); kind === 'faktura' ? q.delete('typ') : q.set('typ', 'faktura');
+      $('#kv-switch').hidden = false; $('#kv-switch').href = '?' + q;
+      $('#kv-switch').textContent = kind === 'faktura' ? 'Visa kvittot' : 'Visa som faktura';
+    }
+  } catch (e) { msg(`<p>Kunde inte hämta ordern.</p><p class="small muted">${esc(e.message)}</p>`); }
+});
+
+$('#kv-print').onclick = () => window.print();
+$('#kv-pdf').onclick = () => { $('#kv-hint').hidden = false; setTimeout(() => window.print(), 50); };
+</script>
+</body>
+</html>

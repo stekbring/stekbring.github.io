@@ -377,13 +377,16 @@ function orderCard(o) {
       ${o.first && o.pant ? row('Pant', kr(o.pant) + ' <span class="muted">(engångs, tillkommer)</span>') : ''}
       ${row('Betalsätt', esc(PAYMENTS[o.pay] || '–'))}
       ${row('Status', stateBadge(o))}
-      ${o.state === 'levererad' ? `<div class="reg-acts"><button class="btn btn-small ${o.paid ? '' : 'btn-primary'}" data-r="paid" data-v="${o.paid ? 0 : 1}">${o.paid ? 'Ändra till obetald' : 'Markera som betald'}</button></div>` : ''}
+      ${o.state === 'levererad' ? `<div class="reg-acts"><button class="btn btn-small ${o.paid ? '' : 'btn-primary'}" data-r="paid" data-v="${o.paid ? 0 : 1}">${o.paid ? 'Ändra till obetald' : 'Markera som betald'}</button>
+        <a class="btn btn-small" href="${docUrl(o)}" target="_blank" rel="noopener">${o.paid ? 'Visa kvitto' : 'Visa faktura'}</a>${o.paid ? `<a class="btn btn-small" href="${docUrl(o)}&typ=faktura" target="_blank" rel="noopener">Visa faktura</a>` : ''}</div>` : ''}
     </section>
   </div>
   ${co ? `<p class="small muted">Samfrakt med ${members(co).filter((e) => e.uid !== x.uid).map((e) => { const y = subs().find((z) => z.uid === e.uid); return y ? kLink(y.uid, esc(nice(y.name))) : esc(cap(e.n)); }).join(', ') || 'ingen just nu'}.</p>` : ''}
   ${others.length ? `<section class="reg-box"><h3>Kundens andra ordrar</h3><div class="reg-mini">${others.slice(0, 8).map(miniOrder).join('')}</div>${others.length > 8 ? `<button class="btn btn-small" data-r="all-orders">Alla ${others.length + 1} ordrar</button>` : ''}</section>` : ''}
   <div class="reg-nav">${prev ? oLink(prev, '‹ ' + esc(prev.no || 'Föregående')) : '<span></span>'}${next ? oLink(next, esc(next.no || 'Nästa') + ' ›') : '<span></span>'}</div>`;
 }
+// Kvittot/fakturan öppnas i en egen flik (samma sida som kunden ser på sitt konto)
+const docUrl = (o) => `../koppotatis/kvitto.html?kund=${encodeURIComponent(o.uid)}&${o.no ? 'order=' + encodeURIComponent(o.no) : 'i=' + o.i}`;
 const miniOrder = (o) => `<a class="reg-mrow" href="#order/${encodeURIComponent(o.id)}" data-sheet><span><strong>${esc(o.no || '–')}</strong> <span class="small muted">${o.date ? fmtDate(o.date) : ''}</span></span><span>${kgFmt(o.kg)} · ${kr(o.total)} ${stateBadge(o)}</span></a>`;
 
 function custCard(x) {
@@ -481,7 +484,7 @@ async function setPaid(o, paid) {
   const x = o.x, history = [...(x.history || [])];
   if (!history[o.i]) return;
   if (!!history[o.i].paid === paid) return route();
-  history[o.i] = Object.assign({}, history[o.i], { paid });
+  history[o.i] = Object.assign({}, history[o.i], { paid, paidAt: paid ? new Date().toISOString() : '' });
   const dels = x.stats?.deliveries || history.length;
   const stats = Object.assign({}, x.stats, { paidDeliveries: Math.max(0, Math.min(dels, (x.stats?.paidDeliveries || 0) + (paid ? 1 : -1))) });
   try { await opt.update(x.uid, { history, stats }); Object.assign(x, { history, stats }); toast(`${o.no || 'Ordern'} är ${paid ? 'betald' : 'obetald'}`); }

@@ -41,6 +41,13 @@ Själva dragningen sköts utanför sajten tills vidare – på adminsidan syns v
 Riktig autogiro kräver ett avtal med banken/Bankgirot eller en tjänst som Billecta; kortdragningar kan kopplas via t.ex. Stripe
 (kräver Firebase Blaze-planen och en Cloud Function).
 
+### Kvitton och fakturor
+
+Varje levererad order har ett **kvitto** (betald) eller en **faktura** (obetald) på `kvitto.html`. Kunden öppnar det från
+leveranshistoriken på kontot, admin från orderkortet i Orderregistret. Det kan skrivas ut eller sparas som PDF (A4).
+Säljaruppgifter, betalvillkor och Swish/konto fylls i under `seller` och `invoice` i `js/config.js`.
+Kvittot räknas fram ur leveransen i kundens prenumeration, så samma regler gäller: bara kunden själv och admin kan läsa det.
+
 ## Påminnelser (mejl och SMS)
 
 Kunden väljer mejl, SMS eller båda. På **Admin → Utkörning & rutt** finns *SMS-påminnelse* för varje runda: den öppnar

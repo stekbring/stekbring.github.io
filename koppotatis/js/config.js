@@ -31,6 +31,24 @@ export const CONFIG = {
     address: 'Åseda',
   },
 
+  // Säljaren på kvitton och fakturor (e-post och telefon tas från contact ovan).
+  // Tomt fält visas inte. Org.nr fylls i om det blir ett företag.
+  seller: {
+    name: 'Olles Potatis',
+    person: 'Olle Ekbring',
+    street: '[GATUADRESS]',
+    postal: '[POSTNR] Åseda',
+    orgNr: '',
+  },
+
+  // Fakturor: betalvillkor och vart betalningen ska. Tomt fält visas inte.
+  invoice: {
+    days: 14,                 // dagar till förfallodatum, räknat från leveransdagen
+    swish: '[SWISHNUMMER]',
+    bankgiro: '',
+    account: '[BANK, CLEARINGNR OCH KONTONR]',
+  },
+
   // Startvärden. När sajten väl körs ändras allt detta på adminsidan
   // (fliken Inställningar) och sparas i databasen.
   defaults: {
