@@ -79,7 +79,7 @@ async function nominatim(params) {
   const c = gcache();
   if (c[k]) return c[k];
   const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=se&' + k, { headers: { 'Accept-Language': 'sv' } });
-  if (!r.ok) throw new Error('Kunde inte slå upp adressen just nu.');
+  if (!r.ok) throw new Error('Adressen kunde inte kontrolleras just nu. Försök igen senare.');
   const j = await r.json();
   const res = j[0] ? { lat: +j[0].lat, lng: +j[0].lon, label: j[0].display_name } : null;
   c[k] = res; try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch {}
@@ -103,7 +103,7 @@ export async function geocodeAddress(street, postnr, city) {
 // Postnummer → { km, ring, price, inside }
 export async function shippingForPostnr(p, s) {
   const g = await geocodePostnr(p);
-  if (!g) throw new Error('Hittade inte postnumret.');
+  if (!g) throw new Error('Postnumret hittades inte.');
   const km = haversineKm(s.origin, g);
   const r = ringFor(km, s);
   return { km, geo: g, inside: !!r, ring: r, price: r ? r.price : null };
@@ -133,7 +133,7 @@ export function chrome(active, base = '') {
     <div class="wrap header-inner">
       <a class="brand" href="${base}index.html" aria-label="${esc(CONFIG.appName)} – startsidan">
         <img class="brand-word" src="${base}img/logo-olle.webp" alt="Olle" width="122" height="62">
-        <span class="brand-sub">Potatis från gården<br>i Åseda – hemkört</span>
+        <span class="brand-sub">Potatisprenumeration<br>från Åseda</span>
       </a>
       <button class="menu-btn" aria-expanded="false" aria-controls="main-nav" aria-label="Meny">
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M4 7h18M4 13h18M4 19h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>

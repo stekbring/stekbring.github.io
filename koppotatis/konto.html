@@ -42,7 +42,7 @@
 
     <div id="no-sub" class="card stack" hidden>
       <h2 style="font-size:28px">Du har ingen prenumeration än</h2>
-      <p>Välj hur mycket potatis du vill ha i månaden, så kör vi hem den.</p>
+      <p>Välj mängd och leveransadress för att komma igång.</p>
       <a href="prenumerera.html" class="btn btn-primary btn-lg" style="align-self:flex-start">Starta prenumeration</a>
     </div>
 
@@ -100,11 +100,11 @@
 
       <!-- statistik -->
       <div class="stack">
-        <h2 style="font-size:30px">Min potatisstatistik</h2>
+        <h2 style="font-size:30px">Statistik</h2>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
           <div class="stat"><span class="small">Hemkört totalt</span><b id="st-kg">0 kg</b></div>
           <div class="stat"><span class="small">Leveranser</span><b id="st-n">0</b></div>
-          <div class="stat"><span class="small">Ungefär potatisar</span><b id="st-count">0</b></div>
+          <div class="stat"><span class="small">Antal potatisar (ca)</span><b id="st-count">0</b></div>
           <div class="stat"><span class="small">Kund sedan</span><b id="st-since" style="font-size:20px"></b></div>
         </div>
         <details class="card" style="padding:18px"><summary style="cursor:pointer;font-weight:700">Leveranshistorik</summary><div id="history" class="stack" style="gap:0;margin-top:10px"></div></details>
@@ -122,7 +122,7 @@
         </div>
       </div>
       <div id="my-recipes" class="grid"></div>
-      <p id="no-recipes" class="muted" hidden>Inga sparade recept än. <a href="recept.html">Bläddra i receptboken</a> och tryck på "Spara".</p>
+      <p id="no-recipes" class="muted" hidden>Inga sparade recept. Spara recept från <a href="recept.html">receptboken</a>.</p>
     </div>
   </section>
   <dialog id="dlg" aria-label="Recept"></dialog>
@@ -180,8 +180,8 @@ function drawSub() {
   const st = sub.status || 'aktiv', dm = deliveryMonth(s), skipped = (sub.skip || []).includes(dm);
   const badge = st === 'uppsagd' ? ['badge-red', 'Uppsagd'] : st === 'pausad' ? ['badge-gray', 'Pausad'] : skipped ? ['badge-gray', 'Hoppar över ' + monthName(dm).split(' ')[0]] : ['badge-green', 'Aktiv'];
   $('#status').className = 'badge ' + badge[0]; $('#status').textContent = badge[1];
-  $('#next').textContent = st !== 'aktiv' ? '' : skipped ? `Ingen leverans i ${monthName(dm)}.` : s.nextDelivery ? `Nästa utkörning: ${fmtDate(s.nextDelivery)}.` : `Nästa utkörning: ${monthName(dm)} – vi mejlar datum.`;
-  $('#skip').textContent = skipped ? `Ångra – leverera i ${monthName(dm).split(' ')[0]}` : `Hoppa över ${monthName(dm).split(' ')[0]}`;
+  $('#next').textContent = st !== 'aktiv' ? '' : skipped ? `Ingen leverans i ${monthName(dm)}.` : s.nextDelivery ? `Nästa leverans: ${fmtDate(s.nextDelivery)}.` : `Nästa leverans: ${monthName(dm)}. Datum meddelas via mejl.`;
+  $('#skip').textContent = skipped ? `Ångra, leverera i ${monthName(dm).split(' ')[0]}` : `Hoppa över ${monthName(dm).split(' ')[0]}`;
   $('#skip').hidden = st !== 'aktiv';
   $('#pause').textContent = st === 'aktiv' ? 'Pausa tills vidare' : 'Starta igen';
   $('#cancel').hidden = st === 'uppsagd';
@@ -221,17 +221,17 @@ async function patch(p, msg) {
   await saveSub(user.uid, Object.assign({}, p, { monthlyPrice: sub.monthlyPrice }));
   drawSub(); if (msg) toast(msg);
 }
-$('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, boxes: boxText(boxesFor(newKg, s)) }, 'Ny mängd sparad – gäller från nästa utkörning'));
+$('#save-kg').addEventListener('click', () => patch({ kg: newKg, size: newSize, boxes: boxText(boxesFor(newKg, s)) }, 'Sparat. Gäller från nästa leverans.'));
 $('#skip').addEventListener('click', () => {
   const dm = deliveryMonth(s), list = new Set(sub.skip || []);
   list.has(dm) ? list.delete(dm) : list.add(dm);
   patch({ skip: [...list] }, list.has(dm) ? `Vi hoppar över ${monthName(dm)}` : 'Leveransen är tillbaka');
 });
-$('#pause').addEventListener('click', () => patch({ status: sub.status === 'aktiv' ? 'pausad' : 'aktiv' }, sub.status === 'aktiv' ? 'Pausad – inga dragningar eller leveranser' : 'Välkommen tillbaka!'));
+$('#pause').addEventListener('click', () => patch({ status: sub.status === 'aktiv' ? 'pausad' : 'aktiv' }, sub.status === 'aktiv' ? 'Pausad. Inga leveranser eller dragningar.' : 'Prenumerationen är igång igen'));
 $('#remind').addEventListener('change', (e) => patch({ remind: e.target.checked }, e.target.checked ? 'Du får mejl dagen innan' : 'Inga mejlpåminnelser'));
 $('#remindSms').addEventListener('change', (e) => patch({ remindSms: e.target.checked }, e.target.checked ? 'Du får SMS dagen innan' : 'Inga SMS-påminnelser'));
 $('#cancel').addEventListener('click', () => {
-  if (!confirm(`Säga upp prenumerationen? Ställ ut den tomma lådan vid nästa utkörning så hämtar vi den och betalar tillbaka panten (${kr(sub.deposit || 0)}).`)) return;
+  if (!confirm(`Vill du säga upp prenumerationen? Ställ ut den tomma lådan vid nästa leverans, så hämtar vi den och betalar tillbaka panten (${kr(sub.deposit || 0)}).`)) return;
   patch({ status: 'uppsagd', cancelledAt: new Date().toISOString() }, 'Uppsagd. Ställ ut lådan så hämtar vi den.');
 });
 

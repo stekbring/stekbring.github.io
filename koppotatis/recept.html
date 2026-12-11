@@ -15,15 +15,15 @@
 <main class="wrap" style="padding-bottom:64px">
   <div class="stack" style="gap:8px;padding:20px 0 24px">
     <span class="kicker">Receptboken</span>
-    <h1>Recept med vår potatis</h1>
-    <p class="lead">Rätter där potatisen får vara huvudsaken. Spara dem du gillar i din egen receptbok och bocka av när du har lagat dem.</p>
+    <h1>Recept</h1>
+    <p class="lead">Spara recept i din receptbok och markera dem du har lagat.</p>
   </div>
   <div class="row" style="justify-content:space-between;margin-bottom:20px">
     <div class="seg" role="group" aria-label="Kategori" id="cats"></div>
     <div class="field" style="flex:0 1 280px"><label for="q" style="position:absolute;left:-9999px">Sök recept</label><input id="q" type="text" placeholder="Sök recept…"></div>
   </div>
   <div id="list" class="grid"></div>
-  <p id="empty" class="center muted" hidden style="padding:40px 0">Inga recept här än – fler kommer!</p>
+  <p id="empty" class="center muted" hidden style="padding:40px 0">Inga recept hittades.</p>
   <dialog id="dlg" aria-label="Recept"></dialog>
 </main>
 
@@ -57,7 +57,7 @@ function draw() {
   $$('[data-save]').forEach((b) => b.onclick = () => toggle(b.dataset.save));
 }
 async function toggle(id) {
-  if (!user) { toast('Logga in på ditt potatiskonto för att spara recept'); setTimeout(() => location.href = 'konto.html?next=recept.html', 1200); return; }
+  if (!user) { toast('Logga in för att spara recept'); setTimeout(() => location.href = 'konto.html?next=recept.html', 1200); return; }
   if (udoc.recipes[id]) delete udoc.recipes[id];
   else udoc.recipes[id] = { status: 'testa', savedAt: new Date().toISOString() };
   draw();

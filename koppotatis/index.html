@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Olles Potatis – potatis på prenumeration från Åseda</title>
-<meta name="description" content="Potatis från gården i Åseda, hemkörd varje månad. Välj själv hur många kilo – vi byter tom låda mot full.">
+<meta name="description" content="Potatis från Åseda, hemkörd en gång i månaden. Du väljer mängden, vi byter tom låda mot full.">
 <link rel="icon" href="img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,20 +17,19 @@
 <main>
   <section class="wrap hero">
     <div class="hero-text">
-      <span class="kicker">Gårdsbutiken – nu på nätet</span>
-      <h1>Potatis från gården, hemkörd varje månad.</h1>
-      <p class="lead">Välj precis hur många kilo du vill ha i månaden – från 2,5 kg. Vi kör ut en full låda och tar med den tomma. Ingen behöver vara hemma, och betalningen sköter sig själv.</p>
+      <h1>Potatis från Åseda, hemkörd varje månad.</h1>
+      <p class="lead">Välj hur många kilo du vill ha i månaden, från 2,5 kg. Vi ställer en full låda på din plats och tar med den tomma. Du behöver inte vara hemma.</p>
       <div class="row">
-        <a href="#rakna" class="btn btn-primary btn-lg">Vad kostar det för mig?</a>
-        <a href="#lada" class="btn btn-lg">Så funkar lådbytet</a>
+        <a href="#rakna" class="btn btn-primary btn-lg">Räkna ut ditt pris</a>
+        <a href="#lada" class="btn btn-lg">Så fungerar det</a>
       </div>
     </div>
     <div class="hero-side">
       <div class="card card-shadow sign">
-        <div class="center display" style="font-size:28px;color:var(--red)">Dagens priser</div>
+        <div class="center display" style="font-size:28px;color:var(--red)">Priser</div>
         <div class="center small" style="font-style:italic;margin:4px 0 14px">per månad</div>
         <div id="price-sign" class="stack" style="gap:0;font-size:17px"></div>
-        <div class="center small" style="margin-top:16px;font-style:italic">Frakt efter avstånd från Åseda · max <span id="max-mil">10</span> mil</div>
+        <div class="center small" style="margin-top:16px;font-style:italic">Frakt tillkommer efter avstånd, max <span id="max-mil">10</span> mil</div>
       </div>
     </div>
   </section>
@@ -41,8 +40,8 @@
   <section id="rakna" class="section section-hay">
     <div class="wrap">
       <div class="section-head">
-        <h2>Vad kostar det för mig?</h2>
-        <p>Skriv ditt postnummer och hur mycket potatis du vill ha – så får du ett ungefärligt månadspris.</p>
+        <h2>Räkna ut ditt pris</h2>
+        <p>Ange postnummer och mängd för att se ett ungefärligt månadspris.</p>
       </div>
       <div class="card card-shadow" style="max-width:900px;margin:0 auto">
         <div class="stack" style="gap:26px">
@@ -62,7 +61,7 @@
             <div class="row" style="gap:12px"><span class="num">2</span><h3>Hur mycket potatis?</h3></div>
             <div class="seg" role="group" aria-label="Välj sätt">
               <button type="button" data-mode="calc" aria-pressed="true">Räkna ut åt mig</button>
-              <button type="button" data-mode="self" aria-pressed="false">Jag vet själv</button>
+              <button type="button" data-mode="self" aria-pressed="false">Ange kilo</button>
             </div>
             <div id="mode-calc" class="form-grid">
               <div class="field"><label for="q-vuxna">Vuxna</label><input id="q-vuxna" type="number" min="0" max="12" value="2"></div>
@@ -78,7 +77,7 @@
                 </div>
               </div>
             </div>
-            <a href="kalkylator.html" class="small">Fler val i den stora potatiskalkylatorn →</a>
+            <a href="kalkylator.html" class="small">Fler val i potatiskalkylatorn →</a>
           </div>
 
           <div class="result-box stack" style="gap:6px" aria-live="polite">
@@ -88,7 +87,7 @@
             </div>
             <div class="price-row"><span id="r-kg">–</span><span id="r-potato">–</span></div>
             <div class="price-row"><span>Frakt</span><span id="r-ship">Skriv postnummer</span></div>
-            <div class="price-row"><span>Låda första gången (pant, du får tillbaka den om du slutar)</span><span id="r-box">–</span></div>
+            <div class="price-row"><span>Pant för låda (engångsbelopp, återbetalas)</span><span id="r-box">–</span></div>
             <a id="r-go" href="prenumerera.html" class="btn btn-primary btn-lg" style="margin-top:12px">Starta prenumeration</a>
           </div>
         </div>
@@ -101,26 +100,26 @@
     <div class="wrap">
       <div class="section-head">
         <h2>Som att byta gasolflaska</h2>
-        <p>Ingen behöver vara hemma. Vi byter din tomma låda mot en full.</p>
+        <p>Vi byter din tomma låda mot en full. Du behöver inte vara hemma.</p>
       </div>
       <div class="grid">
         <div class="card stack" style="gap:10px">
           <svg width="90" height="70" viewBox="0 0 90 70" aria-hidden="true"><path d="M10 24h70v40H10z" fill="#C9A26A" stroke="#3A2A1B" stroke-width="3"/><path d="M10 24l8-12h54l8 12" fill="#DDBB84" stroke="#3A2A1B" stroke-width="3"/><ellipse cx="32" cy="20" rx="9" ry="6" fill="#B98A4F" stroke="#3A2A1B" stroke-width="2"/><ellipse cx="52" cy="18" rx="10" ry="6" fill="#C49A5A" stroke="#3A2A1B" stroke-width="2"/><path d="M30 44h30" stroke="#3A2A1B" stroke-width="3"/></svg>
           <h3>1. Första lådan</h3>
-          <p>Första gången köper du lådan för en liten engångspant. Den kommer full med potatis.</p>
+          <p>För första lådan betalar du en pant. Den levereras full med potatis.</p>
         </div>
         <div class="card stack" style="gap:10px">
           <svg width="90" height="70" viewBox="0 0 90 70" aria-hidden="true"><path d="M6 64h78" stroke="#3A2A1B" stroke-width="3"/><path d="M14 30h44v34H14z" fill="#E9DCBC" stroke="#3A2A1B" stroke-width="3"/><path d="M14 30l6-9h32l6 9" fill="none" stroke="#3A2A1B" stroke-width="3"/><path d="M66 64V26l12-6v44" fill="#8A2A1D" stroke="#3A2A1B" stroke-width="3"/></svg>
           <h3>2. Ställ ut den tomma</h3>
-          <p>När potatisen är slut ställer du den tomma lådan på din plats – vid trappan, garaget eller var du vill.</p>
+          <p>Ställ den tomma lådan på den plats du angett, till exempel vid trappan eller garaget.</p>
         </div>
         <div class="card stack" style="gap:10px">
           <svg width="90" height="70" viewBox="0 0 90 70" aria-hidden="true"><path d="M4 50h56V22H4z" fill="#8A2A1D" stroke="#3A2A1B" stroke-width="3"/><path d="M60 30h14l10 12v8H60z" fill="#DCCBA2" stroke="#3A2A1B" stroke-width="3"/><circle cx="18" cy="54" r="8" fill="#3A2A1B"/><circle cx="70" cy="54" r="8" fill="#3A2A1B"/><path d="M14 36h30" stroke="#F4EBD4" stroke-width="3"/></svg>
           <h3>3. Vi byter</h3>
-          <p>Vi kommer en gång i månaden, tar den tomma och ställer en full i stället. Du får ett mejl eller SMS dagen innan om du vill.</p>
+          <p>En gång i månaden hämtar vi den tomma och ställer dit en full. Du kan få mejl eller SMS dagen innan.</p>
         </div>
       </div>
-      <p class="center small" style="margin-top:22px">Slutar du prenumerera lämnar du tillbaka lådan – då får du pengarna för den tillbaka.</p>
+      <p class="center small" style="margin-top:22px">Säger du upp prenumerationen får du tillbaka panten när lådan lämnas tillbaka.</p>
     </div>
   </section>
 
@@ -129,7 +128,7 @@
     <div class="wrap">
       <div class="section-head">
         <h2>Frakt efter avstånd</h2>
-        <p>Vi kör från Åseda. Ju närmare du bor, desto billigare frakt.</p>
+        <p>Frakten räknas fågelvägen från Åseda.</p>
       </div>
       <div class="hero" style="padding:0;align-items:flex-start">
         <div class="hero-text" style="gap:0"><div id="ring-map" class="map" role="img" aria-label="Karta med fraktringar runt Åseda"></div></div>
@@ -141,13 +140,13 @@
   <section class="section">
     <div class="wrap grid">
       <div class="card stack" style="gap:12px">
-        <h3 class="display" style="font-size:26px">Recept med vår potatis</h3>
-        <p>Pommes, chips, mos och allt däremellan. Spara favoriterna i din egen receptbok.</p>
+        <h3 class="display" style="font-size:26px">Recept</h3>
+        <p>Pommes, mos, gratäng med mera. Spara favoriterna i din receptbok.</p>
         <a href="recept.html" class="btn" style="align-self:flex-start">Till receptboken</a>
       </div>
       <div class="card stack" style="gap:12px">
         <h3 class="display" style="font-size:26px">Ditt potatiskonto</h3>
-        <p>Ändra mängden, hoppa över en månad och se hur många kilo du fått hemkört.</p>
+        <p>Ändra mängd, hoppa över en månad, pausa eller säg upp.</p>
         <a href="konto.html" class="btn" style="align-self:flex-start">Logga in</a>
       </div>
     </div>
@@ -209,12 +208,12 @@ function update() {
 }
 async function checkPnr() {
   const out = $('#pnr-out');
-  out.className = 'small'; out.textContent = 'Letar…';
+  out.className = 'small'; out.textContent = 'Söker…';
   try {
     ship = await shippingForPostnr($('#pnr').value, s);
     const mil = (ship.km / 10).toFixed(1).replace('.', ',');
-    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} mil från Åseda – frakt ${kr(ship.price)}/mån.`; }
-    else { out.className = 'small error'; out.textContent = `Ca ${mil} mil från Åseda – tyvärr kör vi inte så långt än (max ${s.maxKm / 10} mil).`; }
+    if (ship.inside) { out.className = 'small ok'; out.textContent = `Ca ${mil} mil från Åseda. Frakt ${kr(ship.price)}/mån.`; }
+    else { out.className = 'small error'; out.textContent = `Ca ${mil} mil från Åseda, utanför leveransområdet (max ${s.maxKm / 10} mil).`; }
   } catch (e) { ship = null; out.className = 'small error'; out.textContent = e.message; }
   update();
 }
