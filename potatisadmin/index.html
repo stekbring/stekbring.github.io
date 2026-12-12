@@ -271,6 +271,20 @@
 
     <!-- LAGER: lager per sort, prognos till skörd, registrera, begränsning, kölista (lager.js) -->
     <section id="tab-stock" class="tab-panel stack" hidden style="gap:16px">
+      <div class="card stack no-print lg-closed" style="gap:12px">
+        <div class="lg-closed-top">
+          <div class="stack" style="gap:4px">
+            <h2 style="font-size:24px">Stängt för nya prenumeranter</h2>
+            <p class="small muted" style="margin:0">När det är på visas en ruta i butiken: vi tar inte emot nya prenumeranter just nu, men man kan skriva upp sig på väntelistan. Den som redan är kund kan ändra som vanligt. Anmälningarna hamnar i kölistan längre ner.</p>
+          </div>
+          <label class="lg-switch"><input type="checkbox" id="lg-closed" role="switch"><span class="lg-sw" aria-hidden="true"></span><strong id="lg-closed-lbl">Av</strong></label>
+        </div>
+        <div class="lg-closed-note">
+          <div class="field"><label for="lg-closed-note">Extra text i rutan <small>(frivilligt, t.ex. När ni öppnar igen)</small></label><input id="lg-closed-note" type="text" maxlength="200"></div>
+          <button class="btn" id="lg-closed-save">Spara text</button>
+          <a class="btn" href="../koppotatis/prenumerera.html" target="_blank" rel="noopener">Visa i butiken</a>
+        </div>
+      </div>
       <p id="lg-sum" class="small" style="margin:0"></p>
       <div id="lg-warn"></div>
       <div class="lg-list">
@@ -541,6 +555,7 @@ function drawTiles() {
     ['Pausade', subs.filter((x) => x.status === 'pausad').length],
     ['Pant att betala tillbaka', kr(refund)],
   ];
+  if (s.closed && s.closed.on) tiles.unshift(['Nya prenumeranter', 'Stängt']);
   const lt = stockTile(); if (lt) tiles.push(lt);
   $('#tiles').innerHTML = tiles.map(([t, v]) => `<div class="stat"><span class="small">${t}</span><b>${v}</b></div>`).join('');
 }
@@ -1232,7 +1247,7 @@ initDrive({ getSubs: () => subs, getSettings: () => s, deliver: (x) => deliver(x
 /* ── Orderregister och Kundregister (register.js) ── */
 initRegister({ getSubs: () => subs, getSettings: () => s, priceOf, shipOf, fullShip, coOf, groups: () => groups, invites: () => invites,
   update: adminUpdateSub, onChange: () => { drawTiles(); drawRows(); }, showTab: (t) => $(`[data-tab="${t}"]`).click() });
-initLager({ getSubs: () => subs, getSettings: () => s, saveStockSettings: async (st) => { s.stock = st; await saveSettings(s); }, onChange: () => drawTiles() });
+initLager({ getSubs: () => subs, getSettings: () => s, saveStockSettings: async (st) => { s.stock = st; await saveSettings(s); }, saveClosed: async (c) => { s.closed = c; await saveSettings(s); }, onChange: () => drawTiles() });
 function drawDriveSaved() {
   const sv = savedDrive();
   $('#drive-start').textContent = sv ? `Fortsätt utkörning (${sv.done}/${sv.total})` : 'Börja utkörning';

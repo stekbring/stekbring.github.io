@@ -134,7 +134,8 @@
 </main>
 
 <script type="module">
-import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup, getStock, listDemand, addQueue } from './js/store.js';
+import { getSettings, onUser, getSub, saveSub, signUp, getCoGroup, getStock, listDemand, addQueue, DEMO } from './js/store.js';
+import { closedFor, showClosed } from './js/closed.js';
 import { limitOn, checkOrder, fullSorts, drawLimitBox } from './js/stock.js';
 import { varietyPicker, cleanVarieties, varietyText } from './js/varieties.js';
 import { coOn, cleanCode, validCode, nearestMember, shareOf, activeCount, radiusText, shareWord, joinGroup, myGroup, syncMember, members, groupBase, cap } from './js/coship.js';
@@ -146,6 +147,7 @@ const P = new URLSearchParams(location.search);
 let user = null, existing = null, ship = null, lastAddr = '';
 let exGroup = null; // gruppen en befintlig kund redan delar frakt i
 let co = null; // { code, group, near } när koden gäller för adressen
+let closedDismissed = false; // demoläget: rutan om stängt för nya är stängd
 
 const kgIn = $('#kg'), range = $('#kg-range');
 [kgIn, range].forEach((i) => { i.min = s.minKg; i.max = s.maxKg; });
@@ -268,7 +270,7 @@ onUser(async (u) => {
   user = u;
   $('#account-box').hidden = !!u;
   showCo();
-  if (!u) return;
+  if (!u) { existing = null; closedCheck(); return; }
   existing = await getSub(u.uid);
   if (existing) {
     $('#page-kicker').textContent = 'Ändra prenumeration';
@@ -290,7 +292,16 @@ onUser(async (u) => {
   } else if (u.name) $('#name').value = u.name;
   await showCo();
   render();
+  closedCheck();
 });
+// Stängt för nya prenumeranter: rutan med väntelistan. I demoläget kan den stängas.
+function closedCheck() {
+  if (!closedFor(s, existing) || closedDismissed) return false;
+  showClosed(s, { demo: DEMO, addQueue, kg: kg(), v: cleanVarieties(picker.value()), uid: user?.uid,
+    prefill: { name: $('#name').value.trim() || user?.name || '', email: user?.email || '', phone: $('#phone').value.trim(), postnr: cleanPostnr($('#postnr').value) },
+    onClose: () => { closedDismissed = true; } });
+  return true;
+}
 // Kodfältet visas för nya kunder och för den som inte redan delar frakt med någon
 async function showCo() {
   let show = coOn(s);
@@ -303,6 +314,7 @@ async function showCo() {
 $('#f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const err = $('#form-err'); err.textContent = '';
+  if (closedCheck()) return;
   const need = ['name', 'street', 'postnr', 'city', 'boxPlace'].filter((id) => !$('#' + id).value.trim());
   if (need.length) { err.textContent = 'Fyll i namn, adress och var lådan ska stå.'; $('#' + need[0]).focus(); return; }
   if (!$('#consent').checked) { err.textContent = 'Godkänn månadsdragningen för att fortsätta.'; return; }

@@ -3,6 +3,7 @@
 // Leveranser drar från lagret automatiskt (stockOutFor/applyOut anropas från deliver() i index.html).
 import { getStock, saveStock, getStockLog, addStockLog, listQueue, updateQueue, deleteQueue, syncAllDemand, DEMO } from '../koppotatis/js/store.js';
 import { VARIETIES, VAR, NO_PREF, cleanVarieties } from '../koppotatis/js/varieties.js';
+import { closedSettings } from '../koppotatis/js/closed.js';
 import { stockSettings, capacity, checkOrder, demandOf, horizon, monthSpan, lastsText, MODES, TYPES, tracking } from '../koppotatis/js/stock.js';
 import { $, $$, esc, kgFmt, fmtDate, deliveryMonth, toast } from '../koppotatis/js/common.js';
 
@@ -52,6 +53,8 @@ export function initLager(o) {
   $('#lg-save').onclick = register;
   $$('input[name=lg-mode]').forEach((r) => r.onchange = modeVis);
   $('#lg-save-limit').onclick = saveLimit;
+  $('#lg-closed').onchange = () => saveClosed(true);
+  $('#lg-closed-save').onclick = () => saveClosed(false);
   $('#lg-persort').innerHTML = VARIETIES.map((v) => `<div class="field"><label for="lg-ps-${v.id}">${esc(v.name)} <small>kg/mån</small></label><input id="lg-ps-${v.id}" type="number" min="0" step="0.5" placeholder="ingen gräns"></div>`).join('');
 }
 
@@ -85,7 +88,25 @@ async function register() {
   btn.disabled = false;
 }
 
+// Stängt för nya prenumeranter (rutan i butiken, js/closed.js)
+function fillClosed() {
+  const c = closedSettings(S());
+  $('#lg-closed').checked = c.on; $('#lg-closed-note').value = c.note || '';
+  closedLbl();
+}
+const closedLbl = () => { const on = $('#lg-closed').checked; $('#lg-closed-lbl').textContent = on ? 'På' : 'Av'; $('.lg-closed').classList.toggle('on', on); };
+async function saveClosed(toggled) {
+  const c = { on: $('#lg-closed').checked, note: $('#lg-closed-note').value.trim().slice(0, 200) };
+  closedLbl();
+  try {
+    await opt.saveClosed(c);
+    toast(toggled ? (c.on ? 'Stängt för nya. Rutan visas i butiken.' : 'Öppet för nya prenumeranter igen.') : 'Texten är sparad');
+    opt.onChange && opt.onChange();
+  } catch (e) { toast('Kunde inte spara: ' + e.message); if (toggled) { $('#lg-closed').checked = !c.on; closedLbl(); } }
+}
+
 function fillLimit() {
+  fillClosed();
   const st = stockSettings(S());
   $(`input[name=lg-mode][value=${st.mode}]`).checked = true;
   $('#lg-harvest').value = st.harvest || '';

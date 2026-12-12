@@ -50,3 +50,19 @@
 #lg-harvest{font-family:var(--body);font-size:16px;min-height:46px;padding:10px 12px;border:2px solid var(--ink);border-radius:6px;background:#FBF6E8;color:var(--ink);width:100%}
 #lg-type{display:grid;grid-template-columns:repeat(4,auto)}
 @media (max-width:520px){#lg-type{grid-template-columns:1fr 1fr}.lg-sub{grid-template-columns:1fr 1fr}.lg-modes{gap:10px}}
+
+/* Stängt för nya prenumeranter */
+.lg-closed{padding:20px 22px}
+.lg-closed.on{border-color:var(--red);background:#F6E2D6}
+.lg-closed-top{display:flex;gap:14px 24px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.lg-closed-top>.stack{flex:1 1 320px;min-width:0}
+.lg-closed-note{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:12px}
+.lg-closed-note .field{flex:1 1 260px;min-width:0}
+.lg-switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:18px;user-select:none;flex:none}
+.lg-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.lg-sw{width:58px;height:32px;border-radius:999px;background:#E3DCCB;border:2px solid var(--ink);position:relative;transition:background .15s}
+.lg-sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.lg-switch input:checked+.lg-sw{background:var(--red)}
+.lg-switch input:checked+.lg-sw::after{transform:translateX(26px);background:#F7EEDA}
+.lg-switch input:focus-visible+.lg-sw{outline:3px solid var(--green);outline-offset:2px}
+.lg-switch strong{min-width:2em}
