@@ -1,6 +1,6 @@
 /* Olles dator – service worker: gör sidan installerbar som app.
    Själva statusen kommer alltid live från Firebase, så bara sidans egna filer sparas. */
-const VERSION = 'ollesdator-v15';
+const VERSION = 'ollesdator-v16';
 const CORE = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -27,7 +27,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(VERSION);
     try {
-      const r = await fetch(req);
+      // no-cache: fråga alltid GitHub om en nyare version (annars kan en gammal ligga kvar i 10 min)
+      const r = await fetch(req, { cache: 'no-cache' });
       if (r.ok) c.put(req.mode === 'navigate' ? './index.html' : req, r.clone());
       return r;
     } catch (err) {

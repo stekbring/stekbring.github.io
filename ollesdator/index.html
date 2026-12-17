@@ -63,6 +63,7 @@ legend{padding:0 4px;font-weight:600}
 .pcstate .lamp{vertical-align:6px;margin-right:8px}
 .pcmeta{color:var(--muted);font-size:16px}
 .pcmeta b{color:var(--ink);font-weight:600}
+.pcmeta{line-height:1.45}
 .startbtn{min-height:46px;min-width:190px;font-size:19px;font-weight:600;padding:4px 20px}
 .lamp{display:inline-block;width:12px;height:12px;border:1px solid var(--dk);background:#b9b6ae;box-shadow:inset 1px 1px 0 rgba(255,255,255,.6)}
 .lamp.ok{background:#3f8f3f}
@@ -127,6 +128,19 @@ button[aria-pressed="true"]{border-style:inset;background:#cfccc4;font-weight:60
 .wxgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 22px;align-items:start}
 .wxgrid fieldset{margin-top:0}
 
+
+/* ---------- Mobilanpassning och enhetligt utseende i alla webbläsare ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,select,input{-webkit-appearance:none;appearance:none;border-radius:0}
+input[type=checkbox]{-webkit-appearance:auto;appearance:auto;width:16px;height:16px;margin:0}
+input[type=range]{-webkit-appearance:auto;appearance:auto}
+select{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%231d1c1a'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.mis{display:block}
+.mi{white-space:nowrap}
+.mi+.mi::before{content:" · ";color:var(--muted)}
+.mi .k{color:var(--muted)}
+.mi .d{color:var(--muted)}
+.note{display:block;margin-top:2px}
 /* ---------- Schema, inställningar, nätverk, uppdatering ---------- */
 .pcgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 12px;margin-top:4px;align-items:start}
 .pcgrid fieldset{margin-top:10px}
@@ -199,11 +213,25 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
   .col{gap:8px}
   button{min-height:38px}
   .status{flex-basis:100%;margin-left:0;font-size:14px;order:9}
-  .pc{grid-template-columns:auto 1fr}
-  .pc .startcell{grid-column:1 / -1}
+  .pc{grid-template-columns:auto 1fr;grid-template-areas:"icon state" "meta meta" "btn btn";gap:8px 12px}
+  .pc>div:nth-child(2){display:contents}
+  .pcicon{grid-area:icon;width:52px;height:46px}
+  .pcstate{grid-area:state;font-size:26px}
+  .pcmeta{grid-area:meta}
+  .pc .startcell{grid-area:btn}
+  .mis{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+  .mi{white-space:normal;background:var(--field);border:2px inset var(--face);padding:4px 8px;line-height:1.25}
+  .mi+.mi::before{content:none}
+  .mi .k{display:block;font-size:13px}
+  .mi .d{display:block;font-size:13px}
+  .avr{grid-template-columns:1fr auto;gap:4px 10px}
+  .avr .pcmeta{grid-column:1 / -1;order:3}
+  .avrstate{font-size:24px}
+  .volrow{flex-wrap:wrap}
+  .volrow .volnum{flex-basis:100%;text-align:center;min-width:0}
+  .volrow input[type=range]{min-width:0}
+  .setrow select{min-width:84px}
   .startbtn{width:100%}
-  .pcicon{width:64px;height:56px}
-  .pcstate{font-size:28px}
   .temp{font-size:38px}
   table.rows th{width:46%}
   .wxgrid{grid-template-columns:1fr}
@@ -219,11 +247,16 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
   .toolbar button{min-height:32px;padding:0 10px;font-size:16px}
   .toolbar .sep{display:none}
   .meter{width:80px}
-  .avr{grid-template-columns:1fr}
   .volrow{flex-basis:100%}
   ul.items li{flex-wrap:wrap}
   ul.items .act{margin-left:auto}
   table.rows th,table.rows td{padding:3px 5px}
+}
+@media (max-width:360px){
+  .brand{font-size:17px;gap:6px}
+  .toolbar button{padding:0 8px;font-size:15px}
+  .mis{grid-template-columns:1fr}
+  .netform{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -659,18 +692,19 @@ function renderStatus() {
   $('pcIcon').classList.toggle('on', !!on);
   lamp($('pcLamp'), !known ? '' : on ? 'ok' : '');
   $('pcState').textContent = !known ? 'Okänt' : on ? 'Datorn är på' : 'Datorn är av';
-  let meta = [];
-  if (!online) meta.push('ESP32:an svarar inte, så status är okänd.');
+  const mi = (k, v) => `<span class="mi"><span class="k">${k}</span> ${v}</span>`;
+  let meta = [], note = '';
+  if (!online) note = 'ESP32:an svarar inte, så status är okänd.';
   else if (pc.known) {
-    if (pc.since) meta.push(`${on ? 'På' : 'Av'} sedan <b>${when(pc.since)}</b> (${dur((nowServer() - pc.since) / 1000)})`);
-    meta.push(`På idag <b>${dur(pc.onTodayS || 0)}</b>`);
-    if (on && pc.powerW) meta.push(`drar ${pc.powerFromAgent ? '≈' : 'uppskattat'} <b>${pc.powerW} W</b>`);
-    if (pc.whToday) meta.push(`idag ${kwh(pc.whToday)} ≈ <b>${kr(pc.costTodayOre || 0)}</b>`);
-  } else meta.push('ESP32:an kollar datorn…');
-  if (on && pc.maxOffAt && pc.maxOnH) meta.push(`stängs av automatiskt <b>${when(pc.maxOffAt)}</b> (maxtid ${pc.maxOnH} h)`);
-  if (pc.macOk === false) meta.push(`<br><span class="msg bad">Fel MAC-adress: datorn på ${esc(pc.ip)} har <b>${esc(pc.macSeen)}</b>, men den sparade MAC-adressen för det här nätet är <b>${esc(pc.mac)}</b>. Ändra den under Nätverk (eller starta agenten på datorn, så lär sig ESP32:an rätt adress).</span>`);
+    if (pc.since) meta.push(mi(on ? 'På sedan' : 'Av sedan', `<b>${when(pc.since)}</b> <span class="d">(${dur((nowServer() - pc.since) / 1000)})</span>`));
+    meta.push(mi('På idag', `<b>${dur(pc.onTodayS || 0)}</b>`));
+    if (on && pc.powerW) meta.push(mi('Drar', `<b>${pc.powerFromAgent ? '≈ ' : 'ca '}${pc.powerW} W</b>`));
+    if (pc.whToday) meta.push(mi('Idag', `${kwh(pc.whToday)} ≈ <b>${kr(pc.costTodayOre || 0)}</b>`));
+    if (on && pc.maxOffAt && pc.maxOnH) meta.push(mi('Stängs av', `<b>${when(pc.maxOffAt)}</b> <span class="d">(maxtid ${pc.maxOnH} h)</span>`));
+  } else note = 'ESP32:an kollar datorn…';
+  if (pc.macOk === false) note += `<span class="msg bad">Fel MAC-adress: datorn på ${esc(pc.ip)} har <b>${esc(pc.macSeen)}</b>, men den sparade MAC-adressen för det här nätet är <b>${esc(pc.mac)}</b>. Ändra den under Nätverk (eller starta agenten på datorn, så lär sig ESP32:an rätt adress).</span>`;
   renderMax();
-  $('pcMeta').innerHTML = meta.join(' · ');
+  $('pcMeta').innerHTML = (meta.length ? `<span class="mis">${meta.join('')}</span>` : '') + (note ? `<span class="note">${note}</span>` : '');
 
   const busy = isWakeActive();
   const btn = $('btnStart');
