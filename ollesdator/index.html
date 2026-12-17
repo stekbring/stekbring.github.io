@@ -163,6 +163,9 @@ ul.items li:last-child{border-bottom:0}
 ul.items li.empty{color:var(--muted);font-size:15px;min-height:0}
 ul.items li.off{color:GrayText}
 ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
+.agup{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.agup .filepick{flex:1 1 240px;min-width:0}
+ul.items .btns{display:flex;gap:4px;flex:none}
 ul.items .it b{font-weight:600}
 ul.items .it small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 ul.items li.off .it small{color:GrayText}
@@ -514,6 +517,18 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     <table class="rows" style="margin-top:8px"><tbody id="otaStatus"></tbody></table>
   </section>
 
+  <section class="panel wide" aria-labelledby="hAgents">
+    <h2 class="panel-title" id="hAgents">Agenterna på datorerna <small id="agSrv"></small></h2>
+    <ul class="items" id="agList"><li class="empty">–</li></ul>
+    <div class="agup">
+      <label class="filepick"><input type="file" id="agFile" accept=".pyw,.py,text/x-python"></label>
+      <button id="agUpload" class="default" disabled>Ladda upp</button>
+      <button id="agAll" disabled>Uppdatera alla</button>
+    </div>
+    <div class="msg" id="agMsg"></div>
+    <p class="help">Välj <code>dator\agent\agent.pyw</code> i WoL-mappen och ladda upp den. Tryck sedan <b>Uppdatera</b> för en dator: agenten hämtar filen, kontrollerar den och startar om sig själv. Det som syns på datorn följer inställningen för datorn (inget i inkognitoläget). Kräver agent 2.0 – äldre agenter uppdateras en gång med <code>installera.bat</code>. <b>Avinstallera</b> tar bort agenten helt (görs av systemagenten, som alltid är igång). På datorn går det också att köra <code>avinstallera.bat</code> i <code>C:\ProgramData\OllesDator</code>.</p>
+  </section>
+
 
   <section class="panel wide" aria-labelledby="hStats">
     <h2 class="panel-title" id="hStats">Statistik <span class="pcname" id="statPc"></span> <small id="statRange"></small></h2>
@@ -812,6 +827,96 @@ function renderEl() {
 }
 
 /* ---------- Start av datorn ---------- */
+/* ---------- Agenterna: uppdatering och avinstallation från webben ---------- */
+let agentSrv = null, agentFile = null;
+const AG_MIN = '2.0';                                   // äldsta agenten som kan uppdateras härifrån
+function agentRows() {
+  const ids = Object.keys(pcs).sort((a, b) => (pcs[a].addedAt || 0) - (pcs[b].addedAt || 0) || a.localeCompare(b));
+  return [{ id: 'main', info: mainInfo, cmd: mainCmd }, ...ids.map(id => ({ id, info: pcs[id].info, cmd: pcs[id].pcCommand }))];
+}
+const agPath = id => id === 'main' ? `${ROOT}/pcCommand` : `${ROOT}/pcs/${id}/pcCommand`;
+function agCmdText(c) {
+  if (!c || !['update', 'uninstall'].includes(c.action) || !c.at || nowServer() - c.at > RESULT_SHOW_MS) return '';
+  const u = c.action === 'update';
+  switch (c.state) {
+    case 'pending': return nowServer() - c.at > 20000 ? (u ? 'väntar på agenten… (är datorn på?)' : 'väntar på systemagenten… (är datorn på?)') : 'skickat…';
+    case 'executing': return u ? 'uppdaterar…' : 'avinstalleras…';
+    case 'done': return u ? `uppdaterad till v${esc(c.version)} – startar om` : 'avinstallerad';
+    case 'failed': return `<span class="bad">misslyckades: ${esc(c.error || '')}</span>`;
+    case 'stale': return 'kommandot var för gammalt';
+    default: return '';
+  }
+}
+let agHtml = '';
+function renderAgents() {
+  const srv = agentSrv;
+  $('agSrv').textContent = srv?.version ? `på servern: v${srv.version}, ${when(srv.at)}` : 'ingen fil uppladdad';
+  let anyUpd = false;
+  const rows = agentRows().map(r => {
+    const i = r.info, on = infoFresh(i), v = i?.agent;
+    const canNew = v && versionJmf(v, AG_MIN) >= 0;
+    const busy = r.cmd && ['pending', 'executing'].includes(r.cmd.state) && nowServer() - (r.cmd.at || 0) < 3 * 60 * 1000;
+    const newer = srv?.version && v && versionJmf(srv.version, v) !== 0;
+    const upd = on && canNew && newer && !busy;
+    if (upd) anyUpd = true;
+    const why = !i ? 'ingen agent har hörts av' : !canNew ? `v${esc(v || '?')} – för gammal, kör installera.bat en gång` : !on ? `v${esc(v)} · datorn är av` : `v${esc(v)}${srv?.version && !newer ? ' · senaste' : ''}`;
+    const st = agCmdText(r.cmd);
+    return `<li><span class="lamp${on ? ' ok' : ''}"></span><span class="it"><b>${esc(pcLabel(r.id))}</b><small>${why}${st ? ' · ' + st : ''}</small></span>
+      <span class="btns"><button data-agupd="${esc(r.id)}"${upd ? '' : ' disabled'}>Uppdatera</button><button data-agdel="${esc(r.id)}"${i && canNew && !busy ? '' : ' disabled'}>Avinstallera…</button></span></li>`;
+  }).join('');
+  if (rows !== agHtml) { $('agList').innerHTML = rows; agHtml = rows; }
+  $('agAll').disabled = !anyUpd;
+  $('agUpload').disabled = !agentFile;
+}
+async function agSend(id, action) {
+  const cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const c = { id: cid, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' };
+  if (action === 'update') Object.assign(c, { version: agentSrv?.version || '', sha256: agentSrv?.sha256 || '' });
+  await set(ref(db, agPath(id)), c);
+}
+$('agList').addEventListener('click', async e => {
+  const u = e.target.closest('button[data-agupd]'), d = e.target.closest('button[data-agdel]');
+  try {
+    if (u) { u.disabled = true; await agSend(u.dataset.agupd, 'update'); }
+    if (d) {
+      const id = d.dataset.agdel, name = pcLabel(id);
+      const more = id === 'main' ? 'De schemalagda uppgifterna tas bort, men filerna i WoL-mappen ligger kvar. Installera igen med installera.bat.'
+                                 : 'De schemalagda uppgifterna och mappen C:\\ProgramData\\OllesDator tas bort, och fliken försvinner från sidan.';
+      if (!confirm(`Avinstallera agenten på ${name}?\n\n${more}`)) return;
+      await agSend(id, 'uninstall');
+    }
+  } catch (err) { setBanner('Kunde inte skicka: ' + esc(err.message), true); }
+});
+$('agAll').addEventListener('click', async () => {
+  $('agAll').disabled = true;
+  try { for (const b of document.querySelectorAll('#agList button[data-agupd]:not(:disabled)')) await agSend(b.dataset.agupd, 'update'); }
+  catch (err) { setBanner('Kunde inte skicka: ' + esc(err.message), true); }
+});
+$('agFile').addEventListener('change', async () => {
+  agentFile = null;
+  const f = $('agFile').files[0];
+  if (!f) { msgEl($('agMsg'), '', ''); renderAgents(); return; }
+  const code = await f.text();
+  const m = code.match(/^VERSION = "([^"]+)"/m);
+  if (!m || !code.includes('Olles dator') || !code.includes('def handle_admin')) { msgEl($('agMsg'), 'bad', 'Det här är inte agent.pyw (version 2.0 eller nyare).'); renderAgents(); return; }
+  if (!window.crypto?.subtle) { msgEl($('agMsg'), 'bad', 'Webbläsaren kan inte räkna kontrollsumman här (sidan måste visas via https).'); renderAgents(); return; }
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  agentFile = { code, version: m[1], sha256: hash, size: code.length };
+  msgEl($('agMsg'), '', `agent.pyw version <b>${esc(m[1])}</b>, ${Math.round(code.length / 1024)} kB.`);
+  renderAgents();
+});
+$('agUpload').addEventListener('click', async () => {
+  if (!agentFile) return;
+  $('agUpload').disabled = true;
+  try {
+    const f = agentFile;
+    await set(ref(db, `${ROOT}/agentUpdate`), { code: f.code, sha256: f.sha256, version: f.version, info: { version: f.version, sha256: f.sha256, size: f.size, at: serverTimestamp() } });
+    msgEl($('agMsg'), 'ok', `Version ${esc(f.version)} uppladdad. Tryck Uppdatera för datorerna.`);
+    agentFile = null; $('agFile').value = '';
+  } catch (err) { msgEl($('agMsg'), 'bad', 'Kunde inte ladda upp: ' + esc(err.message)); }
+  renderAgents();
+});
+
 /* ---------- Andra datorer (agenten är enda källan) ---------- */
 function otherState() {
   const i = pcinfo, on = infoFresh(i);
@@ -1570,6 +1675,8 @@ function logText(l) {
       return `Start ${who} – datorn svarade inte`;
     }
     case 'pc_cmd': {
+      if (l.action === 'update') return l.result === 'done' ? `Agenten uppdaterades till v${esc(l.version)}` : `Uppdateringen av agenten misslyckades${l.error ? ' – ' + esc(l.error) : ''}`;
+      if (l.action === 'uninstall') return 'Agenten avinstallerades';
       const a = ACT[l.action] || { noun: esc(l.action) }, who = byText(l.by);
       if (l.result === 'executing' || l.result === 'done') return l.action === 'shutdown' ? `Datorn stängdes av ${who}` : l.action === 'restart' ? `Datorn startades om ${who}` : l.action === 'sleep' ? `Datorn försattes i vila ${who}` : `Datorn låstes ${who}`;
       if (l.result === 'cancelled_pc') return `${a.noun} ${who} – avbröts vid datorn`;
@@ -1829,6 +1936,7 @@ function showMain(user) {
   unsubs.push(onValue(ref(db, `${ROOT}/stats/days`), s => { mainStats = s.val() || {}; if (isMain()) { statsDays = mainStats; renderStats(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcCommand`), s => { mainCmd = s.val(); if (isMain()) { pcCmd = mainCmd; renderPcCmd(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcs`), s => { pcs = s.val() || {}; selectPc(curPc); renderLog(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/agentUpdate/info`), s => { agentSrv = s.val(); renderAgents(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/notify`), s => { mainNotify = s.val() || 'dialog'; renderNotify(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/mainName`), s => { mainName = s.val() || ''; renderTabs(); renderLog(); if (isMain()) renderStatus(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/countdownS`), s => renderSettings(s.val()), denied));
@@ -1857,7 +1965,7 @@ if (configMissing) {
 }
 
 // Uppdatera "för X s sedan" och förloppet varje sekund
-setInterval(() => { if (status) renderStatus(); if (command) renderCommand(); if (pcinfo) renderPcInfo(); if (pcCmd) renderPcCmd(); renderPcButtons(); if (status) renderAvr(); }, 1000);
+setInterval(() => { renderAgents(); if (status) renderStatus(); if (command) renderCommand(); if (pcinfo) renderPcInfo(); if (pcCmd) renderPcCmd(); renderPcButtons(); if (status) renderAvr(); }, 1000);
 setInterval(() => { if (logItems.length || status) renderStats(); if (status) renderEl(); renderSchedule(); }, 60000);
 setInterval(() => { if (pcCmd?.state === 'countdown') renderPcCmd(); }, 250);   // sekunderna byts samtidigt som på datorn
 
