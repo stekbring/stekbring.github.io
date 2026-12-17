@@ -381,6 +381,10 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
           </select>
         </div>
         <div class="setrow">
+          <label for="ntSel">Det här syns på datorn<small>vid avstängning, vila och omstart</small></label>
+          <select id="ntSel" class="ntsel"><option value="dialog">ruta med nedräkning</option><option value="toast">bara en notis</option><option value="sound">bara ett ljud</option><option value="silent">ingenting (inkognito)</option></select>
+        </div>
+        <div class="setrow">
           <label for="maxSel">Stäng av automatiskt<small>när datorn varit på i</small></label>
           <select id="maxSel">
             <option value="0">aldrig</option><option value="2">2 h</option><option value="4">4 h</option><option value="6">6 h</option>
@@ -401,8 +405,12 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
         <label for="pcNameIn">Namn på fliken</label>
         <span class="namerow"><input type="text" id="pcNameIn" maxlength="40"><button id="pcNameSave">Spara</button></span>
       </div>
+      <div class="setrow">
+        <label for="ntSelPc">Det här syns på datorn<small>vid avstängning, vila och omstart</small></label>
+        <select id="ntSelPc" class="ntsel"><option value="dialog">ruta med nedräkning</option><option value="toast">bara en notis</option><option value="sound">bara ett ljud</option><option value="silent">ingenting (inkognito)</option></select>
+      </div>
       <p class="help" id="pcAdminInfo"></p>
-      <p class="help">Nedräkningen på datorn är lika lång som för huvuddatorn. Schema och maxtid finns bara för huvuddatorn.</p>
+      <p class="help">Nedräkningen är lika lång som för huvuddatorn, även utan ruta (den kan alltid avbrytas här). Schema och maxtid finns bara för huvuddatorn.</p>
       <div class="cmdrow"><span class="msg" id="pcAdminMsg"></span><button id="pcRemove">Ta bort från sidan…</button></div>
     </fieldset>
   </section>
@@ -569,6 +577,17 @@ const isMain = () => curPc === 'main';
 const pcBase = () => isMain() ? ROOT : `${ROOT}/pcs/${curPc}`;
 const pcLabel = id => id === 'main' ? (mainName || 'Huvuddatorn') : (pcs[id]?.name || id);
 const infoFresh = i => !!(i?.lastSeen && nowServer() - i.lastSeen < ONLINE_MS);
+let mainNotify = 'dialog';
+const NOTIFY = { dialog: 'ruta', toast: 'notis', sound: 'ljud', silent: 'ingenting' };
+const curNotify = () => { const v = isMain() ? mainNotify : pcs[curPc]?.notify; return NOTIFY[v] ? v : 'dialog'; };
+function renderNotify() {
+  for (const id of ['ntSel', 'ntSelPc']) if (document.activeElement !== $(id)) $(id).value = curNotify();
+}
+document.querySelectorAll('.ntsel').forEach(sel => sel.addEventListener('change', async e => {
+  const v = e.target.value;
+  try { await set(ref(db, isMain() ? `${ROOT}/settings/notify` : `${ROOT}/pcs/${curPc}/notify`), v === 'dialog' ? null : v); }
+  catch (err) { setBanner('Kunde inte spara: ' + esc(err.message), true); }
+}));
 const miItem = (k, v) => `<span class="mi"><span class="k">${k}</span> ${v}</span>`;
 let serverOffset = 0;
 let unsubs = [];
@@ -726,6 +745,7 @@ function renderStatus() {
   if (!isMain()) { renderOtherPc(); return; }
   $('pcTitle').textContent = Object.keys(pcs).length ? pcLabel('main') : 'Datorn';
   $('pcgridWrap').hidden = false; $('pcAdmin').hidden = true;
+  renderNotify();
 
   // Datorn
   const pc = s.pc || {};
@@ -840,6 +860,7 @@ function renderOtherPc() {
   if (i.agent) ad.push(`agent v${i.agent}`);
   $('pcAdminInfo').textContent = ad.join(' · ');
   if (document.activeElement !== $('pcNameIn')) $('pcNameIn').value = pcLabel(curPc);
+  renderNotify();
   $('topStatus').textContent = `${pcLabel(curPc)} ${on ? 'på' : 'av'}${espOnline() ? '' : ' · ESP32 offline'}`;
 }
 
@@ -1114,7 +1135,8 @@ function renderPcCmd() {
       const leftMs = Math.max(0, Math.min(total * 1000, end - nowServer()));
       const left = Math.ceil(leftMs / 1000);       // räknas likadant som rutan på datorn och ESP32:an
       bar.style.width = (100 - leftMs / (total * 10)) + '%';
-      msg.textContent = left > 0 ? `Datorn ${a.verb} om ${left} s${from}. Den som sitter vid datorn kan avbryta.` : `Datorn ${a.done}…`;
+      const quiet = c.notify && c.notify !== 'dialog';
+      msg.textContent = left > 0 ? `Datorn ${a.verb} om ${left} s${from}. ${quiet ? `Ingen ruta på datorn (${NOTIFY[c.notify] || c.notify}) – avbryt här om du ångrar dig.` : 'Den som sitter vid datorn kan avbryta.'}` : `Datorn ${a.done}…`;
       cancel.hidden = left <= 0;
       break;
     }
@@ -1163,7 +1185,12 @@ function confirmDialog(action) {
   let body;
   if (action === 'lock') body = '<p>Datorn låses direkt. Den som sitter vid den måste logga in igen.</p>';
   else if (sys) body = `<p><b>Ingen är inloggad</b>, så datorn ${a.verb} direkt utan nedräkning.</p>`;
-  else {
+  else if (curNotify() !== 'dialog') {
+    const how = { toast: 'Bara en notis visas', sound: 'Bara ett ljud hörs', silent: 'Ingenting visas' }[curNotify()];
+    body = `<p>${how} på datorn, så den som sitter där kan inte avbryta. Datorn ${a.verb} om <b>${secs(countdownS)}</b>, och du kan avbryta här under tiden.</p>`;
+    if (pcinfo?.idleS != null && pcinfo.idleS < 120) body += `<p class="msg bad">Någon verkar använda datorn just nu (aktivitet för ${dur(pcinfo.idleS)} sedan).</p>`;
+    if (action !== 'sleep') body += '<p class="help">Osparat arbete på datorn går förlorat.</p>';
+  } else {
     body = `<p>En ruta visas på datorn. Den som sitter där har <b>${secs(countdownS)}</b> på sig att avbryta. Gör ingen något ${a.verb} datorn.</p>`;
     if (pcinfo?.idleS != null && pcinfo.idleS < 120) body += `<p class="msg bad">Någon verkar använda datorn just nu (aktivitet för ${dur(pcinfo.idleS)} sedan).</p>`;
     if (action !== 'sleep') body += '<p class="help">Osparat arbete på datorn går förlorat.</p>';
@@ -1802,6 +1829,7 @@ function showMain(user) {
   unsubs.push(onValue(ref(db, `${ROOT}/stats/days`), s => { mainStats = s.val() || {}; if (isMain()) { statsDays = mainStats; renderStats(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcCommand`), s => { mainCmd = s.val(); if (isMain()) { pcCmd = mainCmd; renderPcCmd(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcs`), s => { pcs = s.val() || {}; selectPc(curPc); renderLog(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/settings/notify`), s => { mainNotify = s.val() || 'dialog'; renderNotify(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/mainName`), s => { mainName = s.val() || ''; renderTabs(); renderLog(); if (isMain()) renderStatus(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/countdownS`), s => renderSettings(s.val()), denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/maxOnH`), s => { const v = s.val(); maxOnH = v == null ? 24 : Number(v); renderMax(); }, denied));
