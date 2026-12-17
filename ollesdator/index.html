@@ -1088,8 +1088,10 @@ function renderSchedule() {
     const nr = nextRun(it), off = it.enabled === false, weekly = it.kind === 'weekly';
     const whenTxt = weekly ? `${daysText(it.days)} kl ${esc(it.time)}` : when(it.at);
     const last = it.lastRun ? `senast ${when(it.lastRun)}: ${RES[it.lastResult] || esc(it.lastResult || '')}` : '';
-    const sub = off ? 'pausad' : nr ? `nästa ${when(nr)}${weekly && last ? ' · ' + last : ''}` : (last || 'klar');
-    return `<li class="${off || (!nr && !weekly) ? 'off' : ''}"><div class="it"><b>${SACT[it.action] || esc(it.action)}</b> ${whenTxt}${weekly ? '<span class="tag">varje vecka</span>' : ''}<small>${sub}</small></div>
+    const late = !weekly && nr && nr < nowServer();   // tiden har passerat men ESP32:an har inte kört den än
+    const sub = off ? 'pausad' : late ? (nowServer() - nr > 10 * 60e3 ? 'missades – ESP32:an körde den inte (version 2.0 behövs)' : 'körs nu…')
+      : nr ? `nästa ${when(nr)}${weekly && last ? ' · ' + last : ''}` : (last || 'klar');
+    return `<li class="${off || (!nr && !weekly) || (late && nowServer() - nr > 10 * 60e3) ? 'off' : ''}"><div class="it"><b>${SACT[it.action] || esc(it.action)}</b> ${whenTxt}${weekly ? '<span class="tag">varje vecka</span>' : ''}<small>${sub}</small></div>
       <div class="act">${weekly ? `<button data-tog="${esc(it.id)}">${off ? 'Starta' : 'Pausa'}</button>` : ''}<button data-del="${esc(it.id)}">Ta bort</button></div></li>`;
   }).join('') : '<li class="empty">Inget schemalagt. Lägg till nedan.</li>';
 }
