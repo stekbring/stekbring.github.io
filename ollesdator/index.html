@@ -949,10 +949,11 @@ function renderAgents() {
     const i = r.info, on = infoFresh(i), v = i?.agent;
     const canNew = v && versionJmf(v, AG_MIN) >= 0;
     const busy = r.cmd && ['pending', 'executing'].includes(r.cmd.state) && nowServer() - (r.cmd.at || 0) < 3 * 60 * 1000;
-    const newer = srv?.version && v && versionJmf(srv.version, v) !== 0;
+    const cmpV = srv?.version && v ? versionJmf(srv.version, v) : 0;
+    const newer = cmpV > 0;                                // bara uppåt, aldrig till en äldre version
     const upd = on && canNew && newer && !busy;
     if (upd) anyUpd = true;
-    const why = !i ? 'ingen agent har hörts av' : !canNew ? `v${esc(v || '?')} – för gammal, kör installera.bat en gång` : !on ? `v${esc(v)} · datorn är av` : `v${esc(v)}${srv?.version && !newer ? ' · senaste' : ''}`;
+    const why = !i ? 'ingen agent har hörts av' : !canNew ? `v${esc(v || '?')} – för gammal, kör installera.bat en gång` : !on ? `v${esc(v)} · datorn är av` : `v${esc(v)}${!srv?.version ? '' : cmpV < 0 ? ' · nyare än filen på servern' : cmpV === 0 ? ' · senaste' : ` · v${esc(srv.version)} finns`}`;
     const st = agCmdText(r.cmd);
     return `<li><span class="lamp${on ? ' ok' : ''}"></span><span class="it"><b>${esc(pcLabel(r.id))}</b><small>${why}${st ? ' · ' + st : ''}</small></span>
       <span class="btns"><button data-agupd="${esc(r.id)}"${upd ? '' : ' disabled'}>Uppdatera</button><button data-agdel="${esc(r.id)}"${i && canNew && !busy ? '' : ' disabled'}>Avinstallera…</button></span></li>`;
