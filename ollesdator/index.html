@@ -49,13 +49,24 @@ main{flex:1 1 auto;padding:12px;display:grid;grid-template-columns:repeat(2,minm
 .col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .col>.panel{flex:none}
 .panel-title{font-weight:600;font-size:19px;margin:-2px 0 10px;padding-bottom:5px;border-bottom:1px solid var(--lo);box-shadow:0 1px 0 var(--hi);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.panel-title .pcname{font-weight:400;color:var(--muted)}
 .panel-title small{font-weight:400;color:var(--muted);font-size:15px;margin-left:auto}
 .help{color:var(--muted);font-size:15px;margin:4px 0}
 fieldset{border:2px groove var(--hi);margin:10px 0 0;padding:6px 10px 8px}
 legend{padding:0 4px;font-weight:600}
 
+/* ---------- Flikar för flera datorer ---------- */
+.pctabs{grid-column:1 / -1;display:flex;gap:2px;align-items:flex-end;margin:0 0 -14px;padding:0 6px;overflow-x:auto;scrollbar-width:none;position:relative;z-index:1}
+.pctabs::-webkit-scrollbar{display:none}
+.pctabs button{flex:none;display:inline-flex;align-items:center;gap:7px;border:2px solid;border-color:var(--hi) var(--dk) transparent var(--hi);border-bottom:0;background:var(--bg);padding:3px 14px 4px;min-height:30px;margin-top:4px;white-space:nowrap}
+.pctabs button:active{border-style:solid}
+.pctabs button[aria-selected="true"]{background:var(--face);font-weight:600;margin-top:0;padding-bottom:8px;position:relative;top:2px}
+.pctabs .lamp{width:10px;height:10px}
+.namerow{display:flex;gap:6px;flex:none;width:min(260px,55%)}
+.namerow input{min-width:0}
+
 /* ---------- Datorn ---------- */
-.pc{display:grid;grid-template-columns:auto 1fr auto;gap:6px 18px;align-items:center}
+.pc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center}
 .pcicon{width:84px;height:72px}
 .pcicon .scr{fill:var(--bg);transition:fill .2s}
 .pcicon.on .scr{fill:var(--sel)}
@@ -136,8 +147,8 @@ input[type=checkbox]{-webkit-appearance:auto;appearance:auto;width:16px;height:1
 input[type=range]{-webkit-appearance:auto;appearance:auto}
 select{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%231d1c1a'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
 .mis{display:block}
-.mi{white-space:nowrap}
-.mi+.mi::before{content:" · ";color:var(--muted)}
+.mi{white-space:nowrap;display:inline-block}
+.mi+.mi::before{content:"\00a0· ";color:var(--muted)}
 .mi .k{color:var(--muted)}
 .mi .d{color:var(--muted)}
 .note{display:block;margin-top:2px}
@@ -304,8 +315,9 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 <main id="viewMain" hidden>
   <div class="banner" id="banner" hidden></div>
 
+  <nav class="pctabs" id="pcTabs" role="tablist" aria-label="Datorer" hidden></nav>
   <section class="panel wide" aria-labelledby="hPc">
-    <h2 class="panel-title" id="hPc">Datorn <small id="pcIp"></small></h2>
+    <h2 class="panel-title" id="hPc"><span id="pcTitle">Datorn</span> <small id="pcIp"></small></h2>
     <div class="pc">
       <svg class="pcicon" id="pcIcon" viewBox="0 0 100 100" aria-hidden="true">
         <g fill="#161614"><rect x="6" y="12" width="88" height="62" rx="7"/><rect x="43" y="73" width="14" height="11"/><rect x="26" y="82" width="48" height="7" rx="3"/></g>
@@ -338,7 +350,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     </fieldset>
     <p class="help" id="wakeStats"></p>
 
-    <div class="pcgrid">
+    <div class="pcgrid" id="pcgridWrap">
       <fieldset id="schedBox">
         <legend>Schema och timer</legend>
         <ul class="items" id="schedBody"><li class="empty">Inget schemalagt.</li></ul>
@@ -375,10 +387,24 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
             <option value="8">8 h</option><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option><option value="72">72 h</option>
           </select>
         </div>
+        <div class="setrow" id="mainNameRow" hidden>
+          <label for="mainNameIn">Namn på fliken<small>när det finns flera datorer</small></label>
+          <span class="namerow"><input type="text" id="mainNameIn" maxlength="40" placeholder="Huvuddatorn"><button id="mainNameSave">Spara</button></span>
+        </div>
         <p class="help"><span id="cdSaved"></span><span id="maxSaved"></span> <span id="maxInfo"></span></p>
         <p class="help">Schemat körs av ESP32:an, så det fungerar även när webbsidan är stängd. Avstängningar visar nedräkningen på datorn och kan avbrytas där, med BOOT-knappen eller här.</p>
       </fieldset>
     </div>
+    <fieldset id="pcAdmin" hidden>
+      <legend>Den här datorn</legend>
+      <div class="setrow">
+        <label for="pcNameIn">Namn på fliken</label>
+        <span class="namerow"><input type="text" id="pcNameIn" maxlength="40"><button id="pcNameSave">Spara</button></span>
+      </div>
+      <p class="help" id="pcAdminInfo"></p>
+      <p class="help">Nedräkningen på datorn är lika lång som för huvuddatorn. Schema och maxtid finns bara för huvuddatorn.</p>
+      <div class="cmdrow"><span class="msg" id="pcAdminMsg"></span><button id="pcRemove">Ta bort från sidan…</button></div>
+    </fieldset>
   </section>
 
   <section class="panel wide" aria-labelledby="hAvr" id="avrPanel">
@@ -403,7 +429,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 
   <div class="col">
   <section class="panel" aria-labelledby="hInfo">
-    <h2 class="panel-title" id="hInfo">Datorns info <small id="infoSeen"></small></h2>
+    <h2 class="panel-title" id="hInfo">Datorns info <span class="pcname" id="infoPc"></span> <small id="infoSeen"></small></h2>
     <table class="rows info"><tbody>
       <tr><th>Agenten</th><td><span class="lamp" id="agLamp"></span> <span id="agTxt">–</span></td></tr>
       <tr><th>Inloggad</th><td id="userTxt">–</td></tr>
@@ -482,7 +508,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 
 
   <section class="panel wide" aria-labelledby="hStats">
-    <h2 class="panel-title" id="hStats">Statistik <small id="statRange"></small></h2>
+    <h2 class="panel-title" id="hStats">Statistik <span class="pcname" id="statPc"></span> <small id="statRange"></small></h2>
     <div class="tabs" role="group" aria-label="Period">
       <button data-range="week" aria-pressed="true">Vecka</button>
       <button data-range="month" aria-pressed="false">Månad</button>
@@ -532,7 +558,18 @@ const configMissing = !firebaseConfig.apiKey || firebaseConfig.apiKey === 'AIza.
 
 let app, auth, db;
 let status = null, command = null, logItems = [];
-let pcinfo = null, pcCmd = null;
+let pcinfo = null, pcCmd = null;           // den valda datorns info och kommando
+// Flera datorer: huvuddatorn ("main") har sina data som förut (/pcinfo, /pcCommand,
+// /stats/days, ESP32:ans status). Andra datorer finns under /pcs/<id> {name, info,
+// pcCommand} och /pcStats/<id>/days. Agenten på varje dator skriver dit.
+let mainInfo = null, mainCmd = null, mainStats = {}, pcs = {}, mainName = '';
+let curPc = 'main', pcStatsUnsub = null, otherStats = {};
+try { curPc = localStorage.getItem('curPc') || 'main'; } catch (e) {}
+const isMain = () => curPc === 'main';
+const pcBase = () => isMain() ? ROOT : `${ROOT}/pcs/${curPc}`;
+const pcLabel = id => id === 'main' ? (mainName || 'Huvuddatorn') : (pcs[id]?.name || id);
+const infoFresh = i => !!(i?.lastSeen && nowServer() - i.lastSeen < ONLINE_MS);
+const miItem = (k, v) => `<span class="mi"><span class="k">${k}</span> ${v}</span>`;
 let serverOffset = 0;
 let unsubs = [];
 let localSendingAt = 0, lastCmdState = '';
@@ -650,6 +687,7 @@ function renderStatus() {
     $('pcMeta').textContent = 'ESP32:an har inte skickat någon status än. Kolla att den är igång (lampan på kortet blinkar två gånger var 3:e sekund när den saknar wifi).';
     $('btnStart').disabled = true;
     $('topStatus').textContent = 'Ingen status från ESP32:an';
+    if (!isMain()) renderOtherPc();
     return;
   }
 
@@ -683,6 +721,11 @@ function renderStatus() {
     $('bulbTxt').textContent = !bl.online ? `Når inte lampan${bl.err ? ' – ' + bl.err : ''}`
       : bl.on == null ? 'Ansluten' : bl.on ? `Tänd · ${bl.bri} %${how ? ' · ' + how : ''}` : 'Släckt';
   }
+
+  renderTabs();
+  if (!isMain()) { renderOtherPc(); return; }
+  $('pcTitle').textContent = Object.keys(pcs).length ? pcLabel('main') : 'Datorn';
+  $('pcgridWrap').hidden = false; $('pcAdmin').hidden = true;
 
   // Datorn
   const pc = s.pc || {};
@@ -749,8 +792,111 @@ function renderEl() {
 }
 
 /* ---------- Start av datorn ---------- */
+/* ---------- Andra datorer (agenten är enda källan) ---------- */
+function otherState() {
+  const i = pcinfo, on = infoFresh(i);
+  return { known: !!i, on, since: !i ? 0 : on ? (i.sessionStart || (i.lastSeen - (i.uptimeS || 0) * 1000)) : i.lastSeen };
+}
+function canWake() {
+  const n = pcinfo?.net || {};
+  if (!n.mac) return [false, 'Datorns MAC-adress är inte känd än (agenten skickar den när datorn är på).'];
+  if (!n.wired) return [false, 'Datorn sitter på wifi, så den kan inte startas härifrån (det kräver nätverkskabel). Den kan stängas av, vila och låsas.'];
+  if (!espOnline()) return [false, 'ESP32:an är offline.'];
+  const net = ip => String(ip || '').split('.').slice(0, 3).join('.');
+  if (!n.ip || net(n.ip) !== net(status?.net?.ip)) return [false, 'Datorn är inte på samma nät som ESP32:an, så den kan inte startas härifrån.'];
+  return [true, ''];
+}
+function renderOtherPc() {
+  const i = pcinfo || {}, st = otherState(), on = st.on;
+  $('pcTitle').textContent = pcLabel(curPc);
+  $('pcgridWrap').hidden = true; $('pcAdmin').hidden = false;
+  $('pcIp').textContent = i.net?.ip ? `IP ${i.net.ip}` : '';
+  $('pcIcon').classList.toggle('on', on);
+  lamp($('pcLamp'), on ? 'ok' : '');
+  $('pcState').textContent = !st.known ? 'Väntar på agenten' : on ? 'Datorn är på' : 'Datorn är av';
+  const td = statsDays[dkey(new Date(nowServer()))] || {};
+  let meta = [], note = '';
+  if (!st.known) note = 'Agenten på datorn har inte hörts av än.';
+  else {
+    if (st.since) meta.push(miItem(on ? 'På sedan' : 'Senast sedd', `<b>${when(st.since)}</b> <span class="d">(${dur((nowServer() - st.since) / 1000)})</span>`));
+    meta.push(miItem('På idag', `<b>${dur(td.onS || 0)}</b>`));
+    if (on && i.powerW) meta.push(miItem('Drar', `<b>≈ ${Math.round(i.powerW)} W</b>`));
+    if (td.energyWh) meta.push(miItem('Idag', `${kwh(td.energyWh)} ≈ <b>${kr(td.costOre || 0)}</b>`));
+    const b = i.battery;
+    if (b && b.pct != null) meta.push(miItem('Batteri', `<b>${b.pct} %</b>${b.charging ? ' (laddar)' : b.plugged ? ' (i laddaren)' : ''}`));
+    if (!on) note = 'Datorn är av, sover eller saknar nätverk (agenten har inte hörts av på en stund).';
+  }
+  $('pcMeta').innerHTML = (meta.length ? `<span class="mis">${meta.join('')}</span>` : '') + (note ? `<span class="note">${note}</span>` : '');
+  const [can, why] = canWake(), busy = isWakeActive(), btn = $('btnStart');
+  btn.disabled = !can || on || busy;
+  btn.textContent = busy ? 'Startar…' : on ? 'Datorn är igång' : 'Starta datorn';
+  btn.title = on ? 'Datorn är redan på' : why || 'Skicka Wake-on-LAN till datorn';
+  const n = i.net || {};
+  $('wakeStats').textContent = on ? '' : can ? `Kan startas härifrån (nätverkskabel, MAC ${n.mac}).` : why;
+  const ad = [];
+  if (i.host) ad.push(`Datornamn ${i.host}`);
+  if (n.adapter) ad.push(`${n.wired ? 'kabel' : 'wifi'} (${n.adapter})`);
+  if (n.mac) ad.push(`MAC ${n.mac}`);
+  if (i.agent) ad.push(`agent v${i.agent}`);
+  $('pcAdminInfo').textContent = ad.join(' · ');
+  if (document.activeElement !== $('pcNameIn')) $('pcNameIn').value = pcLabel(curPc);
+  $('topStatus').textContent = `${pcLabel(curPc)} ${on ? 'på' : 'av'}${espOnline() ? '' : ' · ESP32 offline'}`;
+}
+
+let tabsHtml = '';
+function renderTabs() {
+  const ids = Object.keys(pcs).sort((a, b) => (pcs[a].addedAt || 0) - (pcs[b].addedAt || 0) || a.localeCompare(b));
+  const nav = $('pcTabs');
+  nav.hidden = !ids.length;
+  $('mainNameRow').hidden = !ids.length;
+  if (!ids.length) { tabsHtml = ''; return; }
+  const mainOn = espOnline() && status?.pc?.known && status.pc.on;
+  const tab = (id, on) => `<button type="button" role="tab" data-pc="${esc(id)}" aria-selected="${id === curPc}" title="${on ? 'på' : 'av'}"><span class="lamp${on ? ' ok' : ''}"></span>${esc(pcLabel(id))}</button>`;
+  const html = tab('main', mainOn) + ids.map(id => tab(id, infoFresh(pcs[id].info))).join('');
+  if (html !== tabsHtml) { nav.innerHTML = html; tabsHtml = html; }
+  if (document.activeElement !== $('mainNameIn')) $('mainNameIn').value = mainName;
+}
+$('pcTabs').addEventListener('click', e => { const b = e.target.closest('button[data-pc]'); if (b) selectPc(b.dataset.pc); });
+
+function selectPc(id) {
+  if (id !== 'main' && !pcs[id]) id = 'main';
+  const changed = id !== curPc;
+  curPc = id;
+  try { localStorage.setItem('curPc', id); } catch (e) {}
+  pcinfo = isMain() ? mainInfo : (pcs[id]?.info || null);
+  pcCmd = isMain() ? mainCmd : (pcs[id]?.pcCommand || null);
+  if (changed || (!isMain() && !pcStatsUnsub)) {
+    if (pcStatsUnsub) { pcStatsUnsub(); pcStatsUnsub = null; }
+    otherStats = {};
+    if (!isMain() && db) pcStatsUnsub = onValue(ref(db, `${ROOT}/pcStats/${id}/days`), s => { otherStats = s.val() || {}; if (curPc === id) { statsDays = otherStats; renderStats(); renderStatus(); } });
+  }
+  statsDays = isMain() ? mainStats : otherStats;
+  if (changed) { $('wakeBox').hidden = true; $('cmdBox').hidden = true; lastCmdState = ''; }
+  renderTabs(); renderStatus(); renderCommand(); renderPcInfo(); renderPcCmd(); renderStats();
+}
+async function saveName(path, val, msg) {
+  try { await set(ref(db, path), val.trim() || null); }
+  catch (err) { setBanner('Kunde inte spara: ' + esc(err.message), true); }
+}
+$('pcNameSave').addEventListener('click', () => saveName(`${ROOT}/pcs/${curPc}/name`, $('pcNameIn').value));
+$('pcNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('pcNameSave').click(); });
+$('mainNameSave').addEventListener('click', () => saveName(`${ROOT}/settings/mainName`, $('mainNameIn').value));
+$('mainNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('mainNameSave').click(); });
+$('pcRemove').addEventListener('click', async () => {
+  if (isMain()) return;
+  const id = curPc, name = pcLabel(id);
+  if (infoFresh(pcinfo) && !confirm(`Agenten på ${name} är igång och lägger till datorn igen inom en halv minut. Kör avinstallera.bat på datorn först (i C:\\ProgramData\\OllesDator).\n\nTa bort ändå?`)) return;
+  if (!confirm(`Ta bort ${name} från sidan? Statistiken för datorn raderas också (händelserna i loggen finns kvar).`)) return;
+  try {
+    selectPc('main');
+    await remove(ref(db, `${ROOT}/pcs/${id}`));
+    await remove(ref(db, `${ROOT}/pcStats/${id}`));
+  } catch (err) { setBanner('Kunde inte ta bort: ' + esc(err.message), true); }
+});
+
 function isWakeActive() {
   if (!command || command.action !== 'wake') return false;
+  if ((command.pc || 'main') !== curPc) return false;
   if (!['pending', 'sending'].includes(command.state)) return false;
   return command.at && nowServer() - command.at < 4 * 60 * 1000;
 }
@@ -759,10 +905,11 @@ function isWakeActive() {
    döljs när något nyare hänt: ett nyare kommando, eller att datorn bytt läge efteråt
    (t.ex. "Datorn stängs av nu" ska inte stå kvar när datorn startats igen). */
 const RESULT_SHOW_MS = 10 * 60 * 1000;
-const pcKnownOn = () => !!(status?.pc?.known && status.pc.on);
-const pcKnownOff = () => !!(status?.pc?.known && !status.pc.on);
-const pcSince = () => status?.pc?.since || 0;
-const wakeAt = () => (command?.action === 'wake' && command.at) || 0;
+const curSt = () => isMain() ? { known: !!status?.pc?.known, on: !!status?.pc?.on, since: status?.pc?.since || 0 } : otherState();
+const pcKnownOn = () => { const s = curSt(); return s.known && s.on; };
+const pcKnownOff = () => { const s = curSt(); return s.known && !s.on; };
+const pcSince = () => curSt().since;
+const wakeAt = () => (command?.action === 'wake' && (command.pc || 'main') === curPc && command.at) || 0;
 const pcCmdAt = () => (pcCmd && ACT[pcCmd.action] && pcCmd.at) || 0;
 
 function wakeResultStale(c) {
@@ -773,8 +920,12 @@ function wakeResultStale(c) {
 }
 
 function renderCommand() {
-  const c = command, box = $('wakeBox'), prog = $('wakeProg'), msg = $('wakeMsg');
-  if (!c || c.action !== 'wake' || !c.at || nowServer() - c.at > RESULT_SHOW_MS) { box.hidden = true; return; }
+  let c = command;
+  const box = $('wakeBox'), prog = $('wakeProg'), msg = $('wakeMsg');
+  if (!c || c.action !== 'wake' || !c.at || nowServer() - c.at > RESULT_SHOW_MS || (c.pc || 'main') !== curPc) { box.hidden = true; return; }
+  // En annan dator som inte svarar på ping: agenten som hörs av efter starten räcker
+  if (!isMain() && ['sending', 'timeout'].includes(c.state) && infoFresh(pcinfo) && (pcinfo.sessionStart || pcinfo.lastSeen) > c.at - 60000)
+    c = { ...c, state: 'done', secs: c.secs || Math.max(1, Math.round((pcinfo.lastSeen - c.at) / 1000)), doneAt: pcinfo.lastSeen };
   if (!['pending', 'sending'].includes(c.state) && wakeResultStale(c)) { box.hidden = true; return; }
   box.hidden = false;
   if (c.state !== lastCmdState) {
@@ -810,7 +961,9 @@ function renderCommand() {
     case 'timeout':
       prog.firstElementChild.style.width = '100%';
       msg.className = 'msg bad';
-      msg.textContent = status?.pc?.macOk === false
+      msg.textContent = !isMain()
+        ? 'Datorn svarade inte inom 2 minuter. Kontrollera att den sitter i ström och nätverkskabel och att Wake-on-LAN är påslaget i BIOS (se guiden).'
+        : status?.pc?.macOk === false
         ? 'Datorn svarade inte inom 2 minuter. PC_MAC i secrets.h verkar vara fel (se ovan).'
         : 'Datorn svarade inte inom 2 minuter. Kontrollera att den sitter i ström och nätverkssladd och att Wake-on-LAN är på i BIOS och Windows (se guiden).';
       break;
@@ -824,6 +977,11 @@ function renderCommand() {
       msg.className = 'msg bad';
       msg.textContent = 'Kommandot var för gammalt när ESP32:an fick det, så det kördes inte. Försök igen.';
       break;
+    case 'bad_mac':
+      prog.firstElementChild.style.width = '0';
+      msg.className = 'msg bad';
+      msg.textContent = 'ESP32:an kunde inte läsa datorns MAC-adress.';
+      break;
     default:
       box.hidden = true;
   }
@@ -832,7 +990,9 @@ function renderCommand() {
 async function sendCommand(action) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   localSendingAt = 0; lastCmdState = '';
-  await set(ref(db, `${ROOT}/command`), { id, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' });
+  const c = { id, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' };
+  if (action === 'wake' && !isMain()) Object.assign(c, { pc: curPc, mac: pcinfo?.net?.mac || '', ip: pcinfo?.net?.ip || '' });
+  await set(ref(db, `${ROOT}/command`), c);
 }
 
 $('btnStart').addEventListener('click', async () => {
@@ -862,7 +1022,9 @@ function meter(pct, warn) { pct = Math.max(0, Math.min(100, pct || 0)); return `
 
 function renderPcInfo() {
   const i = pcinfo, on = agentOnline();
+  $('infoPc').textContent = Object.keys(pcs).length ? '· ' + pcLabel(curPc) : '';
   $('infoHelp').hidden = on;
+  $('infoHelp').textContent = isMain() ? 'Agenten på datorn skickar ingen info. Den är avstängd eller inte installerad (se guiden, steg 7).' : 'Agenten på datorn skickar ingen info just nu. Datorn är av, sover eller saknar nätverk.';
   lamp($('agLamp'), on ? 'ok' : '');
   if (!i) { $('agTxt').textContent = 'Inte igång'; return; }
   $('agTxt').textContent = on ? `Igång (v${i.agent}), hördes ${ago(i.lastSeen)}` : `Inte igång sedan ${when(i.lastSeen)}`;
@@ -876,6 +1038,8 @@ function renderPcInfo() {
   $('gpuTxt').innerHTML = g ? `${meter(g.util)}${Math.round(g.util)} % · <b>${Math.round(g.temp)} °C</b>${g.powerW != null ? ' · ' + Math.round(g.powerW) + ' W' : ''}${g.fanPct != null ? ' · fläkt ' + Math.round(g.fanPct) + ' %' : ''}<br><span class="help">${esc(g.name)} · VRAM ${dec(g.memUsedMB / 1024)} av ${dec(g.memTotalMB / 1024, 0)} GB</span>` : '–';
   const pw = i.power || {};
   const price = status?.el?.nowTotalOre;
+  if (i.laptop && !pw.gpuW) { $('powTxt').innerHTML = i.powerW ? `<b>≈ ${Math.round(i.powerW)} W</b> (uppskattat för en laptop)${price != null ? ` · kostar ≈ ${dec(i.powerW / 1000 * price, 1)} öre/timme` : ''}` : '–'; }
+  else
   $('powTxt').innerHTML = i.powerW ? `<b>≈ ${Math.round(i.powerW)} W</b> från väggen${price != null ? ` · kostar ≈ ${dec(i.powerW / 1000 * price, 1)} öre/timme` : ''}<br><span class="help">grafikkort ${Math.round(pw.gpuW || 0)} W (mätt) · processor ${Math.round(pw.cpuW || 0)} W · övrigt ${Math.round(pw.baseW || 0)} W${pw.monitorW ? ' · skärm ' + Math.round(pw.monitorW) + ' W' : ''} (uppskattat)</span>` : '–';
   const d = Array.isArray(i.disks) ? i.disks : Object.values(i.disks || {});
   $('diskTxt').innerHTML = d.length ? d.map(x => { const used = 100 - x.freeGB / x.totalGB * 100; return `${meter(used, x.freeGB / x.totalGB < 0.1)}<b>${esc(x.name)}</b> ${gb(x.freeGB)} ledigt av ${gb(x.totalGB)}`; }).join('<br>') : '–';
@@ -913,9 +1077,9 @@ function pcCmdActive() {
   return pcCmd && ['pending', 'countdown'].includes(pcCmd.state) && pcCmd.at && nowServer() - pcCmd.at < 3 * 60 * 1000;
 }
 function renderPcButtons() {
-  const pcOn = espOnline() && status?.pc?.known && status.pc.on;
+  const pcOn = isMain() ? espOnline() && status?.pc?.known && status.pc.on : agentOnline();
   const ok = agentOnline() && !pcCmdActive();
-  document.querySelectorAll('#pcBtns button').forEach(b => { b.disabled = !ok || (!pcOn && espOnline()); });
+  document.querySelectorAll('#pcBtns button').forEach(b => { b.disabled = !ok || (isMain() && !pcOn && espOnline()); });
   $('pcBtnsHelp').textContent = !agentOnline() ? (pcOn ? 'Agenten på datorn är inte igång.' : '') : pcinfo.mode === 'system' ? 'Ingen är inloggad – körs direkt utan nedräkning.' : '';
 }
 
@@ -1015,7 +1179,7 @@ function confirmDialog(action) {
 
 async function sendPcCommand(action) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  await set(ref(db, `${ROOT}/pcCommand`), { id, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' });
+  await set(ref(db, `${pcBase()}/pcCommand`), { id, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' });
 }
 document.querySelectorAll('#pcBtns button').forEach(b => b.addEventListener('click', async () => {
   const action = b.dataset.act;
@@ -1028,8 +1192,8 @@ $('btnCmdCancel').addEventListener('click', async () => {
   try {
     // Under nedräkningen stänger agenten rutan och svarar själv. Har den inte visat rutan än
     // avbryts kommandot direkt (cancel-flaggan gör att agenten stänger en ruta som just hann öppnas).
-    if (pcCmd.state === 'pending') await update(ref(db, `${ROOT}/pcCommand`), { cancel: true, cancelBy: 'webben', state: 'cancelled', cancelledBy: 'webben', updatedAt: serverTimestamp() });
-    else await update(ref(db, `${ROOT}/pcCommand`), { cancel: true, cancelBy: 'webben' });
+    if (pcCmd.state === 'pending') await update(ref(db, `${pcBase()}/pcCommand`), { cancel: true, cancelBy: 'webben', state: 'cancelled', cancelledBy: 'webben', updatedAt: serverTimestamp() });
+    else await update(ref(db, `${pcBase()}/pcCommand`), { cancel: true, cancelBy: 'webben' });
   } catch (err) { setBanner('Kunde inte avbryta: ' + esc(err.message), true); }
 });
 
@@ -1268,6 +1432,7 @@ function downloadCsv(name, header, rows) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const today = () => dkey(new Date());
+const fileTag = () => isMain() ? '' : pcLabel(curPc).toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-';
 const plain = html => String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 const FEL = l => (l.type === 'wake' && !['ok', 'already_on', 'cancelled'].includes(l.result)) || (l.type === 'ota' && /^(fel|tillbaka)$/.test(l.result)) || l.type === 'schedule'
   || (l.type === 'esp_start' && /krasch|vakthund|spänning/.test(l.result || ''));
@@ -1280,20 +1445,21 @@ $('csvLog').addEventListener('click', async () => {
   msgEl($('csvMsg'), '', 'Hämtar…');
   try {
     const items = await allLog();
-    downloadCsv(`olles-dator-handelser-${today()}.csv`, ['Tid', 'Händelse', 'Typ', 'Vem', 'Åtgärd', 'Resultat', 'Sekunder', 'Fel'],
-      items.map(l => [csvTime(l.at), plain(logText(l)), l.type, l.by || '', l.action || '', l.result || '', l.secs ?? '', FEL(l) ? 'ja' : '']));
+    const multi = Object.keys(pcs).length > 0;
+    downloadCsv(`olles-dator-handelser-${today()}.csv`, ['Tid', 'Dator', 'Händelse', 'Typ', 'Vem', 'Åtgärd', 'Resultat', 'Sekunder', 'Fel'],
+      items.map(l => [csvTime(l.at), l.pc ? pcLabel(l.pc) : multi && PC_TYPES.includes(l.type) ? pcLabel('main') : '', plain(logText(l)), l.type, l.by || '', l.action || '', l.result || '', l.secs ?? '', FEL(l) ? 'ja' : '']));
     msgEl($('csvMsg'), 'ok', `${items.length} händelser.`);
   } catch (e) { msgEl($('csvMsg'), 'bad', 'Kunde inte hämta: ' + esc(e.message)); }
 });
 $('csvDays').addEventListener('click', () => {
   const est = logEstimates(), tk = today();
   const keys = [...new Set([...Object.keys(statsDays), ...Object.keys(est)])].sort();
-  downloadCsv(`olles-dator-per-dag-${tk}.csv`, ['Datum', 'Veckodag', 'Tid på (h)', 'Tid på (s)', 'Energi (kWh)', 'Kostnad (kr)', 'Snittpris (öre/kWh)', 'Starter', 'Väckningar', 'Längsta pass (h)', 'Först på', 'Sist av', 'Källa'],
+  downloadCsv(`olles-dator-per-dag-${fileTag()}${tk}.csv`, ['Datum', 'Veckodag', 'Tid på (h)', 'Tid på (s)', 'Energi (kWh)', 'Kostnad (kr)', 'Snittpris (öre/kWh)', 'Starter', 'Väckningar', 'Längsta pass (h)', 'Först på', 'Sist av', 'Källa'],
     keys.map(k => {
       const r = dayRec(k, est, tk), raw = statsDays[k] || {};
       return [k, WD[new Date(k + 'T12:00').getDay()], csvNum(r.onS / 3600, 3), Math.round(r.onS), csvNum(r.wh / 1000, 3), csvNum(r.cost / 100, 2),
         r.wh ? csvNum(r.cost / (r.wh / 1000), 1) : '', r.starts, r.wakes, csvNum(r.longestS / 3600, 2), csvTime(r.firstOn), csvTime(raw.lastOff),
-        raw.onS != null ? 'ESP32' : 'uppskattad från händelser'];
+        raw.onS != null ? (isMain() ? 'ESP32' : 'agenten') : 'uppskattad från händelser'];
     }));
 });
 $('csvSessions').addEventListener('click', async () => {
@@ -1302,12 +1468,13 @@ $('csvSessions').addEventListener('click', async () => {
     const items = await allLog(), rows = [];
     let on = null;
     for (const l of items) {
+      if ((l.pc || 'main') !== curPc) continue;
       const isOn = l.type === 'pc_on' || (l.type === 'wake' && l.result === 'ok');
       if (isOn && !on) on = l;
       if (l.type === 'pc_off' && on) { rows.push([csvTime(on.at), csvTime(l.at), csvNum((l.at - on.at) / 3600e3, 3), Math.round((l.at - on.at) / 1000), on.type === 'wake' ? byText(on.by) : '']); on = null; }
     }
-    if (on) rows.push([csvTime(on.at), status?.pc?.on ? 'pågår' : '', csvNum((nowServer() - on.at) / 3600e3, 3), Math.round((nowServer() - on.at) / 1000), on.type === 'wake' ? byText(on.by) : '']);
-    downloadCsv(`olles-dator-pass-${today()}.csv`, ['På', 'Av', 'Timmar', 'Sekunder', 'Startad'], rows);
+    if (on) rows.push([csvTime(on.at), (isMain() ? status?.pc?.on : agentOnline()) ? 'pågår' : '', csvNum((nowServer() - on.at) / 3600e3, 3), Math.round((nowServer() - on.at) / 1000), on.type === 'wake' ? byText(on.by) : '']);
+    downloadCsv(`olles-dator-pass-${fileTag()}${today()}.csv`, ['På', 'Av', 'Timmar', 'Sekunder', 'Startad'], rows);
     msgEl($('csvMsg'), 'ok', `${rows.length} pass.`);
   } catch (e) { msgEl($('csvMsg'), 'bad', 'Kunde inte hämta: ' + esc(e.message)); }
 });
@@ -1396,10 +1563,15 @@ function logText(l) {
     default: return esc(l.type);
   }
 }
+const PC_TYPES = ['wake', 'pc_cmd', 'pc_on', 'pc_off', 'maxtime', 'pc_addr'];
+function logPc(l) {
+  if (l.pc) return `<b>${esc(pcLabel(l.pc))}:</b> `;
+  return Object.keys(pcs).length && PC_TYPES.includes(l.type) ? `<b>${esc(pcLabel('main'))}:</b> ` : '';
+}
 function renderLog() {
   const rows = logItems.slice().reverse().slice(0, 80);
   $('logBody').innerHTML = rows.length
-    ? rows.map(l => `<tr><td class="t">${when(l.at)}</td><td>${logText(l)}</td></tr>`).join('')
+    ? rows.map(l => `<tr><td class="t">${when(l.at)}</td><td>${logPc(l)}${logText(l)}</td></tr>`).join('')
     : '<tr><td colspan="2" class="help">Inga händelser än.</td></tr>';
   renderStats();
 }
@@ -1417,7 +1589,8 @@ const WDL = ['söndagar','måndagar','tisdagar','onsdagar','torsdagar','fredagar
 // pågick vid midnatt, så webben tar det största av ESP32:ans värde och loggens.
 let estLongest = {};
 function logEstimates() {
-  const ev = logItems.filter(l => l.type === 'pc_on' || l.type === 'pc_off' || (l.type === 'wake' && l.result === 'ok')).sort((a, b) => a.at - b.at);
+  const mine = l => (l.pc || 'main') === curPc;
+  const ev = logItems.filter(l => mine(l) && (l.type === 'pc_on' || l.type === 'pc_off' || (l.type === 'wake' && l.result === 'ok'))).sort((a, b) => a.at - b.at);
   const all = logItems.slice().sort((a, b) => a.at - b.at);
   const now = nowServer(), intervals = [];
   let onAt = null;
@@ -1425,13 +1598,13 @@ function logEstimates() {
     const isOn = e.type !== 'pc_off';
     if (isOn && onAt === null) onAt = e.at;
     if (!isOn && onAt !== null) { intervals.push([onAt, e.at]); onAt = null; }
-    else if (!isOn && onAt === null) {
+    else if (!isOn && onAt === null && isMain()) {
       const prev = all.filter(x => x.at < e.at && x.type === 'esp_start').pop();
       if (prev && e.at - prev.at < 864e5) intervals.push([prev.at, e.at]);
     }
   }
   const pc = status?.pc;
-  if (onAt !== null) intervals.push([onAt, pc && pc.on ? now : onAt]);
+  if (onAt !== null) intervals.push([onAt, (isMain() ? pc && pc.on : agentOnline()) ? now : onAt]);
   const est = {};
   estLongest = {};
   for (const [a, b] of intervals) {
@@ -1452,7 +1625,7 @@ function dayRec(k, est, todayK) {
   const r = statsDays[k] || {};
   let onS = r.onS != null ? r.onS : (est[k] || 0);
   let wh = r.energyWh || 0, cost = r.costOre || 0;
-  if (k === todayK && status?.pc && espOnline()) {
+  if (k === todayK && isMain() && status?.pc && espOnline()) {
     if (status.pc.onTodayS != null) onS = Math.max(onS, status.pc.onTodayS);
     wh = Math.max(wh, status.pc.whToday || 0);
     cost = Math.max(cost, status.pc.costTodayOre || 0);
@@ -1466,6 +1639,7 @@ const kr = ore => ore >= 10000 ? `${Math.round(ore / 100)} kr` : `${dec(ore / 10
 function hrs(sec) { const h = sec / 3600; return h >= 10 ? `${Math.round(h)} h` : h >= 1 ? `${dec(h)} h` : `${Math.round(sec / 60)} min`; }
 
 function renderStats() {
+  $('statPc').textContent = Object.keys(pcs).length ? '· ' + pcLabel(curPc) : '';
   document.querySelectorAll('.tabs button[data-range]').forEach(b => b.setAttribute('aria-pressed', b.dataset.range === statRange ? 'true' : 'false'));
   document.querySelectorAll('.tabs button[data-metric]').forEach(b => b.setAttribute('aria-pressed', b.dataset.metric === statMetric ? 'true' : 'false'));
   const val = r => statMetric === 'energy' ? r.wh : statMetric === 'cost' ? r.cost : r.onS;
@@ -1624,9 +1798,11 @@ function showMain(user) {
   unsubs.push(onValue(ref(db, `${ROOT}/status`), s => { status = s.val(); renderStatus(); renderEl(); renderAvr(); renderNet(); renderOta(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/command`), s => { command = s.val(); renderCommand(); renderStatus(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/chipTemp`), s => { chipHist = s.val(); renderChip(); }, denied));
-  unsubs.push(onValue(ref(db, `${ROOT}/pcinfo`), s => { pcinfo = s.val(); renderPcInfo(); }, denied));
-  unsubs.push(onValue(ref(db, `${ROOT}/stats/days`), s => { statsDays = s.val() || {}; renderStats(); }, denied));
-  unsubs.push(onValue(ref(db, `${ROOT}/pcCommand`), s => { pcCmd = s.val(); renderPcCmd(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/pcinfo`), s => { mainInfo = s.val(); if (isMain()) { pcinfo = mainInfo; renderPcInfo(); } }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/stats/days`), s => { mainStats = s.val() || {}; if (isMain()) { statsDays = mainStats; renderStats(); } }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/pcCommand`), s => { mainCmd = s.val(); if (isMain()) { pcCmd = mainCmd; renderPcCmd(); } }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/pcs`), s => { pcs = s.val() || {}; selectPc(curPc); renderLog(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/settings/mainName`), s => { mainName = s.val() || ''; renderTabs(); renderLog(); if (isMain()) renderStatus(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/countdownS`), s => renderSettings(s.val()), denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/maxOnH`), s => { const v = s.val(); maxOnH = v == null ? 24 : Number(v); renderMax(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/schedule`), s => { schedule = s.val() || {}; renderSchedule(); }, denied));
