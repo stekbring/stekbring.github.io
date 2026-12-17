@@ -888,13 +888,20 @@ function renderBattery() {
       svg += `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H}" stroke="#eeebe4"/><text x="${X(t)}" y="${H + 15}" font-size="14" text-anchor="middle" ${font}>${pad(d.getHours())}</text>`;
     }
   }
-  // Grön där den laddar, blå annars. Linjen bryts när datorn var av (mer än 15 min utan värde).
-  let prev = null;
+  // Grön där den laddar, blå annars. Saknas värden mer än 15 min (datorn av eller i vila) blir linjen streckad.
+  let prev = null, gaps = false;
   for (const p of pts) {
-    if (prev && p[0] - prev[0] <= 15 * 60e3)
-      svg += `<line x1="${X(prev[0]).toFixed(1)}" y1="${Y(prev[1]).toFixed(1)}" x2="${X(p[0]).toFixed(1)}" y2="${Y(p[1]).toFixed(1)}" stroke="${prev[2] || p[2] ? '#3f8f3f' : '#27456f'}" stroke-width="2" stroke-linecap="round"/>`;
+    if (prev) {
+      const gap = p[0] - prev[0] > 15 * 60e3;
+      if (gap) gaps = true;
+      svg += `<line x1="${X(prev[0]).toFixed(1)}" y1="${Y(prev[1]).toFixed(1)}" x2="${X(p[0]).toFixed(1)}" y2="${Y(p[1]).toFixed(1)}" ` +
+        (gap ? 'stroke="#9a978f" stroke-width="1.5" stroke-dasharray="4 4"/>'
+             : `stroke="${prev[2] || p[2] ? '#3f8f3f' : '#27456f'}" stroke-width="2" stroke-linecap="round"/>`);
+    }
     prev = p;
   }
+  // Små prickar när det är glest med värden, så korta stunder syns
+  if (pts.length < 80) for (const [t, v, c] of pts) svg += `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.2" fill="${c ? '#3f8f3f' : '#27456f'}"/>`;
   for (const [t, v, c, a] of pts) svg += `<circle cx="${X(t).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="5" fill="transparent"><title>${batDays === 7 ? WD[new Date(t).getDay()] + ' ' : ''}${hm(t)}: ${v} %${c ? ' (laddar)' : a ? ' (i laddaren)' : ''}</title></circle>`;
   $('batChart').innerHTML = svg + '</svg>';
   const vals = pts.map(p => p[1]);
@@ -905,7 +912,7 @@ function renderBattery() {
     if (b[0] - a[0] <= 15 * 60e3 && !a[3] && !b[3] && b[1] <= a[1]) { used += a[1] - b[1]; hrsOff += (b[0] - a[0]) / 3600e3; }
   }
   const rate = hrsOff >= 0.5 && used > 0 ? used / hrsOff : 0;
-  $('batSum').innerHTML = `Lägst ${Math.min(...vals)} %, högst ${Math.max(...vals)} %.${rate ? ` Utan laddare går det åt ungefär ${dec(rate)} % i timmen (räcker ≈ ${dec(100 / rate)} h på full laddning).` : ''} <span style="color:#3f8f3f">Grönt</span> = laddar.`;
+  $('batSum').innerHTML = `Lägst ${Math.min(...vals)} %, högst ${Math.max(...vals)} %.${rate ? ` Utan laddare går det åt ungefär ${dec(rate)} % i timmen (räcker ≈ ${dec(100 / rate)} h på full laddning).` : ''} <span style="color:#3f8f3f">Grönt</span> = laddar${gaps ? ', streckat = datorn var av eller sov' : ''}.`;
 }
 document.querySelectorAll('button[data-bat]').forEach(b => b.addEventListener('click', () => {
   batDays = Number(b.dataset.bat); try { localStorage.setItem('batDays', batDays); } catch (e) {} renderBattery();
