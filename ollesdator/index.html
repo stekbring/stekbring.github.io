@@ -94,8 +94,6 @@ table.log td.t{white-space:nowrap;color:var(--muted);width:1%}
 .chart{background:var(--field);border:2px inset var(--face);padding:6px 6px 2px;margin-top:6px}
 .chart svg{display:block;width:100%;height:auto}
 .subhead{font-size:16px;font-weight:600;margin:12px 0 0}
-.moon{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:16px}
-.moon svg{width:34px;height:34px;flex:none}
 .tabs{display:flex;gap:4px;margin:0 0 8px}
 .tabs button{min-width:84px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
@@ -127,6 +125,23 @@ select{background:var(--field);border:2px inset var(--face);padding:3px 5px;bord
 button[aria-pressed="true"]{border-style:inset;background:#cfccc4;font-weight:600}
 .wxgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 22px;align-items:start}
 .wxgrid fieldset{margin-top:0}
+
+/* ---------- Schema, nätverk, uppdatering ---------- */
+.form{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px}
+.form label{display:inline-flex;align-items:center;gap:6px}
+.form input[type=number]{width:70px}
+input[type=number],input[type=time],input[type=datetime-local]{background:var(--field);border:2px inset var(--face);padding:3px 5px;border-radius:0;font:inherit;color:inherit}
+.days{display:inline-flex;gap:2px}
+.days label{gap:2px;font-size:15px}
+table.list th{width:auto;color:var(--ink);border-bottom:1px solid var(--lo)}
+table.list td{vertical-align:middle}
+table.list td.act{text-align:right;white-space:nowrap}
+table.list button{min-height:26px;padding:0 8px}
+table.list tr.off td{color:GrayText}
+.netform{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 12px;margin-top:6px}
+.netform label span{display:block;font-size:15px;color:var(--muted)}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+code{font-family:Consolas,monospace;font-size:14px}
 
 dialog{background:var(--face);border:2px outset var(--hi);padding:0;color:var(--ink);width:min(440px,94vw);box-shadow:2px 3px 0 rgba(0,0,0,.18)}
 dialog::backdrop{background:rgba(40,38,34,.35)}
@@ -165,6 +180,9 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
   .meter{width:80px}
   .avr{grid-template-columns:1fr}
   .volrow{flex-basis:100%}
+  table.list td.act{white-space:normal}
+  table.list td.act button{margin:2px 0}
+  table.rows th,table.rows td{padding:3px 5px}
 }
 </style>
 </head>
@@ -251,6 +269,26 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
         <option value="45">45 s</option><option value="60">60 s</option><option value="90">1½ min</option>
         <option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option>
       </select></label> <span id="cdSaved"></span></p>
+    <p class="help"><label>Stäng av datorn automatiskt när den varit på i:
+      <select id="maxSel">
+        <option value="0">aldrig</option><option value="2">2 h</option><option value="4">4 h</option><option value="6">6 h</option>
+        <option value="8">8 h</option><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option><option value="72">72 h</option>
+      </select></label> <span id="maxSaved"></span> <span id="maxInfo"></span></p>
+
+    <fieldset id="schedBox">
+      <legend>Schema och timer</legend>
+      <table class="rows list"><thead><tr><th>När</th><th>Vad</th><th>Nästa</th><th></th></tr></thead><tbody id="schedBody"><tr><td colspan="4" class="help">Inget schemalagt.</td></tr></tbody></table>
+      <div class="form">
+        <label>Vad <select id="scAct"><option value="wake">Starta</option><option value="shutdown">Stäng av</option><option value="restart">Starta om</option><option value="sleep">Vila</option></select></label>
+        <label>När <select id="scKind"><option value="in">om …</option><option value="at">en gång, klockan</option><option value="weekly">varje vecka</option></select></label>
+        <span id="scIn"><input type="number" id="scNum" min="1" max="999" value="30"> <select id="scUnit"><option value="1">minuter</option><option value="60">timmar</option></select></span>
+        <span id="scAt" hidden><input type="datetime-local" id="scWhen"></span>
+        <span id="scWeekly" hidden><input type="time" id="scTime" value="23:00"> <span class="days" id="scDays"></span></span>
+        <button id="scAdd" class="default">Lägg till</button>
+        <span class="msg" id="scMsg"></span>
+      </div>
+      <p class="help">Det är ESP32:an som håller koll på tiden, så schemat fungerar även när webbsidan är stängd. Avstängningar visar den vanliga nedräkningen på datorn och kan avbrytas där.</p>
+    </fieldset>
   </section>
 
   <section class="panel wide" aria-labelledby="hAvr" id="avrPanel">
@@ -314,27 +352,39 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     </div>
   </section>
 
-  <section class="panel wide" aria-labelledby="hWx">
-    <h2 class="panel-title" id="hWx"><span id="wxPlace">Väder</span> <small id="wxDate"></small></h2>
-    <div class="wxgrid"><div>
-    <div class="wx">
-      <div class="temp" id="wxTemp">–</div>
-      <div>
-        <div class="wxdesc" id="wxDesc"></div>
-        <div class="pcmeta" id="wxMinMax"></div>
-      </div>
-    </div>
-    <div class="kv" id="wxKv"></div>
-    <div class="moon" id="moonBox"></div>
-    </div>
-    <fieldset>
-      <legend>Elpris <span id="elArea"></span></legend>
-      <div id="elNow" class="msg">–</div>
-      <div class="chart" id="elChart"></div>
-      <div class="help" id="elMinMax"></div>
-    </fieldset>
-    </div>
+  <section class="panel" aria-labelledby="hEl">
+    <h2 class="panel-title" id="hEl">Elpris <span id="elArea"></span> <small id="elDate"></small></h2>
+    <div id="elNow" class="msg">–</div>
+    <div class="chart" id="elChart"></div>
+    <div class="help" id="elMinMax"></div>
   </section>
+
+  <section class="panel" aria-labelledby="hOta">
+    <h2 class="panel-title" id="hOta">Uppdatera ESP32:an <small id="otaRunning"></small></h2>
+    <p class="help" style="margin-top:0">Välj <code>.pio\build\esp32dev\firmware.bin</code> i WoL-mappen. ESP32:an hämtar filen via internet inom en halv minut, installerar och startar om. Fungerar den nya versionen inte går den tillbaka till den förra.</p>
+    <div class="btnrow"><input type="file" id="otaFile" accept=".bin,application/octet-stream"></div>
+    <div class="msg" id="otaFileInfo"></div>
+    <div class="btnrow"><button id="btnOtaSend" class="default" disabled>Skicka till ESP32:an</button><button id="btnOtaCancel">Avbryt beställd uppdatering</button></div>
+    <div class="msg" id="otaMsg"></div>
+    <div class="prog" id="otaProg" hidden><div></div></div>
+    <table class="rows" style="margin-top:8px"><tbody id="otaStatus"></tbody></table>
+  </section>
+
+  <section class="panel wide" aria-labelledby="hNet">
+    <h2 class="panel-title" id="hNet">Nätverk <small id="netCur"></small></h2>
+    <table class="rows list"><thead><tr><th>Wifi</th><th>Datorn (IP · MAC)</th><th></th></tr></thead><tbody id="netBody"><tr><td colspan="3" class="help">Laddar…</td></tr></tbody></table>
+    <form id="netForm" autocomplete="off">
+      <div class="netform">
+        <label><span>Wifi-namn</span><input type="text" id="nfSsid" required maxlength="32" spellcheck="false"></label>
+        <label><span>Lösenord</span><input type="password" id="nfPass" maxlength="64"></label>
+        <label><span>Datorns IP (kan vara tom)</span><input type="text" id="nfIp" maxlength="15" placeholder="lärs in automatiskt" spellcheck="false"></label>
+        <label><span>Datorns MAC</span><input type="text" id="nfMac" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" spellcheck="false"></label>
+      </div>
+      <div class="btnrow"><button type="submit" class="default" id="nfSave">Lägg till</button><button type="button" id="nfCancel" hidden>Avbryt</button><label><input type="checkbox" id="nfShow"> Visa lösenord</label><span class="msg" id="nfMsg"></span></div>
+    </form>
+    <p class="help">ESP32:an ansluter till det starkaste kända nätet den ser och lär sig datorns IP och MAC från agenten på datorn. Gamla nät ligger kvar, så det räcker att koppla in den igen när du flyttar tillbaka. Ser den inget känt nät startar den ett eget wifi, <b>Olles dator</b> (lösenord <code>ollesdator</code>). Anslut mobilen till det och välj det nya nätet på sidan som öppnas (annars 192.168.4.1).</p>
+  </section>
+
 
   <section class="panel wide" aria-labelledby="hStats">
     <h2 class="panel-title" id="hStats">Statistik <small id="statRange"></small></h2>
@@ -354,7 +404,10 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
   </section>
 
   <section class="panel wide" aria-labelledby="hLog">
-    <h2 class="panel-title" id="hLog">Händelser <small>de senaste 60 dagarna</small></h2>
+    <h2 class="panel-title" id="hLog">Händelser <small>det senaste året</small></h2>
+    <div class="btnrow" style="margin:0 0 8px">Exportera som CSV (öppnas i Excel):
+      <button id="csvLog">Alla händelser</button><button id="csvDays">Tid, energi och kostnad per dag</button><button id="csvSessions">Varje gång datorn var på</button><button id="csvChip">Chiptemperatur</button>
+      <span class="msg" id="csvMsg"></span></div>
     <div class="logwrap"><table class="rows log"><thead><tr><th>Tid</th><th>Händelse</th></tr></thead><tbody id="logBody"><tr><td colspan="2" class="help">Laddar…</td></tr></tbody></table></div>
   </section>
 </main>
@@ -378,7 +431,7 @@ import { getDatabase, ref, onValue, set, update, query, orderByChild, limitToLas
 const $ = id => document.getElementById(id);
 const ROOT = 'ollesdator';
 const ONLINE_MS = 75000;           // ESP32 skickar status var 30:e sekund
-const LOG_KEEP_DAYS = 60;
+const LOG_KEEP_DAYS = 400;
 
 const configMissing = !firebaseConfig.apiKey || firebaseConfig.apiKey === 'AIza...' || firebaseConfig.databaseURL.includes('DITT-PROJEKT');
 
@@ -428,26 +481,6 @@ function setBanner(text, bad) {
   b.hidden = false; b.className = 'banner' + (bad ? ' bad' : ''); b.innerHTML = text;
 }
 
-/* ---------- Månen (samma uträkning som på ESP32:an) ---------- */
-const SYN = 29.530588853;
-function moon(ms) {
-  let age = ((ms / 1000 - 947182440) / 86400) % SYN; if (age < 0) age += SYN;
-  const illum = (1 - Math.cos(2 * Math.PI * age / SYN)) / 2;
-  const names = ['Nymåne', 'Ny skära', 'Första kvarteret', 'Tilltagande', 'Fullmåne', 'Avtagande', 'Sista kvarteret', 'Gammal skära'];
-  const name = names[Math.floor(age / SYN * 8 + 0.5) % 8];
-  const toFull = ((SYN / 2 - age) % SYN + SYN) % SYN, toNew = SYN - age;
-  return { age, illum, name, toFull, toNew };
-}
-function moonSvg(age) {
-  const r = 15, k = Math.cos(2 * Math.PI * age / SYN), wax = age < SYN / 2;
-  let lit = '';
-  for (let y = -r; y <= r; y += 0.5) {
-    const w = Math.sqrt(r * r - y * y), t = w * k;
-    const x0 = wax ? t : -w, x1 = wax ? w : -t;
-    if (x1 > x0) lit += `M${17 + x0} ${17 + y}H${17 + x1}`;
-  }
-  return `<svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="${r}" fill="#2b2a27"/><path d="${lit}" stroke="#f4f1e6" stroke-width="0.6"/><circle cx="17" cy="17" r="${r}" fill="none" stroke="#1d1c1a" stroke-width="1"/></svg>`;
-}
 
 /* ---------- Chiptemperatur ---------- */
 // ESP32:an sparar ett medelvärde per fem minuter i /chipTemp: { slot, step, v: [tiondels °C, null = saknas] }
@@ -519,7 +552,7 @@ function renderStatus() {
 
   if (!s) {
     lamp($('espLamp'), 'bad'); $('espTxt').textContent = 'Har aldrig hörts av';
-    $('pcMeta').textContent = 'ESP32:an har inte skickat någon status än. Kolla att den är igång och inloggad (se skärmen).';
+    $('pcMeta').textContent = 'ESP32:an har inte skickat någon status än. Kolla att den är igång (lampan på kortet blinkar två gånger var 3:e sekund när den saknar wifi).';
     $('btnStart').disabled = true;
     $('topStatus').textContent = 'Ingen status från ESP32:an';
     return;
@@ -544,7 +577,7 @@ function renderStatus() {
   renderChip();
   const hk = s.homekit || {};
   lamp($('hkLamp'), hk.enabled ? (hk.paired ? 'ok' : 'wait') : '');
-  $('hkTxt').textContent = !hk.enabled ? 'Avstängt' : hk.paired ? 'Parkopplad – Siri och Hem-appen fungerar' : 'Inte parkopplad än (se ESP32:ans skärm för koden)';
+  $('hkTxt').textContent = !hk.enabled ? 'Avstängt' : hk.paired ? 'Parkopplad – Siri och Hem-appen fungerar' : 'Inte parkopplad än (koden är HOMEKIT_CODE i secrets.h)';
   const bl = s.lamp || {};
   $('bulbRow').hidden = !bl.configured;
   if (bl.configured) {
@@ -572,7 +605,9 @@ function renderStatus() {
     if (on && pc.powerW) meta.push(`drar ${pc.powerFromAgent ? '≈' : 'uppskattat'} <b>${pc.powerW} W</b>`);
     if (pc.whToday) meta.push(`idag ${kwh(pc.whToday)} ≈ <b>${kr(pc.costTodayOre || 0)}</b>`);
   } else meta.push('ESP32:an kollar datorn…');
-  if (pc.macOk === false) meta.push(`<br><span class="msg bad">Fel MAC-adress: datorn på ${esc(pc.ip)} har <b>${esc(pc.macSeen)}</b>, men PC_MAC i secrets.h är <b>${esc(pc.mac)}</b>. Wake-on-LAN skickas då till fel nätverkskort.</span>`);
+  if (on && pc.maxOffAt && pc.maxOnH) meta.push(`stängs av automatiskt <b>${when(pc.maxOffAt)}</b> (maxtid ${pc.maxOnH} h)`);
+  if (pc.macOk === false) meta.push(`<br><span class="msg bad">Fel MAC-adress: datorn på ${esc(pc.ip)} har <b>${esc(pc.macSeen)}</b>, men den sparade MAC-adressen för det här nätet är <b>${esc(pc.mac)}</b>. Ändra den under Nätverk (eller starta agenten på datorn, så lär sig ESP32:an rätt adress).</span>`);
+  renderMax();
   $('pcMeta').innerHTML = meta.join(' · ');
 
   const busy = isWakeActive();
@@ -583,36 +618,16 @@ function renderStatus() {
 
   const w = s.wakes || {};
   $('wakeStats').textContent = w.count
-    ? `Startad ${w.count} ${w.count === 1 ? 'gång' : 'gånger'}. Senast ${when(w.lastAt)} ${w.lastBy === 'knapp' ? 'med BOOT-knappen' : w.lastBy === 'siri' ? 'via Siri' : w.lastBy === 'klocka' ? 'från klockan' : 'från webben'}${w.lastResult === 'timeout' ? ' – svarade inte' : ''}.`
+    ? `Startad ${w.count} ${w.count === 1 ? 'gång' : 'gånger'}. Senast ${when(w.lastAt)} ${byText(w.lastBy)}${w.lastResult === 'timeout' ? ' – svarade inte' : ''}.`
     : 'Datorn har inte startats härifrån än. Du kan också hålla in BOOT-knappen på ESP32:an i 3 sekunder.';
 
   $('topStatus').textContent = online ? `ESP32 online · datorn ${on ? 'på' : 'av'}` : 'ESP32 offline';
 }
 
-function renderWx() {
-  const wx = status?.wx || {}, el = status?.el || {};
+function renderEl() {
+  const el = status?.el || {};
   const d = new Date();
-  $('wxDate').textContent = `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
-  if (wx.ok) {
-    $('wxPlace').textContent = wx.place || 'Väder';
-    $('wxTemp').textContent = `${dec(wx.temp)}°`;
-    $('wxDesc').textContent = `${wx.desc || ''}, känns som ${dec(wx.feels, 0)}°`;
-    $('wxMinMax').textContent = `Idag ${dec(wx.tmin, 0)}° till ${dec(wx.tmax, 0)}°`;
-    const trend = wx.trend >= 0.8 ? 'stiger' : wx.trend <= -0.8 ? 'sjunker' : 'stabilt';
-    const [sh, sm] = (wx.sunrise || '0:0').split(':').map(Number), [eh, em] = (wx.sunset || '0:0').split(':').map(Number);
-    const len = Math.max(0, eh * 60 + em - sh * 60 - sm);
-    $('wxKv').innerHTML = [
-      ['Vind', `${dec(wx.wind)} m/s ${esc(wx.windDir)}`],
-      ['Luftfuktighet', `${wx.hum} %`],
-      ['Lufttryck', `${Math.round(wx.pressure)} hPa, ${trend} (${wx.trend > 0 ? '+' : ''}${dec(wx.trend)}/3 h)`],
-      ['Sol', `${esc(wx.sunrise)}–${esc(wx.sunset)} (${Math.floor(len / 60)} h ${len % 60} min)`],
-    ].map(([k, v]) => `<div><span>${k}</span><br>${v}</div>`).join('');
-  } else {
-    $('wxTemp').textContent = '–'; $('wxDesc').textContent = 'Inget väder än'; $('wxMinMax').textContent = ''; $('wxKv').innerHTML = '';
-  }
-  const m = moon(Date.now());
-  $('moonBox').innerHTML = `${moonSvg(m.age)}<div><b>${m.name}</b>, ${Math.round(m.illum * 100)} % belyst<br><span class="help" style="margin:0">${m.toFull < 0.5 || m.toFull > SYN - 0.5 ? 'Fullmåne idag' : 'Fullmåne om ' + Math.round(m.toFull) + ' dagar'} · nymåne om ${Math.round(m.toNew)} dagar</span></div>`;
-
+  $('elDate').textContent = `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
   $('elArea').textContent = el.area || '';
   if (el.ok && Array.isArray(el.h)) {
     const h = el.h, cur = new Date().getHours();
@@ -825,7 +840,7 @@ function renderPcCmd() {
   msg.className = 'msg';
   const bar = prog.firstElementChild;
   const by = { datorn: 'vid datorn', knappen: 'med knappen på ESP32:an', siri: 'från Hem-appen', klockan: 'från klockan', timeout: 'eftersom datorn inte svarade' }[c.cancelledBy] || 'från webben';
-  const from = { siri: ' (begärt från Hem-appen)', knapp: ' (begärt med knappen på ESP32:an)', klocka: ' (begärt från klockan)' }[c.by] || '';
+  const from = { siri: ' (begärt från Hem-appen)', knapp: ' (begärt med knappen på ESP32:an)', klocka: ' (begärt från klockan)', schema: ' (enligt schemat)', maxtid: ' (maxtiden nådd)' }[c.by] || '';
   switch (c.state) {
     case 'pending':
       prog.classList.add('indet');
@@ -922,6 +937,285 @@ $('btnCmdCancel').addEventListener('click', async () => {
   } catch (err) { setBanner('Kunde inte avbryta: ' + esc(err.message), true); }
 });
 
+/* ---------- Maxtid ---------- */
+let maxOnH = 24;
+function renderMax() {
+  const sel = $('maxSel');
+  if (document.activeElement !== sel) {
+    if (![...sel.options].some(o => Number(o.value) === maxOnH)) sel.add(new Option(maxOnH + ' h', maxOnH));
+    sel.value = String(maxOnH);
+  }
+  const pc = status?.pc || {};
+  $('maxInfo').textContent = maxOnH && pc.on && pc.maxOffAt ? `Nu: ${when(pc.maxOffAt)}.` : '';
+}
+$('maxSel').addEventListener('change', async e => {
+  try {
+    await set(ref(db, `${ROOT}/settings/maxOnH`), Number(e.target.value));
+    $('maxSaved').textContent = 'Sparat.';
+    setTimeout(() => { $('maxSaved').textContent = ''; }, 2000);
+  } catch (err) { setBanner('Kunde inte spara: ' + esc(err.message), true); }
+});
+
+/* ---------- Schema och timer (/schedule, körs av ESP32:an) ---------- */
+let schedule = {};
+const SACT = { wake: 'Starta', shutdown: 'Stäng av', restart: 'Starta om', sleep: 'Vila' };
+const DAYORD = [1, 2, 3, 4, 5, 6, 0];
+$('scDays').innerHTML = DAYORD.map(d => `<label><input type="checkbox" value="${d}"${d >= 1 && d <= 5 ? ' checked' : ''}>${WD[d]}</label>`).join('');
+function isoLocal(ms) { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+$('scWhen').value = isoLocal(Date.now() + 3600e3);
+function scKindUi() { const k = $('scKind').value; $('scIn').hidden = k !== 'in'; $('scAt').hidden = k !== 'at'; $('scWeekly').hidden = k !== 'weekly'; }
+$('scKind').addEventListener('change', scKindUi);
+function daysText(days) {
+  const set_ = new Set(days || []);
+  if (set_.size === 7) return 'varje dag';
+  if (set_.size === 5 && [1, 2, 3, 4, 5].every(d => set_.has(d))) return 'vardagar';
+  if (set_.size === 2 && set_.has(0) && set_.has(6)) return 'helger';
+  return DAYORD.filter(d => set_.has(d)).map(d => WD[d]).join(', ');
+}
+function nextRun(it) {
+  if (it.kind !== 'weekly') return it.done ? null : it.at;
+  const [h, m] = String(it.time || '').split(':').map(Number);
+  if (!(it.days || []).length || isNaN(h)) return null;
+  const d = new Date(); d.setSeconds(0, 0);
+  for (let i = 0; i < 8; i++) {
+    const c = new Date(d); c.setDate(d.getDate() + i); c.setHours(h, m, 0, 0);
+    if (c.getTime() > Date.now() && it.days.includes(c.getDay())) return c.getTime();
+  }
+  return null;
+}
+const RES = { started: 'kördes', sent: 'kördes', already_on: 'datorn var redan på', already_off: 'datorn var redan av', busy: 'annan nedräkning pågick', missed: 'missades (ESP32:an offline)' };
+function renderSchedule() {
+  const items = Object.entries(schedule || {}).map(([id, v]) => ({ id, ...v })).filter(x => x.action);
+  items.sort((a, b) => (nextRun(a) || 9e15) - (nextRun(b) || 9e15));
+  $('schedBody').innerHTML = items.length ? items.map(it => {
+    const nr = nextRun(it), off = it.enabled === false;
+    const whenTxt = it.kind === 'weekly' ? `${daysText(it.days)} ${esc(it.time)}` : `${when(it.at)}`;
+    const last = it.lastRun ? `Senast ${when(it.lastRun)}: ${RES[it.lastResult] || esc(it.lastResult || '')}` : '';
+    const next = off ? 'avstängt' : nr ? when(nr) : (last || 'klar');
+    return `<tr class="${off || (!nr && it.kind !== 'weekly') ? 'off' : ''}"><td>${whenTxt}</td><td>${SACT[it.action] || esc(it.action)}</td><td>${next}${nr && last ? `<br><span class="help">${last}</span>` : ''}</td>
+      <td class="act">${it.kind === 'weekly' ? `<button data-tog="${esc(it.id)}">${off ? 'Slå på' : 'Pausa'}</button> ` : ''}<button data-del="${esc(it.id)}">Ta bort</button></td></tr>`;
+  }).join('') : '<tr><td colspan="4" class="help">Inget schemalagt.</td></tr>';
+}
+$('schedBody').addEventListener('click', async e => {
+  const del = e.target.dataset.del, tog = e.target.dataset.tog;
+  try {
+    if (del) await remove(ref(db, `${ROOT}/schedule/${del}`));
+    if (tog) await update(ref(db, `${ROOT}/schedule/${tog}`), { enabled: schedule[tog]?.enabled === false });
+  } catch (err) { setBanner('Kunde inte ändra schemat: ' + esc(err.message), true); }
+});
+$('scAdd').addEventListener('click', async () => {
+  const kind = $('scKind').value, action = $('scAct').value;
+  let item;
+  if (kind === 'in') {
+    const min = Number($('scNum').value) * Number($('scUnit').value);
+    if (!(min > 0)) return msgEl($('scMsg'), 'bad', 'Skriv hur länge.');
+    item = { action, kind: 'once', at: Math.round(nowServer() + min * 60e3) };
+  } else if (kind === 'at') {
+    const t = new Date($('scWhen').value).getTime();
+    if (!(t > Date.now())) return msgEl($('scMsg'), 'bad', 'Välj en tid som inte har varit.');
+    item = { action, kind: 'once', at: t };
+  } else {
+    const days = [...$('scDays').querySelectorAll('input:checked')].map(c => Number(c.value));
+    if (!days.length || !$('scTime').value) return msgEl($('scMsg'), 'bad', 'Välj dagar och tid.');
+    item = { action, kind: 'weekly', time: $('scTime').value, days };
+  }
+  item.enabled = true;
+  item.created = serverTimestamp();
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try {
+    await set(ref(db, `${ROOT}/schedule/${id}`), item);
+    msgEl($('scMsg'), 'ok', item.kind === 'once' ? `${SACT[action]} ${when(item.at)}.` : 'Sparat.');
+  } catch (err) { msgEl($('scMsg'), 'bad', 'Kunde inte spara: ' + esc(err.message)); }
+});
+function msgEl(el, cls, html) { el.className = 'msg' + (cls ? ' ' + cls : ''); el.innerHTML = html; if (cls === 'ok') setTimeout(() => { if (el.innerHTML === html) el.innerHTML = ''; }, 5000); }
+
+/* ---------- Nätverk (/config, synkas med ESP32:an) ---------- */
+let netcfg = null, netEdit = -1;
+const validMac = m => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m);
+const validIp = s => /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split('.').every(n => Number(n) <= 255);
+function renderNet() {
+  const list = netcfg?.networks || [], cur = status?.net?.ssid, pref = netcfg?.prefer || '';
+  $('netCur').textContent = cur ? `ansluten till ${cur}` : '';
+  $('netBody').innerHTML = list.length ? list.map((n, i) => `<tr><td>${n.ssid === cur ? '<span class="lamp ok"></span> ' : ''}<b>${esc(n.ssid)}</b>${n.ssid === pref ? ' <span class="help">(föredras)</span>' : ''}</td>
+    <td>${esc(n.ip) || '<span class="help">IP lärs in</span>'}<br><span class="help">${esc(n.mac) || 'MAC som förra'}</span></td>
+    <td class="act">${n.ssid !== cur ? `<button data-pref="${i}" title="Byt till det här nätet om ESP32:an ser det">Byt hit</button> ` : ''}<button data-edit="${i}">Ändra</button> <button data-ndel="${i}"${list.length < 2 ? ' disabled' : ''}>Ta bort</button></td></tr>`).join('')
+    : '<tr><td colspan="3" class="help">Ingen lista än – ESP32:an skickar den när den startat med den nya programvaran.</td></tr>';
+}
+function netForm(i) {
+  netEdit = i;
+  const n = i >= 0 ? netcfg.networks[i] : { ssid: '', pass: '', ip: '', mac: (netcfg?.networks || []).find(x => x.mac)?.mac || '' };
+  $('nfSsid').value = n.ssid || ''; $('nfPass').value = n.pass || ''; $('nfIp').value = n.ip || ''; $('nfMac').value = n.mac || '';
+  $('nfSave').textContent = i >= 0 ? 'Spara' : 'Lägg till';
+  $('nfCancel').hidden = i < 0;
+}
+async function saveNet(list, prefer, switchNow) {
+  const v = { networks: list, rev: 'web' + Date.now().toString(36), updatedAt: serverTimestamp() };
+  if (prefer !== undefined) v.prefer = prefer;
+  if (switchNow) v.switchAt = 'w' + Date.now().toString(36);
+  await update(ref(db, `${ROOT}/config`), v);
+}
+$('netBody').addEventListener('click', async e => {
+  const t = e.target, list = (netcfg?.networks || []).slice();
+  try {
+    if (t.dataset.edit) netForm(Number(t.dataset.edit));
+    if (t.dataset.ndel) {
+      const n = list[Number(t.dataset.ndel)];
+      if (n.ssid === status?.net?.ssid && !confirm(`ESP32:an är ansluten till ${n.ssid} just nu. Ta bort ändå? (Den använder nätet tills den startar om.)`)) return;
+      list.splice(Number(t.dataset.ndel), 1);
+      await saveNet(list);
+    }
+    if (t.dataset.pref) {
+      const n = list[Number(t.dataset.pref)];
+      if (!confirm(`Byta ESP32:ans wifi till ${n.ssid}? Ser den inte det nätet ansluter den till det starkaste kända igen.`)) return;
+      await saveNet(list, n.ssid, true);
+      msgEl($('nfMsg'), 'ok', `Byter till ${esc(n.ssid)}…`);
+    }
+  } catch (err) { msgEl($('nfMsg'), 'bad', 'Kunde inte spara: ' + esc(err.message)); }
+});
+$('nfCancel').addEventListener('click', () => netForm(-1));
+$('nfShow').addEventListener('change', e => { $('nfPass').type = e.target.checked ? 'text' : 'password'; });
+$('netForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const n = { ssid: $('nfSsid').value.trim(), pass: $('nfPass').value, ip: $('nfIp').value.trim(), mac: $('nfMac').value.trim().toUpperCase().replace(/-/g, ':') };
+  if (n.ip && !validIp(n.ip)) return msgEl($('nfMsg'), 'bad', 'IP-adressen ser fel ut (t.ex. 192.168.0.10).');
+  if (n.mac && !validMac(n.mac)) return msgEl($('nfMsg'), 'bad', 'MAC-adressen ser fel ut (t.ex. 7C:F6:66:A6:E5:78).');
+  if (n.pass && n.pass.length < 8) return msgEl($('nfMsg'), 'bad', 'Wifi-lösenord är minst 8 tecken (lämna tomt för öppet nät).');
+  const list = (netcfg?.networks || []).slice();
+  const dup = list.findIndex((x, i) => x.ssid === n.ssid && i !== netEdit);
+  if (dup >= 0) list.splice(dup, 1);
+  if (netEdit >= 0) list[netEdit > dup && dup >= 0 ? netEdit - 1 : netEdit] = n;
+  else { if (list.length >= 8) list.pop(); list.push(n); }
+  try { await saveNet(list); msgEl($('nfMsg'), 'ok', 'Sparat. ESP32:an får listan inom en halv minut.'); netForm(-1); }
+  catch (err) { msgEl($('nfMsg'), 'bad', 'Kunde inte spara: ' + esc(err.message)); }
+});
+
+/* ---------- Uppdatera ESP32:an via internet (samma upplägg som jordkällarens sensor) ---------- */
+let otaFil = null, otaInfo = null, otaSt = null;
+function versionJmf(a, b) {
+  const x = String(a || '').split('.'), y = String(b || '').split('.');
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const p = parseInt(x[i] || '0', 10), q = parseInt(y[i] || '0', 10);
+    if (p !== q) return p > q ? 1 : -1;
+  }
+  return 0;
+}
+const DEL = 16384;
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+$('otaFile').addEventListener('change', async () => {
+  otaFil = null; $('btnOtaSend').disabled = true;
+  const f = $('otaFile').files[0]; if (!f) return msgEl($('otaFileInfo'), '', '');
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const m = new TextDecoder('latin1').decode(bytes).match(/ODFW:([^:]{1,16}):ODFW/);
+  if (bytes[0] !== 0xE9) return msgEl($('otaFileInfo'), 'bad', 'Ingen ESP32-programfil.');
+  if (!m) return msgEl($('otaFileInfo'), 'bad', 'Saknar versionsmärke – fel projekt, eller en version äldre än 2.0 (den måste laddas upp med USB).');
+  if (bytes.length > 0x1E0000) return msgEl($('otaFileInfo'), 'bad', 'För stor (max 1,9 MB).');
+  otaFil = { bytes, version: m[1], storlek: bytes.length };
+  const fw = status?.esp?.fw, j = fw ? versionJmf(m[1], fw) : 1;
+  msgEl($('otaFileInfo'), j > 0 ? 'ok' : '', `Version ${esc(m[1])}, ${dec(bytes.length / 1048576, 2)} MB${j === 0 ? ' (samma som ESP32:an kör, installeras ändå)' : j < 0 ? ` (äldre än ${esc(fw)}, installeras ändå)` : ''}`);
+  $('btnOtaSend').disabled = false;
+});
+$('btnOtaSend').addEventListener('click', async () => {
+  if (!otaFil) return;
+  const fw = status?.esp?.fw, tvinga = fw ? versionJmf(otaFil.version, fw) <= 0 : false;
+  $('btnOtaSend').disabled = true; $('otaProg').hidden = false;
+  const bar = $('otaProg').firstElementChild;
+  try {
+    msgEl($('otaMsg'), '', 'Räknar kontrollsumma…');
+    const sum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', otaFil.bytes))).map(b => b.toString(16).padStart(2, '0')).join('');
+    const delar = Math.ceil(otaFil.storlek / DEL);
+    await update(ref(db, `${ROOT}/ota`), { info: null, delar: null });
+    for (let i = 0; i < delar; i += 8) {
+      const obj = {};
+      for (let k = i; k < Math.min(delar, i + 8); k++) obj[k] = b64(otaFil.bytes.subarray(k * DEL, Math.min(otaFil.storlek, (k + 1) * DEL)));
+      await update(ref(db, `${ROOT}/ota/delar`), obj);
+      bar.style.width = `${Math.round(Math.min(delar, i + 8) / delar * 100)}%`;
+      msgEl($('otaMsg'), '', `Laddar upp ${Math.min(delar, i + 8)} av ${delar} delar…`);
+    }
+    const info = { version: otaFil.version, sha256: sum, storlek: otaFil.storlek, delar, at: Date.now(), av: 'webben', ...(tvinga ? { tvinga: true } : {}) };
+    await set(ref(db, `${ROOT}/ota/info`), info);
+    await set(ref(db, `${ROOT}/ota/status`), { status: 'beställd', version: otaFil.version, at: serverTimestamp() });
+    msgEl($('otaMsg'), 'ok', 'Uppladdat. ESP32:an hämtar den inom en halv minut.');
+  } catch (e) { msgEl($('otaMsg'), 'bad', `Kunde inte ladda upp (${esc(e.code || e.message)}).`); }
+  $('btnOtaSend').disabled = false;
+});
+$('btnOtaCancel').addEventListener('click', async () => {
+  try { await update(ref(db, `${ROOT}/ota`), { info: null, delar: null, status: { status: 'avbruten', at: serverTimestamp() } }); msgEl($('otaMsg'), 'ok', 'Avbruten.'); }
+  catch (e) { msgEl($('otaMsg'), 'bad', `Kunde inte avbryta (${esc(e.code || e.message)}).`); }
+});
+function renderOta() {
+  const fw = status?.esp?.fw;
+  $('otaRunning').textContent = fw ? `kör version ${fw}` : '';
+  const s = otaSt, b = otaInfo, r = [];
+  if (b) r.push(['Beställd', `version ${esc(b.version)}${b.tvinga ? ' (tvingad)' : ''}, ${dec(b.storlek / 1048576, 2)} MB, ${b.delar} delar, ${when(b.at)}`]);
+  if (s?.status) r.push(['Status', `${esc(s.status)}${s.procent != null && s.status === 'laddar ner' ? ` ${s.procent} %` : ''}${s.version ? ` · version ${esc(s.version)}` : ''}${s.at ? ` · ${when(s.at)}` : ''}`]);
+  if (s?.fel) r.push(['Fel', `<span class="msg bad">${esc(s.fel)}</span>`]);
+  if (b && fw === b.version && s?.status === 'klar') r.push(['Resultat', `<span class="msg ok">ESP32:an kör nu version ${esc(b.version)}.</span>`]);
+  $('otaStatus').innerHTML = r.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('') || '<tr><td class="help">Ingen uppdatering beställd.</td></tr>';
+}
+
+/* ---------- Export till CSV ---------- */
+// Semikolon och decimalkomma, så att svenska Excel öppnar filen rätt. Tider i lokal tid.
+const csvNum = (v, n = 2) => v == null || v === '' || isNaN(v) ? '' : Number(v).toFixed(n).replace('.', ',');
+const csvTime = ms => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+function csvCell(v) { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+function downloadCsv(name, header, rows) {
+  const txt = '\ufeff' + [header, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const today = () => dkey(new Date());
+const plain = html => String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const FEL = l => (l.type === 'wake' && !['ok', 'already_on', 'cancelled'].includes(l.result)) || (l.type === 'ota' && /^(fel|tillbaka)$/.test(l.result)) || l.type === 'schedule'
+  || (l.type === 'esp_start' && /krasch|vakthund|spänning/.test(l.result || ''));
+async function allLog() {
+  const snap = await get(query(ref(db, `${ROOT}/log`), orderByChild('at')));
+  const arr = []; snap.forEach(ch => { const v = ch.val(); if (v && v.at) arr.push(v); });
+  return arr.sort((a, b) => a.at - b.at);
+}
+$('csvLog').addEventListener('click', async () => {
+  msgEl($('csvMsg'), '', 'Hämtar…');
+  try {
+    const items = await allLog();
+    downloadCsv(`olles-dator-handelser-${today()}.csv`, ['Tid', 'Händelse', 'Typ', 'Vem', 'Åtgärd', 'Resultat', 'Sekunder', 'Fel'],
+      items.map(l => [csvTime(l.at), plain(logText(l)), l.type, l.by || '', l.action || '', l.result || '', l.secs ?? '', FEL(l) ? 'ja' : '']));
+    msgEl($('csvMsg'), 'ok', `${items.length} händelser.`);
+  } catch (e) { msgEl($('csvMsg'), 'bad', 'Kunde inte hämta: ' + esc(e.message)); }
+});
+$('csvDays').addEventListener('click', () => {
+  const est = logEstimates(), tk = today();
+  const keys = [...new Set([...Object.keys(statsDays), ...Object.keys(est)])].sort();
+  downloadCsv(`olles-dator-per-dag-${tk}.csv`, ['Datum', 'Veckodag', 'Tid på (h)', 'Tid på (s)', 'Energi (kWh)', 'Kostnad (kr)', 'Snittpris (öre/kWh)', 'Starter', 'Väckningar', 'Längsta pass (h)', 'Först på', 'Sist av', 'Källa'],
+    keys.map(k => {
+      const r = dayRec(k, est, tk), raw = statsDays[k] || {};
+      return [k, WD[new Date(k + 'T12:00').getDay()], csvNum(r.onS / 3600, 3), Math.round(r.onS), csvNum(r.wh / 1000, 3), csvNum(r.cost / 100, 2),
+        r.wh ? csvNum(r.cost / (r.wh / 1000), 1) : '', r.starts, r.wakes, csvNum(r.longestS / 3600, 2), csvTime(r.firstOn), csvTime(raw.lastOff),
+        raw.onS != null ? 'ESP32' : 'uppskattad från händelser'];
+    }));
+});
+$('csvSessions').addEventListener('click', async () => {
+  msgEl($('csvMsg'), '', 'Hämtar…');
+  try {
+    const items = await allLog(), rows = [];
+    let on = null;
+    for (const l of items) {
+      const isOn = l.type === 'pc_on' || (l.type === 'wake' && l.result === 'ok');
+      if (isOn && !on) on = l;
+      if (l.type === 'pc_off' && on) { rows.push([csvTime(on.at), csvTime(l.at), csvNum((l.at - on.at) / 3600e3, 3), Math.round((l.at - on.at) / 1000), on.type === 'wake' ? byText(on.by) : '']); on = null; }
+    }
+    if (on) rows.push([csvTime(on.at), status?.pc?.on ? 'pågår' : '', csvNum((nowServer() - on.at) / 3600e3, 3), Math.round((nowServer() - on.at) / 1000), on.type === 'wake' ? byText(on.by) : '']);
+    downloadCsv(`olles-dator-pass-${today()}.csv`, ['På', 'Av', 'Timmar', 'Sekunder', 'Startad'], rows);
+    msgEl($('csvMsg'), 'ok', `${rows.length} pass.`);
+  } catch (e) { msgEl($('csvMsg'), 'bad', 'Kunde inte hämta: ' + esc(e.message)); }
+});
+$('csvChip').addEventListener('click', () => {
+  const h = chipHist, rows = [];
+  if (h && Array.isArray(h.v)) h.v.forEach((v, i) => { if (v != null) rows.push([csvTime((h.slot - (h.v.length - 1 - i)) * h.step * 1000), csvNum(v / 10, 1)]); });
+  downloadCsv(`olles-dator-chiptemp-${today()}.csv`, ['Tid (5 min-period)', 'Chiptemperatur (°C)'], rows);
+});
+
 /* ---------- Förstärkaren (Denon) ---------- */
 let avrDragging = false, avrSentAt = 0;
 function renderAvr() {
@@ -967,10 +1261,13 @@ $('avrVol').addEventListener('input', () => { avrDragging = true; renderAvr(); }
 $('avrVol').addEventListener('change', e => { avrDragging = false; sendAvr('vol', Number(e.target.value)); });
 
 /* ---------- Logg ---------- */
+function byText(by) {
+  return { knapp: 'med BOOT-knappen', siri: 'via Siri', klocka: 'från klockan', schema: 'enligt schemat', maxtid: 'efter maxtiden' }[by] || 'från webben';
+}
 function logText(l) {
   switch (l.type) {
     case 'wake': {
-      const who = l.by === 'knapp' ? 'med BOOT-knappen' : l.by === 'siri' ? 'via Siri' : l.by === 'klocka' ? 'från klockan' : 'från webben';
+      const who = byText(l.by);
       if (l.result === 'ok') return `Datorn startades ${who} – igång efter ${l.secs} s`;
       if (l.result === 'already_on') return `Start ${who} – datorn var redan på`;
       if (l.result === 'no_wifi') return `Start ${who} – ESP32:an saknade WiFi`;
@@ -978,7 +1275,7 @@ function logText(l) {
       return `Start ${who} – datorn svarade inte`;
     }
     case 'pc_cmd': {
-      const a = ACT[l.action] || { noun: esc(l.action) }, who = l.by === 'siri' ? 'via Siri' : l.by === 'knapp' ? 'med knappen' : l.by === 'klocka' ? 'från klockan' : 'från webben';
+      const a = ACT[l.action] || { noun: esc(l.action) }, who = byText(l.by);
       if (l.result === 'executing' || l.result === 'done') return l.action === 'shutdown' ? `Datorn stängdes av ${who}` : l.action === 'restart' ? `Datorn startades om ${who}` : l.action === 'sleep' ? `Datorn försattes i vila ${who}` : `Datorn låstes ${who}`;
       if (l.result === 'cancelled_pc') return `${a.noun} ${who} – avbröts vid datorn`;
       if (l.result === 'cancelled_web') return `${a.noun} ${who} – avbröts från webben`;
@@ -990,6 +1287,11 @@ function logText(l) {
     case 'pc_on': return 'Datorn slogs på';
     case 'pc_off': return 'Datorn stängdes av';
     case 'esp_start': return `ESP32:an startade (${esc(l.result || 'okänd orsak')})`;
+    case 'net': return `ESP32:an anslöt till wifi <b>${esc(l.result)}</b>`;
+    case 'pc_addr': return `ESP32:an lärde sig datorns nya IP-adress ${esc(l.result)}`;
+    case 'maxtime': return `Datorn hade varit på i ${esc(l.result)} h – avstängning skickad`;
+    case 'schedule': { const [a, r] = String(l.result || '').split(':'); return `Schemat: ${esc((ACT[a] || { noun: a === 'wake' ? 'Start' : a }).noun)} kördes inte – ${{ already_on: 'datorn var redan på', already_off: 'datorn var redan av', busy: 'en annan nedräkning pågick', missed: 'ESP32:an var offline' }[r] || esc(r)}`; }
+    case 'ota': return /^installerad/.test(l.result) ? `Ny programvara ${esc(String(l.result).replace(/^\S+ /, ''))} installerad via internet` : /^fungerar/.test(l.result) ? `Programvaran ${esc(String(l.result).replace(/^\S+ /, ''))} startade och fungerar` : l.result === 'tillbaka' ? 'Den nya programvaran fungerade inte – ESP32:an gick tillbaka till den förra' : 'Uppdateringen via internet misslyckades';
     default: return esc(l.type);
   }
 }
@@ -1212,13 +1514,18 @@ function showMain(user) {
   setBanner('');
   const denied = err => setBanner(`Databasen nekade läsning (${esc(err.code || err.message)}). Kolla att reglerna i Firebase är inklistrade och att e-posten i reglerna är <b>${esc(user.email)}</b>.`, true);
   unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), s => { serverOffset = s.val() || 0; }));
-  unsubs.push(onValue(ref(db, `${ROOT}/status`), s => { status = s.val(); renderStatus(); renderWx(); renderAvr(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/status`), s => { status = s.val(); renderStatus(); renderEl(); renderAvr(); renderNet(); renderOta(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/command`), s => { command = s.val(); renderCommand(); renderStatus(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/chipTemp`), s => { chipHist = s.val(); renderChip(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcinfo`), s => { pcinfo = s.val(); renderPcInfo(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/stats/days`), s => { statsDays = s.val() || {}; renderStats(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcCommand`), s => { pcCmd = s.val(); renderPcCmd(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/settings/countdownS`), s => renderSettings(s.val()), denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/settings/maxOnH`), s => { const v = s.val(); maxOnH = v == null ? 24 : Number(v); renderMax(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/schedule`), s => { schedule = s.val() || {}; renderSchedule(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/config`), s => { netcfg = s.val(); renderNet(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/ota/info`), s => { otaInfo = s.val(); renderOta(); }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/ota/status`), s => { otaSt = s.val(); renderOta(); }, denied));
   unsubs.push(onValue(query(ref(db, `${ROOT}/log`), orderByChild('at'), limitToLast(400)), s => {
     const arr = []; s.forEach(ch => { arr.push(ch.val()); }); logItems = arr.filter(l => l && l.at).sort((a, b) => a.at - b.at); renderLog();
   }, denied));
@@ -1240,7 +1547,7 @@ if (configMissing) {
 
 // Uppdatera "för X s sedan" och förloppet varje sekund
 setInterval(() => { if (status) renderStatus(); if (command) renderCommand(); if (pcinfo) renderPcInfo(); if (pcCmd) renderPcCmd(); renderPcButtons(); if (status) renderAvr(); }, 1000);
-setInterval(() => { if (logItems.length || status) renderStats(); if (status) renderWx(); }, 60000);
+setInterval(() => { if (logItems.length || status) renderStats(); if (status) renderEl(); renderSchedule(); }, 60000);
 setInterval(() => { if (pcCmd?.state === 'countdown') renderPcCmd(); }, 250);   // sekunderna byts samtidigt som på datorn
 
 /* ---------- App-installation ---------- */
