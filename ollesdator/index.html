@@ -26,9 +26,9 @@
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--ink);font-family:"EB Garamond",Georgia,"Times New Roman",serif;font-size:17px;line-height:1.35;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 button,input{font:inherit;color:inherit}
-button{background:ButtonFace;color:ButtonText;border:2px outset var(--face);padding:2px 12px;min-height:30px;cursor:pointer;border-radius:0}
+button{background:#efefef;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1;border:2px outset var(--face);padding:2px 12px;min-height:30px;cursor:pointer;border-radius:0}
 button:active{border-style:inset}
-button:disabled{color:GrayText;cursor:default}
+button:disabled{color:#8f8c85;-webkit-text-fill-color:#8f8c85;opacity:1;cursor:default}
 button:disabled:active{border-style:outset}
 button.default{outline:1px solid var(--dk);outline-offset:-5px}
 input[type=text],input[type=password]{background:var(--field);border:2px inset var(--face);padding:4px 6px;border-radius:0;width:100%}
@@ -1302,13 +1302,22 @@ $('cdSel').addEventListener('change', async e => {
 function secs(n) { return n % 60 === 0 && n >= 120 ? `${n / 60} minuter` : n === 90 ? '1½ minut' : `${n} sekunder`; }
 
 function pcCmdActive() {
-  return pcCmd && ['pending', 'countdown'].includes(pcCmd.state) && pcCmd.at && nowServer() - pcCmd.at < 3 * 60 * 1000;
+  const c = pcCmd;
+  if (!c || !ACT[c.action] || !c.at) return false;
+  const age = nowServer() - c.at;
+  if (c.state === 'countdown') return age < 3 * 60 * 1000;
+  // Väntar: agenten tar kommandot inom några sekunder när den är igång. Gör den inte det har det fastnat.
+  return c.state === 'pending' && age < (agentOnline() ? 20000 : 3 * 60 * 1000);
 }
 function renderPcButtons() {
   const pcOn = isMain() ? espOnline() && status?.pc?.known && status.pc.on : agentOnline();
   const ok = agentOnline() && !pcCmdActive();
-  document.querySelectorAll('#pcBtns button').forEach(b => { b.disabled = !ok || (isMain() && !pcOn && espOnline()); });
-  $('pcBtnsHelp').textContent = !agentOnline() ? (pcOn ? 'Agenten på datorn är inte igång.' : '') : pcinfo.mode === 'system' ? 'Ingen är inloggad – körs direkt utan nedräkning.' : '';
+  // Agenten utför kommandona, så den avgör: svarar agenten går knapparna att använda
+  document.querySelectorAll('#pcBtns button').forEach(b => { b.disabled = !ok; });
+  $('pcBtnsHelp').textContent = !agentOnline()
+    ? (pcOn ? 'Agenten på datorn svarar inte, så knapparna går inte att använda.' : 'Datorn är av, så knapparna går inte att använda.')
+    : pcCmdActive() ? 'Väntar på att kommandot ovan blir klart.'
+    : pcinfo.mode === 'system' ? 'Ingen är inloggad – körs direkt utan nedräkning.' : '';
 }
 
 function renderPcCmd() {
