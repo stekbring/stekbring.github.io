@@ -43,10 +43,12 @@ input[type=text],input[type=password]{background:var(--field);border:2px inset v
 .status{margin-left:auto;color:var(--muted);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- Layout ---------- */
-main{flex:1 1 auto;padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:1180px;width:100%;margin:0 auto;align-content:start}
-.panel{background:var(--face);border:2px groove var(--hi);padding:10px 12px;min-width:0}
+main{flex:1 1 auto;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:1180px;width:100%;margin:0 auto;align-content:start}
+.panel{background:var(--face);border:2px groove var(--hi);padding:12px 14px;min-width:0}
 .panel.wide{grid-column:1 / -1}
-.panel-title{font-weight:600;font-size:18px;margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.col>.panel{flex:none}
+.panel-title{font-weight:600;font-size:19px;margin:-2px 0 10px;padding-bottom:5px;border-bottom:1px solid var(--lo);box-shadow:0 1px 0 var(--hi);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .panel-title small{font-weight:400;color:var(--muted);font-size:15px;margin-left:auto}
 .help{color:var(--muted);font-size:15px;margin:4px 0}
 fieldset{border:2px groove var(--hi);margin:10px 0 0;padding:6px 10px 8px}
@@ -104,8 +106,7 @@ table.log td.t{white-space:nowrap;color:var(--muted);width:1%}
 .tile small.up{color:var(--ok)} .tile small.down{color:var(--warn)}
 
 /* ---------- Avstängning, datorinfo ---------- */
-.pcbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
-.pcbtns button{min-width:110px}
+.pcbtns{display:grid;grid-template-columns:repeat(4,minmax(0,150px)) 1fr;gap:6px;margin-top:12px;align-items:center}
 .pcbtns .help{margin:0 0 0 6px}
 table.info th{width:30%}
 .meter{display:inline-block;width:120px;height:12px;border:2px inset var(--face);background:var(--field);vertical-align:-1px;margin-right:8px;position:relative}
@@ -126,21 +127,47 @@ button[aria-pressed="true"]{border-style:inset;background:#cfccc4;font-weight:60
 .wxgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:4px 22px;align-items:start}
 .wxgrid fieldset{margin-top:0}
 
-/* ---------- Schema, nätverk, uppdatering ---------- */
-.form{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px}
-.form label{display:inline-flex;align-items:center;gap:6px}
-.form input[type=number]{width:70px}
-input[type=number],input[type=time],input[type=datetime-local]{background:var(--field);border:2px inset var(--face);padding:3px 5px;border-radius:0;font:inherit;color:inherit}
-.days{display:inline-flex;gap:2px}
-.days label{gap:2px;font-size:15px}
-table.list th{width:auto;color:var(--ink);border-bottom:1px solid var(--lo)}
-table.list td{vertical-align:middle}
-table.list td.act{text-align:right;white-space:nowrap}
-table.list button{min-height:26px;padding:0 8px}
-table.list tr.off td{color:GrayText}
-.netform{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 12px;margin-top:6px}
-.netform label span{display:block;font-size:15px;color:var(--muted)}
-.btnrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+/* ---------- Schema, inställningar, nätverk, uppdatering ---------- */
+.pcgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 12px;margin-top:4px;align-items:start}
+.pcgrid fieldset{margin-top:10px}
+input[type=number],input[type=time],input[type=datetime-local]{background:var(--field);border:2px inset var(--face);padding:3px 5px;border-radius:0;font:inherit;color:inherit;min-height:30px}
+select{min-height:30px}
+ul.items{list-style:none;margin:2px 0 0;padding:0;background:var(--field);border:2px inset var(--face)}
+ul.items li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #e6e3dc;min-height:44px}
+ul.items li:last-child{border-bottom:0}
+ul.items li.empty{color:var(--muted);font-size:15px;min-height:0}
+ul.items li.off{color:GrayText}
+ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
+ul.items .it b{font-weight:600}
+ul.items .it small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+ul.items li.off .it small{color:GrayText}
+ul.items .act{display:flex;gap:4px;flex:none}
+ul.items .act button{min-height:28px;padding:0 10px;font-size:15px}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--lo);padding:0 5px;margin-left:6px;color:var(--muted);vertical-align:1px}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.scform{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:10px}
+.scform>label,.scform .lbl{color:var(--muted);font-size:15px}
+.scform select{justify-self:start;min-width:170px}
+.scval input[type=number]{width:72px}
+.scval #scWeekly{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.days{display:inline-flex;flex-wrap:wrap;gap:2px 8px}
+.days label{display:inline-flex;align-items:center;gap:3px;font-size:15px}
+.scbtn{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #d9d5cc}
+.setrow:first-of-type{padding-top:2px}
+.setrow label{line-height:1.2}
+.setrow label small{display:block;color:var(--muted);font-size:14px}
+.setrow select{flex:none;min-width:96px}
+.subform{margin-top:10px}
+.subform .subhead{margin:0 0 4px}
+.netform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.netform label span{display:block;font-size:14px;color:var(--muted);margin-bottom:2px}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px}
+.chk{display:inline-flex;align-items:center;gap:4px;font-size:15px}
+.filepick{display:block;margin:8px 0 4px}
+.filepick input{max-width:100%;font-size:15px}
+.export{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.exlbl{color:var(--muted);font-size:15px;margin-right:4px}
 code{font-family:Consolas,monospace;font-size:14px}
 
 dialog{background:var(--face);border:2px outset var(--hi);padding:0;color:var(--ink);width:min(440px,94vw);box-shadow:2px 3px 0 rgba(0,0,0,.18)}
@@ -164,8 +191,12 @@ dialog .dfoot{display:flex;gap:6px;justify-content:flex-end;padding:8px 16px 12p
 .banner.bad{background:#f4ddd8}
 footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc(10px + env(safe-area-inset-bottom))}
 
+@media (max-width:900px){
+  .netform{grid-template-columns:1fr 1fr}
+}
 @media (max-width:760px){
   main{grid-template-columns:1fr;padding:8px;gap:8px}
+  .col{gap:8px}
   button{min-height:38px}
   .status{flex-basis:100%;margin-left:0;font-size:14px;order:9}
   .pc{grid-template-columns:auto 1fr}
@@ -176,12 +207,22 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
   .temp{font-size:38px}
   table.rows th{width:46%}
   .wxgrid{grid-template-columns:1fr}
-  .pcbtns button{flex:1 1 40%}
+  .pcbtns{grid-template-columns:1fr 1fr}
+  .pcbtns .help{grid-column:1 / -1;margin:0}
+  .pcgrid{grid-template-columns:1fr}
+  .netform{grid-template-columns:1fr 1fr}
+  .scform>select{min-width:0;width:100%}
+  #scIn{display:flex;gap:6px}
+  .panel{padding:10px 12px}
+  .brand{font-size:19px;margin-right:auto}
+  .brand svg{width:22px;height:22px}
+  .toolbar button{min-height:32px;padding:0 10px;font-size:16px}
+  .toolbar .sep{display:none}
   .meter{width:80px}
   .avr{grid-template-columns:1fr}
   .volrow{flex-basis:100%}
-  table.list td.act{white-space:normal}
-  table.list td.act button{margin:2px 0}
+  ul.items li{flex-wrap:wrap}
+  ul.items .act{margin-left:auto}
   table.rows th,table.rows td{padding:3px 5px}
 }
 </style>
@@ -263,32 +304,48 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <div class="cmdrow"><div class="msg" id="cmdMsg"></div><button id="btnCmdCancel" hidden>Avbryt</button></div>
     </fieldset>
     <p class="help" id="wakeStats"></p>
-    <p class="help"><label>Nedräkning på datorn innan den stängs av, vilar eller startar om:
-      <select id="cdSel">
-        <option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option>
-        <option value="45">45 s</option><option value="60">60 s</option><option value="90">1½ min</option>
-        <option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option>
-      </select></label> <span id="cdSaved"></span></p>
-    <p class="help"><label>Stäng av datorn automatiskt när den varit på i:
-      <select id="maxSel">
-        <option value="0">aldrig</option><option value="2">2 h</option><option value="4">4 h</option><option value="6">6 h</option>
-        <option value="8">8 h</option><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option><option value="72">72 h</option>
-      </select></label> <span id="maxSaved"></span> <span id="maxInfo"></span></p>
 
-    <fieldset id="schedBox">
-      <legend>Schema och timer</legend>
-      <table class="rows list"><thead><tr><th>När</th><th>Vad</th><th>Nästa</th><th></th></tr></thead><tbody id="schedBody"><tr><td colspan="4" class="help">Inget schemalagt.</td></tr></tbody></table>
-      <div class="form">
-        <label>Vad <select id="scAct"><option value="wake">Starta</option><option value="shutdown">Stäng av</option><option value="restart">Starta om</option><option value="sleep">Vila</option></select></label>
-        <label>När <select id="scKind"><option value="in">om …</option><option value="at">en gång, klockan</option><option value="weekly">varje vecka</option></select></label>
-        <span id="scIn"><input type="number" id="scNum" min="1" max="999" value="30"> <select id="scUnit"><option value="1">minuter</option><option value="60">timmar</option></select></span>
-        <span id="scAt" hidden><input type="datetime-local" id="scWhen"></span>
-        <span id="scWeekly" hidden><input type="time" id="scTime" value="23:00"> <span class="days" id="scDays"></span></span>
-        <button id="scAdd" class="default">Lägg till</button>
-        <span class="msg" id="scMsg"></span>
-      </div>
-      <p class="help">Det är ESP32:an som håller koll på tiden, så schemat fungerar även när webbsidan är stängd. Avstängningar visar den vanliga nedräkningen på datorn och kan avbrytas där.</p>
-    </fieldset>
+    <div class="pcgrid">
+      <fieldset id="schedBox">
+        <legend>Schema och timer</legend>
+        <ul class="items" id="schedBody"><li class="empty">Inget schemalagt.</li></ul>
+        <div class="scform">
+          <label for="scAct">Vad</label>
+          <select id="scAct"><option value="wake">Starta</option><option value="shutdown">Stäng av</option><option value="restart">Starta om</option><option value="sleep">Vila</option></select>
+          <label for="scKind">När</label>
+          <select id="scKind"><option value="in">om …</option><option value="at">en gång, klockan</option><option value="weekly">varje vecka</option></select>
+          <span class="lbl" id="scValLbl">Tid</span>
+          <div class="scval">
+            <span id="scIn"><input type="number" id="scNum" min="1" max="999" value="30" aria-label="Antal"> <select id="scUnit" aria-label="Enhet"><option value="1">minuter</option><option value="60">timmar</option></select></span>
+            <span id="scAt" hidden><input type="datetime-local" id="scWhen" aria-label="Datum och tid"></span>
+            <span id="scWeekly" hidden><input type="time" id="scTime" value="23:00" aria-label="Klockslag"><span class="days" id="scDays"></span></span>
+          </div>
+          <span></span>
+          <div class="scbtn"><button id="scAdd" class="default">Lägg till</button><span class="msg" id="scMsg"></span></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Inställningar</legend>
+        <div class="setrow">
+          <label for="cdSel">Nedräkning på datorn<small>innan den stängs av, vilar eller startar om</small></label>
+          <select id="cdSel">
+            <option value="10">10 s</option><option value="15">15 s</option><option value="30">30 s</option>
+            <option value="45">45 s</option><option value="60">60 s</option><option value="90">1½ min</option>
+            <option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option>
+          </select>
+        </div>
+        <div class="setrow">
+          <label for="maxSel">Stäng av automatiskt<small>när datorn varit på i</small></label>
+          <select id="maxSel">
+            <option value="0">aldrig</option><option value="2">2 h</option><option value="4">4 h</option><option value="6">6 h</option>
+            <option value="8">8 h</option><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option><option value="72">72 h</option>
+          </select>
+        </div>
+        <p class="help"><span id="cdSaved"></span><span id="maxSaved"></span> <span id="maxInfo"></span></p>
+        <p class="help">Schemat körs av ESP32:an, så det fungerar även när webbsidan är stängd. Avstängningar visar nedräkningen på datorn och kan avbrytas där, med BOOT-knappen eller här.</p>
+      </fieldset>
+    </div>
   </section>
 
   <section class="panel wide" aria-labelledby="hAvr" id="avrPanel">
@@ -311,6 +368,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     <p class="help" id="avrHelp" hidden></p>
   </section>
 
+  <div class="col">
   <section class="panel" aria-labelledby="hInfo">
     <h2 class="panel-title" id="hInfo">Datorns info <small id="infoSeen"></small></h2>
     <table class="rows info"><tbody>
@@ -328,6 +386,14 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     <p class="help" id="infoHelp" hidden>Agenten på datorn skickar ingen info. Den är avstängd eller inte installerad (se guiden, steg 7).</p>
   </section>
 
+  <section class="panel" aria-labelledby="hEl">
+    <h2 class="panel-title" id="hEl">Elpris <span id="elArea"></span> <small id="elDate"></small></h2>
+    <div id="elNow" class="msg">–</div>
+    <div class="chart" id="elChart"></div>
+    <div class="help" id="elMinMax"></div>
+  </section>
+  </div>
+  <div class="col">
   <section class="panel" aria-labelledby="hHome">
     <h2 class="panel-title" id="hHome">Hemma <small id="seenTxt"></small></h2>
     <table class="rows"><tbody>
@@ -352,37 +418,33 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     </div>
   </section>
 
-  <section class="panel" aria-labelledby="hEl">
-    <h2 class="panel-title" id="hEl">Elpris <span id="elArea"></span> <small id="elDate"></small></h2>
-    <div id="elNow" class="msg">–</div>
-    <div class="chart" id="elChart"></div>
-    <div class="help" id="elMinMax"></div>
-  </section>
+  </div>
 
-  <section class="panel" aria-labelledby="hOta">
-    <h2 class="panel-title" id="hOta">Uppdatera ESP32:an <small id="otaRunning"></small></h2>
-    <p class="help" style="margin-top:0">Välj <code>.pio\build\esp32dev\firmware.bin</code> i WoL-mappen. ESP32:an hämtar filen via internet inom en halv minut, installerar och startar om. Fungerar den nya versionen inte går den tillbaka till den förra.</p>
-    <div class="btnrow"><input type="file" id="otaFile" accept=".bin,application/octet-stream"></div>
-    <div class="msg" id="otaFileInfo"></div>
-    <div class="btnrow"><button id="btnOtaSend" class="default" disabled>Skicka till ESP32:an</button><button id="btnOtaCancel">Avbryt beställd uppdatering</button></div>
-    <div class="msg" id="otaMsg"></div>
-    <div class="prog" id="otaProg" hidden><div></div></div>
-    <table class="rows" style="margin-top:8px"><tbody id="otaStatus"></tbody></table>
-  </section>
-
-  <section class="panel wide" aria-labelledby="hNet">
+  <section class="panel" aria-labelledby="hNet">
     <h2 class="panel-title" id="hNet">Nätverk <small id="netCur"></small></h2>
-    <table class="rows list"><thead><tr><th>Wifi</th><th>Datorn (IP · MAC)</th><th></th></tr></thead><tbody id="netBody"><tr><td colspan="3" class="help">Laddar…</td></tr></tbody></table>
-    <form id="netForm" autocomplete="off">
+    <ul class="items" id="netBody"><li class="empty">Laddar…</li></ul>
+    <form id="netForm" autocomplete="off" class="subform">
+      <h3 class="subhead" id="nfHead">Lägg till ett nät</h3>
       <div class="netform">
         <label><span>Wifi-namn</span><input type="text" id="nfSsid" required maxlength="32" spellcheck="false"></label>
         <label><span>Lösenord</span><input type="password" id="nfPass" maxlength="64"></label>
         <label><span>Datorns IP (kan vara tom)</span><input type="text" id="nfIp" maxlength="15" placeholder="lärs in automatiskt" spellcheck="false"></label>
         <label><span>Datorns MAC</span><input type="text" id="nfMac" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF" spellcheck="false"></label>
       </div>
-      <div class="btnrow"><button type="submit" class="default" id="nfSave">Lägg till</button><button type="button" id="nfCancel" hidden>Avbryt</button><label><input type="checkbox" id="nfShow"> Visa lösenord</label><span class="msg" id="nfMsg"></span></div>
+      <div class="btnrow"><button type="submit" class="default" id="nfSave">Lägg till nät</button><button type="button" id="nfCancel" hidden>Avbryt</button><label class="chk"><input type="checkbox" id="nfShow"> Visa lösenord</label><span class="msg" id="nfMsg"></span></div>
     </form>
     <p class="help">ESP32:an ansluter till det starkaste kända nätet den ser och lär sig datorns IP och MAC från agenten på datorn. Gamla nät ligger kvar, så det räcker att koppla in den igen när du flyttar tillbaka. Ser den inget känt nät startar den ett eget wifi, <b>Olles dator</b> (lösenord <code>ollesdator</code>). Anslut mobilen till det och välj det nya nätet på sidan som öppnas (annars 192.168.4.1).</p>
+  </section>
+
+  <section class="panel" aria-labelledby="hOta">
+    <h2 class="panel-title" id="hOta">Uppdatera ESP32:an <small id="otaRunning"></small></h2>
+    <p class="help" style="margin-top:0">Välj <code>.pio\build\esp32dev\firmware.bin</code> i WoL-mappen. ESP32:an hämtar filen via internet inom en halv minut, installerar och startar om. Fungerar den nya versionen inte går den tillbaka till den förra.</p>
+    <label class="filepick"><input type="file" id="otaFile" accept=".bin,application/octet-stream"></label>
+    <div class="msg" id="otaFileInfo"></div>
+    <div class="btnrow"><button id="btnOtaSend" class="default" disabled>Skicka till ESP32:an</button><button id="btnOtaCancel">Avbryt beställd</button></div>
+    <div class="msg" id="otaMsg"></div>
+    <div class="prog" id="otaProg" hidden><div></div></div>
+    <table class="rows" style="margin-top:8px"><tbody id="otaStatus"></tbody></table>
   </section>
 
 
@@ -405,8 +467,8 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 
   <section class="panel wide" aria-labelledby="hLog">
     <h2 class="panel-title" id="hLog">Händelser <small>det senaste året</small></h2>
-    <div class="btnrow" style="margin:0 0 8px">Exportera som CSV (öppnas i Excel):
-      <button id="csvLog">Alla händelser</button><button id="csvDays">Tid, energi och kostnad per dag</button><button id="csvSessions">Varje gång datorn var på</button><button id="csvChip">Chiptemperatur</button>
+    <div class="export"><span class="exlbl">Exportera till Excel (CSV)</span>
+      <button id="csvLog">Alla händelser</button><button id="csvDays">Per dag: tid, energi, kostnad</button><button id="csvSessions">Varje gång datorn var på</button><button id="csvChip">Chiptemperatur</button>
       <span class="msg" id="csvMsg"></span></div>
     <div class="logwrap"><table class="rows log"><thead><tr><th>Tid</th><th>Händelse</th></tr></thead><tbody id="logBody"><tr><td colspan="2" class="help">Laddar…</td></tr></tbody></table></div>
   </section>
@@ -946,7 +1008,7 @@ function renderMax() {
     sel.value = String(maxOnH);
   }
   const pc = status?.pc || {};
-  $('maxInfo').textContent = maxOnH && pc.on && pc.maxOffAt ? `Nu: ${when(pc.maxOffAt)}.` : '';
+  $('maxInfo').textContent = maxOnH && pc.on && pc.maxOffAt ? `Datorn stängs av automatiskt ${when(pc.maxOffAt)} om den fortfarande är på.` : '';
 }
 $('maxSel').addEventListener('change', async e => {
   try {
@@ -963,7 +1025,8 @@ const DAYORD = [1, 2, 3, 4, 5, 6, 0];
 $('scDays').innerHTML = DAYORD.map(d => `<label><input type="checkbox" value="${d}"${d >= 1 && d <= 5 ? ' checked' : ''}>${WD[d]}</label>`).join('');
 function isoLocal(ms) { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 $('scWhen').value = isoLocal(Date.now() + 3600e3);
-function scKindUi() { const k = $('scKind').value; $('scIn').hidden = k !== 'in'; $('scAt').hidden = k !== 'at'; $('scWeekly').hidden = k !== 'weekly'; }
+function scKindUi() { const k = $('scKind').value; $('scIn').hidden = k !== 'in'; $('scAt').hidden = k !== 'at'; $('scWeekly').hidden = k !== 'weekly'; $('scValLbl').textContent = k === 'in' ? 'Om' : k === 'at' ? 'Klockan' : 'Dag och tid'; }
+scKindUi();
 $('scKind').addEventListener('change', scKindUi);
 function daysText(days) {
   const set_ = new Set(days || []);
@@ -988,13 +1051,13 @@ function renderSchedule() {
   const items = Object.entries(schedule || {}).map(([id, v]) => ({ id, ...v })).filter(x => x.action);
   items.sort((a, b) => (nextRun(a) || 9e15) - (nextRun(b) || 9e15));
   $('schedBody').innerHTML = items.length ? items.map(it => {
-    const nr = nextRun(it), off = it.enabled === false;
-    const whenTxt = it.kind === 'weekly' ? `${daysText(it.days)} ${esc(it.time)}` : `${when(it.at)}`;
-    const last = it.lastRun ? `Senast ${when(it.lastRun)}: ${RES[it.lastResult] || esc(it.lastResult || '')}` : '';
-    const next = off ? 'avstängt' : nr ? when(nr) : (last || 'klar');
-    return `<tr class="${off || (!nr && it.kind !== 'weekly') ? 'off' : ''}"><td>${whenTxt}</td><td>${SACT[it.action] || esc(it.action)}</td><td>${next}${nr && last ? `<br><span class="help">${last}</span>` : ''}</td>
-      <td class="act">${it.kind === 'weekly' ? `<button data-tog="${esc(it.id)}">${off ? 'Slå på' : 'Pausa'}</button> ` : ''}<button data-del="${esc(it.id)}">Ta bort</button></td></tr>`;
-  }).join('') : '<tr><td colspan="4" class="help">Inget schemalagt.</td></tr>';
+    const nr = nextRun(it), off = it.enabled === false, weekly = it.kind === 'weekly';
+    const whenTxt = weekly ? `${daysText(it.days)} kl ${esc(it.time)}` : when(it.at);
+    const last = it.lastRun ? `senast ${when(it.lastRun)}: ${RES[it.lastResult] || esc(it.lastResult || '')}` : '';
+    const sub = off ? 'pausad' : nr ? `nästa ${when(nr)}${weekly && last ? ' · ' + last : ''}` : (last || 'klar');
+    return `<li class="${off || (!nr && !weekly) ? 'off' : ''}"><div class="it"><b>${SACT[it.action] || esc(it.action)}</b> ${whenTxt}${weekly ? '<span class="tag">varje vecka</span>' : ''}<small>${sub}</small></div>
+      <div class="act">${weekly ? `<button data-tog="${esc(it.id)}">${off ? 'Starta' : 'Pausa'}</button>` : ''}<button data-del="${esc(it.id)}">Ta bort</button></div></li>`;
+  }).join('') : '<li class="empty">Inget schemalagt. Lägg till nedan.</li>';
 }
 $('schedBody').addEventListener('click', async e => {
   const del = e.target.dataset.del, tog = e.target.dataset.tog;
@@ -1036,16 +1099,18 @@ const validIp = s => /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split('.').every(n =
 function renderNet() {
   const list = netcfg?.networks || [], cur = status?.net?.ssid, pref = netcfg?.prefer || '';
   $('netCur').textContent = cur ? `ansluten till ${cur}` : '';
-  $('netBody').innerHTML = list.length ? list.map((n, i) => `<tr><td>${n.ssid === cur ? '<span class="lamp ok"></span> ' : ''}<b>${esc(n.ssid)}</b>${n.ssid === pref ? ' <span class="help">(föredras)</span>' : ''}</td>
-    <td>${esc(n.ip) || '<span class="help">IP lärs in</span>'}<br><span class="help">${esc(n.mac) || 'MAC som förra'}</span></td>
-    <td class="act">${n.ssid !== cur ? `<button data-pref="${i}" title="Byt till det här nätet om ESP32:an ser det">Byt hit</button> ` : ''}<button data-edit="${i}">Ändra</button> <button data-ndel="${i}"${list.length < 2 ? ' disabled' : ''}>Ta bort</button></td></tr>`).join('')
-    : '<tr><td colspan="3" class="help">Ingen lista än – ESP32:an skickar den när den startat med den nya programvaran.</td></tr>';
+  $('netBody').innerHTML = list.length ? list.map((n, i) => `<li><div class="it"><b>${esc(n.ssid)}</b>${n.ssid === cur ? '<span class="tag ok">ansluten</span>' : ''}${n.ssid === pref && n.ssid !== cur ? '<span class="tag">föredras</span>' : ''}
+    <small>Datorn: ${esc(n.ip) || 'IP lärs in'} · ${esc(n.mac) || 'MAC som förra nätet'}</small></div>
+    <div class="act">${n.ssid !== cur ? `<button data-pref="${i}" title="Byt till det här nätet om ESP32:an ser det">Byt hit</button>` : ''}<button data-edit="${i}">Ändra</button><button data-ndel="${i}"${list.length < 2 ? ' disabled' : ''}>Ta bort</button></div></li>`).join('')
+    : '<li class="empty">Ingen lista än – ESP32:an skickar den när den startat med version 2.0.</li>';
 }
 function netForm(i) {
   netEdit = i;
   const n = i >= 0 ? netcfg.networks[i] : { ssid: '', pass: '', ip: '', mac: (netcfg?.networks || []).find(x => x.mac)?.mac || '' };
   $('nfSsid').value = n.ssid || ''; $('nfPass').value = n.pass || ''; $('nfIp').value = n.ip || ''; $('nfMac').value = n.mac || '';
-  $('nfSave').textContent = i >= 0 ? 'Spara' : 'Lägg till';
+  $('nfSave').textContent = i >= 0 ? 'Spara' : 'Lägg till nät';
+  $('nfHead').textContent = i >= 0 ? `Ändra ${n.ssid}` : 'Lägg till ett nät';
+  if (i >= 0) $('netForm').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('nfCancel').hidden = i < 0;
 }
 async function saveNet(list, prefer, switchNow) {
