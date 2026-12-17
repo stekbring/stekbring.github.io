@@ -1413,6 +1413,9 @@ const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate()
 const MONL = ['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'];
 const WDL = ['söndagar','måndagar','tisdagar','onsdagar','torsdagar','fredagar','lördagar'];
 
+// Längsta pass per dag räknat från loggen. Firmware före 2.0.3 tappade pass som
+// pågick vid midnatt, så webben tar det största av ESP32:ans värde och loggens.
+let estLongest = {};
 function logEstimates() {
   const ev = logItems.filter(l => l.type === 'pc_on' || l.type === 'pc_off' || (l.type === 'wake' && l.result === 'ok')).sort((a, b) => a.at - b.at);
   const all = logItems.slice().sort((a, b) => a.at - b.at);
@@ -1430,13 +1433,15 @@ function logEstimates() {
   const pc = status?.pc;
   if (onAt !== null) intervals.push([onAt, pc && pc.on ? now : onAt]);
   const est = {};
+  estLongest = {};
   for (const [a, b] of intervals) {
     let t = a;
     while (t < b) {
       const d = new Date(t); d.setHours(0, 0, 0, 0);
       const end = Math.min(b, d.getTime() + 864e5);
-      const k = dkey(d);
-      est[k] = (est[k] || 0) + (end - t) / 1000;
+      const k = dkey(d), s = (end - t) / 1000;
+      est[k] = (est[k] || 0) + s;
+      if (s > (estLongest[k] || 0)) estLongest[k] = s;   // pass delas vid midnatt
       t = end;
     }
   }
@@ -1452,7 +1457,8 @@ function dayRec(k, est, todayK) {
     wh = Math.max(wh, status.pc.whToday || 0);
     cost = Math.max(cost, status.pc.costTodayOre || 0);
   }
-  return { onS: Math.min(86400, onS), wh, cost, starts: r.starts || 0, wakes: r.wakes || 0, longestS: r.longestS || 0, firstOn: r.firstOn || 0, has: r.onS != null || !!est[k] };
+  const longestS = Math.min(Math.max(r.longestS || 0, estLongest[k] || 0), Math.max(onS, r.longestS || 0));
+  return { onS: Math.min(86400, onS), wh, cost, starts: r.starts || 0, wakes: r.wakes || 0, longestS, firstOn: r.firstOn || 0, has: r.onS != null || !!est[k] };
 }
 
 const kwh = wh => wh >= 10000 ? `${Math.round(wh / 1000)} kWh` : `${dec(wh / 1000, wh < 1000 ? 2 : 1)} kWh`;
