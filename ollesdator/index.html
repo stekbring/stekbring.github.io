@@ -167,7 +167,15 @@ ul.items li.empty{color:var(--muted);font-size:15px;min-height:0}
 ul.items li.off{color:GrayText}
 ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 .camfig{margin:8px 0 0}
-.camfig img{display:block;max-width:100%;height:auto;border:2px inset var(--face);background:#000}
+.camfig img{display:block;max-width:100%;max-height:min(62vh,520px);width:auto;height:auto;margin:0 auto;border:2px inset var(--face);background:#000}
+#camLink{display:block;background:#1d1c1a;border:2px inset var(--face)}
+#camLink img{border:0}
+.camfig figcaption a,.camfig figcaption a:visited{color:var(--sel)}
+.camrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.camrow .tabs{margin:0}
+.camrow #camBtn{min-width:150px}
+#camBox .msg:empty{display:none}
+#camBox{margin-top:12px}
 .camfig figcaption{font-size:15px;color:var(--muted);margin-top:3px}
 .camthumbs{display:flex;gap:6px;overflow-x:auto;margin-top:6px}
 .camthumbs button{padding:2px;min-height:0;flex:none}
@@ -412,6 +420,17 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
         <p class="help">Schemat körs av ESP32:an, så det fungerar även när webbsidan är stängd. Avstängningar visar nedräkningen på datorn och kan avbrytas där, med BOOT-knappen eller här.</p>
       </fieldset>
     </div>
+    <fieldset id="camBox" hidden>
+      <legend>Titta på datorn</legend>
+      <div class="camrow">
+        <span class="tabs" id="camTabs" role="group" aria-label="Vad som visas"><button data-cam="screen" aria-pressed="true">Skärmen</button><button data-cam="webcam" aria-pressed="false" hidden>Webbkameran</button></span>
+        <button id="camBtn" class="default">Ta en bild</button>
+      </div>
+      <div class="msg" id="camMsg"></div>
+      <figure class="camfig" id="camFig" hidden><a id="camLink" target="_blank"><img id="camImg" alt="Bild"></a><figcaption id="camCap"></figcaption></figure>
+      <div class="camthumbs" id="camThumbs"></div>
+      <p class="help" id="camHelp"></p>
+    </fieldset>
     <fieldset id="pcAdmin" hidden>
       <legend>Den här datorn</legend>
       <div class="setrow">
@@ -425,14 +444,6 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <p class="help" id="pcAdminInfo"></p>
       <p class="help">Nedräkningen är lika lång som för huvuddatorn, även utan ruta (den kan alltid avbrytas här). Schema och maxtid finns bara för huvuddatorn.</p>
       <div class="cmdrow"><span class="msg" id="pcAdminMsg"></span><button id="pcRemove">Ta bort från sidan…</button></div>
-    </fieldset>
-    <fieldset id="camBox" hidden>
-      <legend>Titta på datorn</legend>
-      <span class="tabs" id="camTabs" role="group" aria-label="Vad som visas"><button data-cam="screen" aria-pressed="true">Skärmen</button><button data-cam="webcam" aria-pressed="false" hidden>Webbkameran</button></span>
-      <div class="cmdrow" style="justify-content:flex-start;margin-top:8px"><button id="camBtn">Ta en bild</button><span class="msg" id="camMsg"></span></div>
-      <figure class="camfig" id="camFig" hidden><a id="camLink" target="_blank"><img id="camImg" alt="Bild"></a><figcaption id="camCap"></figcaption></figure>
-      <div class="camthumbs" id="camThumbs"></div>
-      <p class="help" id="camHelp"></p>
     </fieldset>
   </section>
 
