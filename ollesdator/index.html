@@ -427,11 +427,12 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <div class="cmdrow"><span class="msg" id="pcAdminMsg"></span><button id="pcRemove">Ta bort från sidan…</button></div>
     </fieldset>
     <fieldset id="camBox" hidden>
-      <legend>Webbkameran</legend>
-      <div class="cmdrow" style="justify-content:flex-start"><button id="camBtn">Ta en bild</button><span class="msg" id="camMsg"></span></div>
-      <figure class="camfig" id="camFig" hidden><img id="camImg" alt="Senaste bilden från webbkameran"><figcaption id="camCap"></figcaption></figure>
+      <legend>Titta på datorn</legend>
+      <span class="tabs" id="camTabs" role="group" aria-label="Vad som visas"><button data-cam="screen" aria-pressed="true">Skärmen</button><button data-cam="webcam" aria-pressed="false" hidden>Webbkameran</button></span>
+      <div class="cmdrow" style="justify-content:flex-start;margin-top:8px"><button id="camBtn">Ta en bild</button><span class="msg" id="camMsg"></span></div>
+      <figure class="camfig" id="camFig" hidden><a id="camLink" target="_blank"><img id="camImg" alt="Bild"></a><figcaption id="camCap"></figcaption></figure>
       <div class="camthumbs" id="camThumbs"></div>
-      <p class="help">Lampan vid kameran lyser medan bilden tas. De senaste 10 bilderna sparas.</p>
+      <p class="help" id="camHelp"></p>
     </fieldset>
   </section>
 
@@ -462,6 +463,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <tr><th>Agenten</th><td><span class="lamp" id="agLamp"></span> <span id="agTxt">–</span></td></tr>
       <tr><th>Inloggad</th><td id="userTxt">–</td></tr>
       <tr><th>Senaste aktivitet</th><td id="idleTxt">–</td></tr>
+      <tr id="fgRow" hidden><th>Aktivt program</th><td id="fgTxt">–</td></tr>
       <tr><th>Processor</th><td id="cpuTxt">–</td></tr>
       <tr><th>Minne</th><td id="ramTxt">–</td></tr>
       <tr><th>Grafikkort</th><td id="gpuTxt">–</td></tr>
@@ -941,34 +943,56 @@ $('csvBat').addEventListener('click', async () => {
   } catch (e) { msgEl($('csvMsg'), 'bad', 'Kunde inte hämta: ' + esc(e.message)); }
 });
 
-/* ---------- Webbkameran: /pcSnaps/<id>/s0..s9 = {img (JPEG base64), w, h, at, by, user, idleS} ---------- */
-let snaps = [], snapUnsub = null, snapFor = null, snapSel = null, snapCmdId = null;
+/* ---------- Titta på datorn: skärmbild (/pcShots) och webbkamera (/pcSnaps) ----------
+   Varje bild: {img (JPEG base64), w, h, at, by, user, idleS, fg}. 10 bilder sparas per sort. */
+const SNAP = {
+  screen: { node: 'pcShots', action: 'screenshot', flag: 'shot', label: 'Ta en skärmbild', file: 'skarmbild',
+            help: 'Visar alla skärmar. Kräver att någon är inloggad. Tryck på bilden för full storlek.' },
+  webcam: { node: 'pcSnaps', action: 'snapshot', flag: 'cam', label: 'Ta en bild', file: 'webbkamera',
+            help: 'Lampan vid kameran lyser medan bilden tas.' },
+};
+let camMode = 'screen';
+try { if (['screen', 'webcam'].includes(localStorage.getItem('camMode'))) camMode = localStorage.getItem('camMode'); } catch (e) {}
+const snapData = { screen: [], webcam: [] };
+let snapUnsub = {}, snapFor = null, snapSel = { screen: null, webcam: null }, snapCmdId = null, camThumbKey = '';
+const snapSrc = x => 'data:image/jpeg;base64,' + x.img;
+
 function snapSubscribe() {
   if (snapFor === curPc) return;
-  if (snapUnsub) { snapUnsub(); snapUnsub = null; }
-  snapFor = curPc; snaps = []; snapSel = null;
+  for (const u of Object.values(snapUnsub)) u && u();
+  snapUnsub = {}; snapFor = curPc; snapData.screen = []; snapData.webcam = []; snapSel = { screen: null, webcam: null };
   if (!db) return;
   const id = curPc;
-  snapUnsub = onValue(ref(db, `${ROOT}/pcSnaps/${id}`), s => {
-    if (snapFor !== id) return;
-    const v = s.val() || {};
-    snaps = Object.entries(v).filter(([k, x]) => /^s\d+$/.test(k) && x?.img).map(([k, x]) => ({ k, ...x })).sort((a, b) => b.at - a.at);
-    if (!snaps.find(x => x.k === snapSel)) snapSel = snaps[0]?.k || null;
-    renderCam(true);
-  });
+  for (const mode of ['screen', 'webcam']) {
+    snapUnsub[mode] = onValue(ref(db, `${ROOT}/${SNAP[mode].node}/${id}`), s => {
+      if (snapFor !== id) return;
+      const v = s.val() || {};
+      snapData[mode] = Object.entries(v).filter(([k, x]) => /^s\d+$/.test(k) && x?.img).map(([k, x]) => ({ k, ...x })).sort((a, b) => b.at - a.at);
+      if (!snapData[mode].find(x => x.k === snapSel[mode])) snapSel[mode] = snapData[mode][0]?.k || null;
+      renderCam(true);
+    });
+  }
 }
-const snapSrc = x => 'data:image/jpeg;base64,' + x.img;
-let camThumbHtml = '';
+
 function renderCam(dataChanged) {
-  const has = !!pcinfo?.cam;
-  $('camBox').hidden = !has;
-  if (!has) return;
-  const c = pcCmd?.action === 'snapshot' ? pcCmd : null;
+  const hasShot = !!pcinfo?.shot, hasCam = !!pcinfo?.cam;
+  $('camBox').hidden = !hasShot && !hasCam;
+  if ($('camBox').hidden) return;
+  if (camMode === 'webcam' && !hasCam) camMode = 'screen';
+  if (camMode === 'screen' && !hasShot && hasCam) camMode = 'webcam';
+  $('camTabs').hidden = !(hasShot && hasCam);
+  document.querySelector('[data-cam="webcam"]').hidden = !hasCam;
+  document.querySelector('[data-cam="screen"]').hidden = !hasShot;
+  document.querySelectorAll('#camTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === camMode ? 'true' : 'false'));
+  const o = SNAP[camMode], list = snapData[camMode];
+  $('camHelp').textContent = o.help + ' De senaste 10 bilderna sparas.';
+  const c = pcCmd?.action === o.action ? pcCmd : null;
   const busy = c && ['pending', 'executing'].includes(c.state) && nowServer() - (c.at || 0) < 60000;
   $('camBtn').disabled = !agentOnline() || busy;
-  $('camBtn').textContent = busy ? 'Tar bild…' : 'Ta en bild';
+  $('camBtn').textContent = busy ? 'Tar bild…' : o.label;
   let m = '', cls = '';
   if (!agentOnline()) m = 'Datorn är av, så ingen bild kan tas.';
+  else if (pcinfo.mode === 'system') m = 'Ingen är inloggad, så ingen bild kan tas.';
   else if (c && nowServer() - (c.at || 0) < RESULT_SHOW_MS) {
     if (c.state === 'pending') m = nowServer() - c.at > 15000 ? 'Agenten svarar inte…' : 'Skickat…';
     else if (c.state === 'executing') m = 'Tar bild…';
@@ -976,22 +1000,28 @@ function renderCam(dataChanged) {
     else if (c.state === 'stale') { m = 'Kommandot var för gammalt.'; cls = 'bad'; }
   }
   msgEl($('camMsg'), cls, m);
-  if (c && c.state === 'done' && c.id !== snapCmdId && c.slot) { snapCmdId = c.id; snapSel = c.slot; dataChanged = true; }
-  const sel = snaps.find(x => x.k === snapSel) || snaps[0];
+  if (c && c.state === 'done' && c.id !== snapCmdId && c.slot) { snapCmdId = c.id; snapSel[camMode] = c.slot; dataChanged = true; }
+  const sel = list.find(x => x.k === snapSel[camMode]) || list[0];
   $('camFig').hidden = !sel;
-  if (sel && (dataChanged || $('camImg').dataset.k !== sel.k + sel.at)) {
-    $('camImg').src = snapSrc(sel); $('camImg').dataset.k = sel.k + sel.at;
+  if (sel && (dataChanged || $('camImg').dataset.k !== camMode + sel.k + sel.at)) {
+    $('camImg').src = snapSrc(sel); $('camImg').dataset.k = camMode + sel.k + sel.at; $('camLink').href = snapSrc(sel);
   }
-  if (sel) $('camCap').innerHTML = `${when(sel.at)} · ${sel.w}×${sel.h}${sel.user ? ` · inloggad: ${esc(sel.user)}` : ''}${sel.idleS != null ? ` · ${sel.idleS < 60 ? 'någon använde datorn just då' : `ingen aktivitet på ${dur(sel.idleS)}`}` : ''} · <a href="${snapSrc(sel)}" download="webbkamera-${fileTag()}${dkey(new Date(sel.at))}-${hm(sel.at).replace(':', '')}.jpg">Ladda ner</a>`;
-  const th = snaps.length > 1 ? snaps.map(x => `<button type="button" data-snap="${x.k}" aria-pressed="${x.k === sel?.k}" title="${when(x.at)}"><img src="${snapSrc(x)}" alt="${when(x.at)}"></button>`).join('') : '';
-  const key = th.replace(/src="[^"]*"/g, '') + snaps.map(x => x.at).join();
-  if (key !== camThumbHtml) { $('camThumbs').innerHTML = th; camThumbHtml = key; }
+  if (sel) {
+    const fg = sel.fg?.name ? ` · i förgrunden: <b>${esc(sel.fg.name)}</b>` : '';
+    $('camCap').innerHTML = `${when(sel.at)} · ${sel.w}×${sel.h}${sel.user ? ` · inloggad: ${esc(sel.user)}` : ''}${fg}${sel.idleS != null ? ` · ${sel.idleS < 60 ? 'användes just då' : `ingen aktivitet på ${dur(sel.idleS)}`}` : ''} · <a href="${snapSrc(sel)}" download="${o.file}-${fileTag()}${dkey(new Date(sel.at))}-${hm(sel.at).replace(':', '')}.jpg">Ladda ner</a>`;
+  }
+  const th = list.length > 1 ? list.map(x => `<button type="button" data-snap="${x.k}" aria-pressed="${x.k === sel?.k}" title="${when(x.at)}"><img src="${snapSrc(x)}" alt="${when(x.at)}"></button>`).join('') : '';
+  const key = camMode + '|' + list.map(x => x.k + x.at).join() + '|' + (sel?.k || '');
+  if (key !== camThumbKey) { $('camThumbs').innerHTML = th; camThumbKey = key; }
 }
-$('camThumbs').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (b) { snapSel = b.dataset.snap; renderCam(true); } });
+document.querySelectorAll('#camTabs button').forEach(b => b.addEventListener('click', () => {
+  camMode = b.dataset.cam; try { localStorage.setItem('camMode', camMode); } catch (e) {} camThumbKey = ''; renderCam(true);
+}));
+$('camThumbs').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (b) { snapSel[camMode] = b.dataset.snap; renderCam(true); } });
 $('camBtn').addEventListener('click', async () => {
   $('camBtn').disabled = true;
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  try { await set(ref(db, `${pcBase()}/pcCommand`), { id, action: 'snapshot', by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' }); }
+  try { await set(ref(db, `${pcBase()}/pcCommand`), { id, action: SNAP[camMode].action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' }); }
   catch (err) { setBanner('Kunde inte skicka: ' + esc(err.message), true); renderCam(); }
 });
 
@@ -1327,6 +1357,9 @@ function renderPcInfo() {
   $('infoSeen').textContent = on ? '' : 'senaste kända värden';
   $('userTxt').textContent = i.user ? i.user : 'Ingen är inloggad';
   $('idleTxt').textContent = i.mode === 'system' ? '–' : i.idleS == null ? '–' : i.idleS < 60 ? 'Används just nu' : `Ingen aktivitet på ${dur(i.idleS)}`;
+  const fg = i.fg;
+  $('fgRow').hidden = !fg || !fg.name;
+  if (fg && fg.name) $('fgTxt').innerHTML = `<b>${esc(fg.name)}</b>${fg.title && fg.title !== fg.name ? ` <span class="d">${esc(fg.title)}</span>` : ''}`;
   $('cpuTxt').innerHTML = `${i.cpuPct != null ? meter(i.cpuPct) + Math.round(i.cpuPct) + ' %' : ''}<br><span class="help">${esc(i.cpu || '')}${i.cores ? ', ' + i.cores + ' trådar' : ''}</span>`;
   const m = i.mem;
   $('ramTxt').innerHTML = m ? `${meter(m.pct, m.pct > 90)}${gb(m.usedGB)} av ${gb(m.totalGB)} (${m.pct} %)` : '–';
