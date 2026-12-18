@@ -121,7 +121,7 @@ table.log td.t{white-space:nowrap;color:var(--muted);width:1%}
 .tile small.up{color:var(--ok)} .tile small.down{color:var(--warn)}
 
 /* ---------- Avstängning, datorinfo ---------- */
-.pcbtns{display:grid;grid-template-columns:repeat(4,minmax(0,150px)) 1fr;gap:6px;margin-top:12px;align-items:center}
+.pcbtns{display:grid;grid-template-columns:repeat(5,minmax(0,150px)) 1fr;gap:6px;margin-top:12px;align-items:center}
 .pcbtns .help{margin:0 0 0 6px}
 table.info th{width:30%}
 .meter{display:inline-block;width:120px;height:12px;border:2px inset var(--face);background:var(--field);vertical-align:-1px;margin-right:8px;position:relative}
@@ -362,6 +362,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <button data-act="sleep">Vila…</button>
       <button data-act="restart">Starta om…</button>
       <button data-act="lock">Lås</button>
+      <button data-act="screen_off">Släck skärmen</button>
       <span class="help" id="pcBtnsHelp"></span>
     </div>
     <fieldset id="cmdBox" hidden>
@@ -1394,6 +1395,7 @@ const ACT = {
   restart:  { q: 'Starta om datorn?', ok: 'Starta om', verb: 'startas om', noun: 'Omstart', done: 'startas om nu' },
   sleep:    { q: 'Försätta datorn i vila?', ok: 'Vila', verb: 'går i vila', noun: 'Vila', done: 'går i vila nu' },
   lock:     { q: 'Lås datorn?', ok: 'Lås', verb: 'låses', noun: 'Låsning', done: 'är låst' },
+  screen_off: { q: 'Släcka skärmarna?', ok: 'Släck', verb: 'släcks', noun: 'Skärmsläckning', done: 'skärmen släckt' },
 };
 /* Nedräkningens längd: /settings/countdownS (läses av agenten på datorn) */
 let countdownS = 60;
@@ -1513,6 +1515,7 @@ function confirmDialog(action) {
   const sys = pcinfo?.mode === 'system';
   let body;
   if (action === 'lock') body = '<p>Datorn låses direkt. Den som sitter vid den måste logga in igen.</p>';
+  else if (action === 'screen_off') body = '<p>Skärmarna släcks direkt, men datorn fortsätter köra (den låses inte). Rör musen eller tryck på en tangent för att tända dem igen.</p>';
   else if (sys) body = `<p><b>Ingen är inloggad</b>, så datorn ${a.verb} direkt utan nedräkning.</p>`;
   else if (curNotify() !== 'dialog') {
     const how = { toast: 'Bara en notis visas', sound: 'Bara ett ljud hörs', silent: 'Ingenting visas' }[curNotify()];
