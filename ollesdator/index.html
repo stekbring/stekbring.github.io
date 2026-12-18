@@ -166,6 +166,13 @@ ul.items li:last-child{border-bottom:0}
 ul.items li.empty{color:var(--muted);font-size:15px;min-height:0}
 ul.items li.off{color:GrayText}
 ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
+.camfig{margin:8px 0 0}
+.camfig img{display:block;max-width:100%;height:auto;border:2px inset var(--face);background:#000}
+.camfig figcaption{font-size:15px;color:var(--muted);margin-top:3px}
+.camthumbs{display:flex;gap:6px;overflow-x:auto;margin-top:6px}
+.camthumbs button{padding:2px;min-height:0;flex:none}
+.camthumbs button[aria-pressed="true"]{border-style:inset}
+.camthumbs img{display:block;height:54px;width:auto}
 .agup{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .agup .filepick{flex:1 1 240px;min-width:0}
 ul.items .btns{display:flex;gap:4px;flex:none}
@@ -418,6 +425,13 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <p class="help" id="pcAdminInfo"></p>
       <p class="help">Nedräkningen är lika lång som för huvuddatorn, även utan ruta (den kan alltid avbrytas här). Schema och maxtid finns bara för huvuddatorn.</p>
       <div class="cmdrow"><span class="msg" id="pcAdminMsg"></span><button id="pcRemove">Ta bort från sidan…</button></div>
+    </fieldset>
+    <fieldset id="camBox" hidden>
+      <legend>Webbkameran</legend>
+      <div class="cmdrow" style="justify-content:flex-start"><button id="camBtn">Ta en bild</button><span class="msg" id="camMsg"></span></div>
+      <figure class="camfig" id="camFig" hidden><img id="camImg" alt="Senaste bilden från webbkameran"><figcaption id="camCap"></figcaption></figure>
+      <div class="camthumbs" id="camThumbs"></div>
+      <p class="help">Lampan vid kameran lyser medan bilden tas. De senaste 10 bilderna sparas.</p>
     </fieldset>
   </section>
 
@@ -927,6 +941,60 @@ $('csvBat').addEventListener('click', async () => {
   } catch (e) { msgEl($('csvMsg'), 'bad', 'Kunde inte hämta: ' + esc(e.message)); }
 });
 
+/* ---------- Webbkameran: /pcSnaps/<id>/s0..s9 = {img (JPEG base64), w, h, at, by, user, idleS} ---------- */
+let snaps = [], snapUnsub = null, snapFor = null, snapSel = null, snapCmdId = null;
+function snapSubscribe() {
+  if (snapFor === curPc) return;
+  if (snapUnsub) { snapUnsub(); snapUnsub = null; }
+  snapFor = curPc; snaps = []; snapSel = null;
+  if (!db) return;
+  const id = curPc;
+  snapUnsub = onValue(ref(db, `${ROOT}/pcSnaps/${id}`), s => {
+    if (snapFor !== id) return;
+    const v = s.val() || {};
+    snaps = Object.entries(v).filter(([k, x]) => /^s\d+$/.test(k) && x?.img).map(([k, x]) => ({ k, ...x })).sort((a, b) => b.at - a.at);
+    if (!snaps.find(x => x.k === snapSel)) snapSel = snaps[0]?.k || null;
+    renderCam(true);
+  });
+}
+const snapSrc = x => 'data:image/jpeg;base64,' + x.img;
+let camThumbHtml = '';
+function renderCam(dataChanged) {
+  const has = !!pcinfo?.cam;
+  $('camBox').hidden = !has;
+  if (!has) return;
+  const c = pcCmd?.action === 'snapshot' ? pcCmd : null;
+  const busy = c && ['pending', 'executing'].includes(c.state) && nowServer() - (c.at || 0) < 60000;
+  $('camBtn').disabled = !agentOnline() || busy;
+  $('camBtn').textContent = busy ? 'Tar bild…' : 'Ta en bild';
+  let m = '', cls = '';
+  if (!agentOnline()) m = 'Datorn är av, så ingen bild kan tas.';
+  else if (c && nowServer() - (c.at || 0) < RESULT_SHOW_MS) {
+    if (c.state === 'pending') m = nowServer() - c.at > 15000 ? 'Agenten svarar inte…' : 'Skickat…';
+    else if (c.state === 'executing') m = 'Tar bild…';
+    else if (c.state === 'failed') { m = 'Gick inte: ' + esc(c.error || ''); cls = 'bad'; }
+    else if (c.state === 'stale') { m = 'Kommandot var för gammalt.'; cls = 'bad'; }
+  }
+  msgEl($('camMsg'), cls, m);
+  if (c && c.state === 'done' && c.id !== snapCmdId && c.slot) { snapCmdId = c.id; snapSel = c.slot; dataChanged = true; }
+  const sel = snaps.find(x => x.k === snapSel) || snaps[0];
+  $('camFig').hidden = !sel;
+  if (sel && (dataChanged || $('camImg').dataset.k !== sel.k + sel.at)) {
+    $('camImg').src = snapSrc(sel); $('camImg').dataset.k = sel.k + sel.at;
+  }
+  if (sel) $('camCap').innerHTML = `${when(sel.at)} · ${sel.w}×${sel.h}${sel.user ? ` · inloggad: ${esc(sel.user)}` : ''}${sel.idleS != null ? ` · ${sel.idleS < 60 ? 'någon använde datorn just då' : `ingen aktivitet på ${dur(sel.idleS)}`}` : ''} · <a href="${snapSrc(sel)}" download="webbkamera-${fileTag()}${dkey(new Date(sel.at))}-${hm(sel.at).replace(':', '')}.jpg">Ladda ner</a>`;
+  const th = snaps.length > 1 ? snaps.map(x => `<button type="button" data-snap="${x.k}" aria-pressed="${x.k === sel?.k}" title="${when(x.at)}"><img src="${snapSrc(x)}" alt="${when(x.at)}"></button>`).join('') : '';
+  const key = th.replace(/src="[^"]*"/g, '') + snaps.map(x => x.at).join();
+  if (key !== camThumbHtml) { $('camThumbs').innerHTML = th; camThumbHtml = key; }
+}
+$('camThumbs').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (b) { snapSel = b.dataset.snap; renderCam(true); } });
+$('camBtn').addEventListener('click', async () => {
+  $('camBtn').disabled = true;
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  try { await set(ref(db, `${pcBase()}/pcCommand`), { id, action: 'snapshot', by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' }); }
+  catch (err) { setBanner('Kunde inte skicka: ' + esc(err.message), true); renderCam(); }
+});
+
 /* ---------- Agenterna: uppdatering och avinstallation från webben ---------- */
 let agentSrv = null, agentFile = null;
 const AG_MIN = '2.0';                                   // äldsta agenten som kan uppdateras härifrån
@@ -1249,7 +1317,7 @@ function meter(pct, warn) { pct = Math.max(0, Math.min(100, pct || 0)); return `
 
 function renderPcInfo() {
   const i = pcinfo, on = agentOnline();
-  batSubscribe(); renderBattery();
+  batSubscribe(); renderBattery(); snapSubscribe(); renderCam();
   $('infoPc').textContent = Object.keys(pcs).length ? '· ' + pcLabel(curPc) : '';
   $('infoHelp').hidden = on;
   $('infoHelp').textContent = isMain() ? 'Agenten på datorn skickar ingen info. Den är avstängd eller inte installerad (se guiden, steg 7).' : 'Agenten på datorn skickar ingen info just nu. Datorn är av, sover eller saknar nätverk.';
@@ -1321,6 +1389,7 @@ function renderPcButtons() {
 }
 
 function renderPcCmd() {
+  renderCam();
   const c = pcCmd, box = $('cmdBox'), prog = $('cmdProg'), msg = $('cmdMsg'), cancel = $('btnCmdCancel');
   const finished = !['pending', 'countdown'].includes(c?.state);
   if (!c || !ACT[c.action] || !c.at || nowServer() - c.at > RESULT_SHOW_MS
@@ -1793,6 +1862,7 @@ function logText(l) {
     case 'pc_cmd': {
       if (l.action === 'update') return l.result === 'done' ? `Agenten uppdaterades till v${esc(l.version)}` : `Uppdateringen av agenten misslyckades${l.error ? ' – ' + esc(l.error) : ''}`;
       if (l.action === 'uninstall') return 'Agenten avinstallerades';
+      if (l.action === 'snapshot') return l.result === 'done' ? `Bild med webbkameran ${byText(l.by)}` : `Bilden med webbkameran gick inte${l.error ? ' – ' + esc(l.error) : ''}`;
       const a = ACT[l.action] || { noun: esc(l.action) }, who = byText(l.by);
       if (l.result === 'executing' || l.result === 'done') return l.action === 'shutdown' ? `Datorn stängdes av ${who}` : l.action === 'restart' ? `Datorn startades om ${who}` : l.action === 'sleep' ? `Datorn försattes i vila ${who}` : `Datorn låstes ${who}`;
       if (l.result === 'cancelled_pc') return `${a.noun} ${who} – avbröts vid datorn`;
