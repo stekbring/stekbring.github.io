@@ -969,7 +969,8 @@ let camMode = 'screen';
 try { if (['screen', 'webcam'].includes(localStorage.getItem('camMode'))) camMode = localStorage.getItem('camMode'); } catch (e) {}
 const snapData = { screen: [], webcam: [] };
 let snapUnsub = {}, snapFor = null, snapSel = { screen: null, webcam: null }, snapCmdId = null, camThumbKey = '';
-const snapSrc = x => 'data:image/jpeg;base64,' + x.img;
+const snapType = x => (x.img || '').startsWith('iVBOR') ? 'png' : 'jpeg';
+const snapSrc = x => `data:image/${snapType(x)};base64,` + x.img;
 
 function snapSubscribe() {
   if (snapFor === curPc) return;
@@ -1022,7 +1023,7 @@ function renderCam(dataChanged) {
   }
   if (sel) {
     const fg = sel.fg?.name ? ` · i förgrunden: <b>${esc(sel.fg.name)}</b>` : '';
-    $('camCap').innerHTML = `${when(sel.at)} · ${sel.w}×${sel.h}${sel.user ? ` · inloggad: ${esc(sel.user)}` : ''}${fg}${sel.idleS != null ? ` · ${sel.idleS < 60 ? 'användes just då' : `ingen aktivitet på ${dur(sel.idleS)}`}` : ''} · <a href="${snapSrc(sel)}" download="${o.file}-${fileTag()}${dkey(new Date(sel.at))}-${hm(sel.at).replace(':', '')}.jpg">Ladda ner</a>`;
+    $('camCap').innerHTML = `${when(sel.at)} · ${sel.w}×${sel.h}${sel.user ? ` · inloggad: ${esc(sel.user)}` : ''}${fg}${sel.idleS != null ? ` · ${sel.idleS < 60 ? 'användes just då' : `ingen aktivitet på ${dur(sel.idleS)}`}` : ''} · <a href="${snapSrc(sel)}" download="${o.file}-${fileTag()}${dkey(new Date(sel.at))}-${hm(sel.at).replace(':', '')}.${snapType(sel)}">Ladda ner</a>`;
   }
   const th = list.length > 1 ? list.map(x => `<button type="button" data-snap="${x.k}" aria-pressed="${x.k === sel?.k}" title="${when(x.at)}"><img src="${snapSrc(x)}" alt="${when(x.at)}"></button>`).join('') : '';
   const key = camMode + '|' + list.map(x => x.k + x.at).join() + '|' + (sel?.k || '');
