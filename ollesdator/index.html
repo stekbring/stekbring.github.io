@@ -198,6 +198,7 @@ ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 .agup .filepick{flex:1 1 240px;min-width:0}
 ul.items .btns{display:flex;gap:4px;flex:none}
 ul.items .it b{font-weight:600}
+@media (max-width:520px){#agList .it{flex:1 1 0;min-width:calc(100% - 34px)}}
 ul.items .it small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 ul.items li.off .it small{color:GrayText}
 ul.items .act{display:flex;gap:4px;flex:none}
@@ -560,7 +561,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 
   <section class="panel" aria-labelledby="hOta">
     <h2 class="panel-title" id="hOta">Uppdatera ESP32:an <small id="otaRunning"></small></h2>
-    <p class="help" style="margin-top:0">Välj <code>.pio\build\esp32dev\firmware.bin</code> i WoL-mappen. ESP32:an hämtar filen via internet inom en halv minut, installerar och startar om. Fungerar den nya versionen inte går den tillbaka till den förra.</p>
+    <p class="help" style="margin-top:0">Välj <code>.pio\build\esp32dev\firmware.bin</code> i WoL-mappen. ESP32:an hämtar filen via internet inom en halv minut, installerar och startar om. Är den offline ligger uppdateringen i kö tills den ansluter igen, även om den här sidan är stängd. Fungerar den nya versionen inte går den tillbaka till den förra.</p>
     <label class="filepick"><input type="file" id="otaFile" accept=".bin,application/octet-stream"></label>
     <div class="msg" id="otaFileInfo"></div>
     <div class="btnrow"><button id="btnOtaSend" class="default" disabled>Skicka till ESP32:an</button><button id="btnOtaCancel">Avbryt beställd</button></div>
@@ -578,7 +579,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <button id="agAll" disabled>Uppdatera alla</button>
     </div>
     <div class="msg" id="agMsg"></div>
-    <p class="help">Välj <code>dator\agent\agent.pyw</code> i WoL-mappen och ladda upp den. Tryck sedan <b>Uppdatera</b> för en dator: agenten hämtar filen, kontrollerar den och startar om sig själv. Det som syns på datorn följer inställningen för datorn (inget i inkognitoläget). Kräver agent 2.0 – äldre agenter uppdateras en gång med <code>installera.bat</code>. <b>Avinstallera</b> tar bort agenten helt (görs av systemagenten, som alltid är igång). På datorn går det också att köra <code>avinstallera.bat</code> i <code>C:\ProgramData\OllesDator</code>.</p>
+    <p class="help">Välj <code>dator\agent\agent.pyw</code> i WoL-mappen och ladda upp den. Tryck sedan <b>Uppdatera</b> för en dator: agenten hämtar filen, kontrollerar den och startar om sig själv. Är datorn av läggs uppdateringen i kö och installeras när den startar, även om den här sidan är stängd. Det som syns på datorn följer inställningen för datorn (inget i inkognitoläget). Kräver agent 2.0 – äldre agenter uppdateras en gång med <code>installera.bat</code>. <b>Avinstallera</b> tar bort agenten helt (görs av systemagenten, som alltid är igång). På datorn går det också att köra <code>avinstallera.bat</code> i <code>C:\ProgramData\OllesDator</code>.</p>
   </section>
 
 
@@ -1159,11 +1160,19 @@ function agentRows() {
   return [{ id: 'main', info: mainInfo, cmd: mainCmd }, ...ids.map(id => ({ id, info: pcs[id].info, cmd: pcs[id].pcCommand }))];
 }
 const agPath = id => id === 'main' ? `${ROOT}/pcCommand` : `${ROOT}/pcs/${id}/pcCommand`;
-function agCmdText(c) {
-  if (!c || !['update', 'uninstall'].includes(c.action) || !c.at || nowServer() - c.at > RESULT_SHOW_MS) return '';
+/* Uppdateringar skickas med queuedAt i stället för at. Agenten kastar bara kommandon vars at är äldre
+   än 2 minuter, så en uppdatering ligger kvar i databasen tills datorn startar och tas då direkt.
+   Det fungerar med alla agenter från 2.0. */
+const agAt = c => c?.at || c?.queuedAt || 0;
+const agWaiting = c => c?.action === 'update' && c.state === 'pending' && !c.at && !!c.queuedAt;
+function agCmdText(c, on) {
+  if (!c || !['update', 'uninstall'].includes(c.action)) return '';
+  if (agWaiting(c) && !on) return `<b>v${esc(c.version)} köad</b> ${when(c.queuedAt)}, installeras när datorn är på`;
+  const at = c.state === 'pending' ? agAt(c) : (c.updatedAt || agAt(c));
+  if (!at || (!agWaiting(c) && nowServer() - at > RESULT_SHOW_MS)) return '';
   const u = c.action === 'update';
   switch (c.state) {
-    case 'pending': return nowServer() - c.at > 20000 ? (u ? 'väntar på agenten… (är datorn på?)' : 'väntar på systemagenten… (är datorn på?)') : 'skickat…';
+    case 'pending': return nowServer() - at > 20000 ? (u ? 'väntar på systemagenten…' : 'väntar på systemagenten… (är datorn på?)') : 'skickat…';
     case 'executing': return u ? 'uppdaterar…' : 'avinstalleras…';
     case 'done': return u ? `uppdaterad till v${esc(c.version)} – startar om` : 'avinstallerad';
     case 'failed': return `<span class="bad">misslyckades: ${esc(c.error || '')}</span>`;
@@ -1179,15 +1188,16 @@ function renderAgents() {
   const rows = agentRows().map(r => {
     const i = r.info, on = infoFresh(i), v = i?.agent;
     const canNew = v && versionJmf(v, AG_MIN) >= 0;
-    const busy = r.cmd && ['pending', 'executing'].includes(r.cmd.state) && nowServer() - (r.cmd.at || 0) < 3 * 60 * 1000;
+    const busy = r.cmd && ['pending', 'executing'].includes(r.cmd.state) && nowServer() - (r.cmd.state === 'executing' && r.cmd.updatedAt || agAt(r.cmd)) < 3 * 60 * 1000;
+    const queued = !on && agWaiting(r.cmd);
     const cmpV = srv?.version && v ? versionJmf(srv.version, v) : 0;
     const newer = cmpV > 0;                                // bara uppåt, aldrig till en äldre version
-    const upd = on && canNew && newer && !busy;
+    const upd = canNew && newer && !queued && (!on || !busy);   // av = läggs i kö
     if (upd) anyUpd = true;
     const why = !i ? 'ingen agent har hörts av' : !canNew ? `v${esc(v || '?')} – för gammal, kör installera.bat en gång` : !on ? `v${esc(v)} · datorn är av` : `v${esc(v)}${!srv?.version ? '' : cmpV < 0 ? ' · nyare än filen på servern' : cmpV === 0 ? ' · senaste' : ` · v${esc(srv.version)} finns`}`;
-    const st = agCmdText(r.cmd);
+    const st = agCmdText(r.cmd, on);
     return `<li><span class="lamp${on ? ' ok' : ''}"></span><span class="it"><b>${esc(pcLabel(r.id))}</b><small>${why}${st ? ' · ' + st : ''}</small></span>
-      <span class="btns"><button data-agupd="${esc(r.id)}"${upd ? '' : ' disabled'}>Uppdatera</button><button data-agdel="${esc(r.id)}"${i && canNew && !busy ? '' : ' disabled'}>Avinstallera…</button></span></li>`;
+      <span class="btns">${queued ? `<button data-agunq="${esc(r.id)}">Ta bort ur kön</button>` : `<button data-agupd="${esc(r.id)}"${upd ? '' : ' disabled'}>${on || !upd ? 'Uppdatera' : 'Köa uppdatering'}</button>`}<button data-agdel="${esc(r.id)}"${i && canNew && (queued || !busy) ? '' : ' disabled'}>Avinstallera…</button></span></li>`;
   }).join('');
   if (rows !== agHtml) { $('agList').innerHTML = rows; agHtml = rows; }
   $('agAll').disabled = !anyUpd;
@@ -1196,12 +1206,15 @@ function renderAgents() {
 async function agSend(id, action) {
   const cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const c = { id: cid, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' };
+  if (action === 'update') { delete c.at; c.queuedAt = serverTimestamp(); }
   if (action === 'update') Object.assign(c, { version: agentSrv?.version || '', sha256: agentSrv?.sha256 || '' });
   await set(ref(db, agPath(id)), c);
 }
 $('agList').addEventListener('click', async e => {
   const u = e.target.closest('button[data-agupd]'), d = e.target.closest('button[data-agdel]');
+  const q = e.target.closest('button[data-agunq]');
   try {
+    if (q) { q.disabled = true; await update(ref(db, agPath(q.dataset.agunq)), { state: 'cancelled', cancelledBy: 'webben', updatedAt: serverTimestamp() }); }
     if (u) { u.disabled = true; await agSend(u.dataset.agupd, 'update'); }
     if (d) {
       const id = d.dataset.agdel, name = pcLabel(id);
@@ -1236,7 +1249,11 @@ $('agUpload').addEventListener('click', async () => {
   try {
     const f = agentFile;
     await set(ref(db, `${ROOT}/agentUpdate`), { code: f.code, sha256: f.sha256, version: f.version, info: { version: f.version, sha256: f.sha256, size: f.size, at: serverTimestamp() } });
-    msgEl($('agMsg'), 'ok', `Version ${esc(f.version)} uppladdad. Tryck Uppdatera för datorerna.`);
+    // Datorer som redan står i kö ska få den nya filen (den gamla finns inte kvar på servern)
+    agentSrv = { version: f.version, sha256: f.sha256, size: f.size, at: nowServer() };
+    let re = 0;
+    for (const x of agentRows()) if (!infoFresh(x.info) && agWaiting(x.cmd) && x.cmd.sha256 !== f.sha256) { await agSend(x.id, 'update'); re++; }
+    msgEl($('agMsg'), 'ok', `Version ${esc(f.version)} uppladdad. Tryck Uppdatera för datorerna.${re ? ' Kön använder nu den nya versionen.' : ''}`);
     agentFile = null; $('agFile').value = '';
   } catch (err) { msgEl($('agMsg'), 'bad', 'Kunde inte ladda upp: ' + esc(err.message)); }
   renderAgents();
@@ -1841,7 +1858,7 @@ $('netForm').addEventListener('submit', async e => {
 });
 
 /* ---------- Uppdatera ESP32:an via internet (samma upplägg som jordkällarens sensor) ---------- */
-let otaFil = null, otaInfo = null, otaSt = null;
+let otaFil = null, otaInfo = null, otaSt = null, otaHtml = '';
 function versionJmf(a, b) {
   const x = String(a || '').split('.'), y = String(b || '').split('.');
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -1885,7 +1902,7 @@ $('btnOtaSend').addEventListener('click', async () => {
     const info = { version: otaFil.version, sha256: sum, storlek: otaFil.storlek, delar, at: Date.now(), av: 'webben', ...(tvinga ? { tvinga: true } : {}) };
     await set(ref(db, `${ROOT}/ota/info`), info);
     await set(ref(db, `${ROOT}/ota/status`), { status: 'beställd', version: otaFil.version, at: serverTimestamp() });
-    msgEl($('otaMsg'), 'ok', 'Uppladdat. ESP32:an hämtar den inom en halv minut.');
+    msgEl($('otaMsg'), 'ok', espOnline() ? 'Uppladdat. ESP32:an hämtar den inom en halv minut.' : 'Uppladdat och köat. ESP32:an installerar den när den är online igen.');
   } catch (e) { msgEl($('otaMsg'), 'bad', `Kunde inte ladda upp (${esc(e.code || e.message)}).`); }
   $('btnOtaSend').disabled = false;
 });
@@ -1896,12 +1913,16 @@ $('btnOtaCancel').addEventListener('click', async () => {
 function renderOta() {
   const fw = status?.esp?.fw;
   $('otaRunning').textContent = fw ? `kör version ${fw}` : '';
-  const s = otaSt, b = otaInfo, r = [];
+  const s = otaSt, b = otaInfo, r = [], off = !espOnline(), koad = off && b && s?.status === 'beställd';
+  $('btnOtaSend').textContent = off ? 'Köa till ESP32:an' : 'Skicka till ESP32:an';
+  $('btnOtaCancel').textContent = koad ? 'Ta bort ur kön' : 'Avbryt beställd';
   if (b) r.push(['Beställd', `version ${esc(b.version)}${b.tvinga ? ' (tvingad)' : ''}, ${dec(b.storlek / 1048576, 2)} MB, ${b.delar} delar, ${when(b.at)}`]);
-  if (s?.status) r.push(['Status', `${esc(s.status)}${s.procent != null && s.status === 'laddar ner' ? ` ${s.procent} %` : ''}${s.version ? ` · version ${esc(s.version)}` : ''}${s.at ? ` · ${when(s.at)}` : ''}`]);
+  if (koad) r.push(['Status', `<b>Köad</b> · version ${esc(b.version)} · installeras när ESP32:an är online igen`]);
+  else if (s?.status) r.push(['Status', `${esc(s.status)}${s.procent != null && s.status === 'laddar ner' ? ` ${s.procent} %` : ''}${s.version ? ` · version ${esc(s.version)}` : ''}${s.at ? ` · ${when(s.at)}` : ''}`]);
   if (s?.fel) r.push(['Fel', `<span class="msg bad">${esc(s.fel)}</span>`]);
   if (b && fw === b.version && s?.status === 'klar') r.push(['Resultat', `<span class="msg ok">ESP32:an kör nu version ${esc(b.version)}.</span>`]);
-  $('otaStatus').innerHTML = r.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('') || '<tr><td class="help">Ingen uppdatering beställd.</td></tr>';
+  const html = r.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('') || '<tr><td class="help">Ingen uppdatering beställd.</td></tr>';
+  if (html !== otaHtml) { $('otaStatus').innerHTML = html; otaHtml = html; }
 }
 
 /* ---------- Export till CSV ---------- */
@@ -2329,7 +2350,7 @@ if (configMissing) {
 }
 
 // Uppdatera "för X s sedan" och förloppet varje sekund
-setInterval(() => { renderAgents(); if (status) renderStatus(); if (command) renderCommand(); if (pcinfo) renderPcInfo(); if (pcCmd) renderPcCmd(); renderPcButtons(); if (status) renderAvr(); }, 1000);
+setInterval(() => { renderAgents(); renderOta(); if (status) renderStatus(); if (command) renderCommand(); if (pcinfo) renderPcInfo(); if (pcCmd) renderPcCmd(); renderPcButtons(); if (status) renderAvr(); }, 1000);
 setInterval(() => { if (logItems.length || status) renderStats(); if (status) renderEl(); renderSchedule(); }, 60000);
 setInterval(() => { if (pcCmd?.state === 'countdown') renderPcCmd(); }, 250);   // sekunderna byts samtidigt som på datorn
 
