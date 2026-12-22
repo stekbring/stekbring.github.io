@@ -86,6 +86,7 @@ legend{padding:0 4px;font-weight:600}
 .prog.indet>div{width:100% !important;background-size:auto;animation:march 1.1s linear infinite;background:repeating-linear-gradient(90deg,var(--sel) 0 10px,transparent 10px 12px,transparent 12px 36px)}
 @keyframes march{from{background-position:0 0}to{background-position:36px 0}}
 .msg{font-size:16px}
+span.bad:not(.lamp){color:var(--bad)}
 .msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)}
 
 /* ---------- Tabeller ---------- */
@@ -475,6 +476,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <tr><th>Agenten</th><td><span class="lamp" id="agLamp"></span> <span id="agTxt">–</span></td></tr>
       <tr><th>Inloggad</th><td id="userTxt">–</td></tr>
       <tr><th>Senaste aktivitet</th><td id="idleTxt">–</td></tr>
+      <tr id="ipRow" hidden><th>Nätverk</th><td id="ipTxt">–</td></tr>
       <tr id="fgRow" hidden><th>Aktivt program</th><td id="fgTxt">–</td></tr>
       <tr><th>Processor</th><td id="cpuTxt">–</td></tr>
       <tr><th>Minne</th><td id="ramTxt">–</td></tr>
@@ -1369,6 +1371,9 @@ function renderPcInfo() {
   $('infoSeen').textContent = on ? '' : 'senaste kända värden';
   $('userTxt').textContent = i.user ? i.user : 'Ingen är inloggad';
   $('idleTxt').textContent = i.mode === 'system' ? '–' : i.idleS == null ? '–' : i.idleS < 60 ? 'Används just nu' : `Ingen aktivitet på ${dur(i.idleS)}`;
+  const nw = i.net;
+  $('ipRow').hidden = !nw?.ip;
+  if (nw?.ip) $('ipTxt').innerHTML = `${esc(nw.ip)}${nw.mac ? ` · ${nw.wired ? 'kabel' : 'wifi'}${nw.adapter ? ` <span class="d">(${esc(nw.adapter)})</span>` : ''}` : ''}${otherNet(nw.ip) && on ? '<br><span class="bad">Inte samma nät som ESP32:an (' + esc(status.net.ip) + ')</span>' : ''}`;
   const fg = i.fg;
   $('fgRow').hidden = !fg || !fg.name;
   if (fg && fg.name) $('fgTxt').innerHTML = `<b>${esc(fg.name)}</b>${fg.title && fg.title !== fg.name ? ` <span class="d">${esc(fg.title)}</span>` : ''}`;
@@ -1655,11 +1660,21 @@ function msgEl(el, cls, html) { el.className = 'msg' + (cls ? ' ' + cls : ''); e
 let netcfg = null, netEdit = -1;
 const validMac = m => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m);
 const validIp = s => /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split('.').every(n => Number(n) <= 255);
+// Har datorn och ESP32:an adresser på olika nät (t.ex. en egen router för wifi)?
+const net24 = ip => String(ip || '').split('.').slice(0, 3).join('.');
+function otherNet(ip) { return !!(ip && espOnline() && status?.net?.ip && net24(ip) !== net24(status.net.ip)); }
+function netWhy() {                      // varför datorns IP inte är inlärd på nätet ESP32:an sitter på
+  if (!infoFresh(mainInfo)) return 'IP lärs in när datorn är på';
+  const ip = mainInfo.net?.ip;
+  if (!ip) return 'agenten vet inte datorns IP';
+  if (otherNet(ip)) return `<span class="bad">har ${esc(ip)} men ESP32:an ${esc(status.net.ip)} – olika nät, så start härifrån fungerar troligen inte</span>`;
+  return 'IP lärs in…';
+}
 function renderNet() {
   const list = netcfg?.networks || [], cur = status?.net?.ssid, pref = netcfg?.prefer || '';
   $('netCur').textContent = cur ? `ansluten till ${cur}` : '';
   $('netBody').innerHTML = list.length ? list.map((n, i) => `<li><div class="it"><b>${esc(n.ssid)}</b>${n.ssid === cur ? '<span class="tag ok">ansluten</span>' : ''}${n.ssid === pref && n.ssid !== cur ? '<span class="tag">föredras</span>' : ''}
-    <small>Datorn: ${esc(n.ip) || 'IP lärs in'} · ${esc(n.mac) || 'MAC som förra nätet'}</small></div>
+    <small>Datorn: ${esc(n.ip) || (n.ssid === cur ? netWhy() : 'IP lärs in')} · ${esc(n.mac) || 'MAC som förra nätet'}</small></div>
     <div class="act">${n.ssid !== cur ? `<button data-pref="${i}" title="Byt till det här nätet om ESP32:an ser det">Byt hit</button>` : ''}<button data-edit="${i}">Ändra</button><button data-ndel="${i}"${list.length < 2 ? ' disabled' : ''}>Ta bort</button></div></li>`).join('')
     : '<li class="empty">Ingen lista än – ESP32:an skickar den när den startat med version 2.0.</li>';
 }
@@ -2165,7 +2180,7 @@ function showMain(user) {
   unsubs.push(onValue(ref(db, `${ROOT}/status`), s => { status = s.val(); renderStatus(); renderEl(); renderAvr(); renderNet(); renderOta(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/command`), s => { command = s.val(); renderCommand(); renderStatus(); }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/chipTemp`), s => { chipHist = s.val(); renderChip(); }, denied));
-  unsubs.push(onValue(ref(db, `${ROOT}/pcinfo`), s => { mainInfo = s.val(); if (isMain()) { pcinfo = mainInfo; renderPcInfo(); } }, denied));
+  unsubs.push(onValue(ref(db, `${ROOT}/pcinfo`), s => { mainInfo = s.val(); renderNet(); if (isMain()) { pcinfo = mainInfo; renderPcInfo(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/stats/days`), s => { mainStats = s.val() || {}; if (isMain()) { statsDays = mainStats; renderStats(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcCommand`), s => { mainCmd = s.val(); if (isMain()) { pcCmd = mainCmd; renderPcCmd(); } }, denied));
   unsubs.push(onValue(ref(db, `${ROOT}/pcs`), s => { pcs = s.val() || {}; selectPc(curPc); renderLog(); }, denied));
