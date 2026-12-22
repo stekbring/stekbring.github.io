@@ -169,7 +169,14 @@ ul.items li.off{color:GrayText}
 ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 .camfig{margin:8px 0 0}
 .camfig img{display:block;max-width:100%;max-height:min(62vh,520px);width:auto;height:auto;margin:0 auto;border:2px inset var(--face);background:#000}
-#camLink{display:block;background:#1d1c1a;border:2px inset var(--face)}
+#camLink{display:block;width:100%;padding:0;background:#1d1c1a;border:2px inset var(--face);cursor:zoom-in}
+#bigDlg{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:#1d1c1a;box-shadow:none;overflow:hidden}
+#bigDlg[open]{display:flex;flex-direction:column}
+#bigBar{flex:none;display:flex;align-items:center;gap:8px;background:var(--face);padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
+#bigCap{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#bigArea{flex:1 1 auto;min-height:0;overflow:auto;display:flex;overscroll-behavior:contain}
+#bigImg{display:block;flex:none;margin:auto;cursor:zoom-in}
+#bigArea.zoom #bigImg{cursor:zoom-out}
 #camLink img{border:0}
 .camfig figcaption a,.camfig figcaption a:visited{color:var(--sel)}
 .camrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
@@ -429,7 +436,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
         <button id="camBtn" class="default">Ta en bild</button>
       </div>
       <div class="msg" id="camMsg"></div>
-      <figure class="camfig" id="camFig" hidden><a id="camLink" target="_blank"><img id="camImg" alt="Bild"></a><figcaption id="camCap"></figcaption></figure>
+      <figure class="camfig" id="camFig" hidden><button type="button" id="camLink" aria-label="Visa bilden i helskärm"><img id="camImg" alt="Bild"></button><figcaption id="camCap"></figcaption></figure>
       <div class="camthumbs" id="camThumbs"></div>
       <p class="help" id="camHelp"></p>
     </fieldset>
@@ -601,6 +608,11 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     <div class="dbody" id="dlgBody"></div>
     <div class="dfoot"><button value="cancel" id="dlgNo">Avbryt</button><button value="ok" class="default" id="dlgYes">Stäng av</button></div>
   </form>
+</dialog>
+
+<dialog id="bigDlg" aria-label="Bild i helskärm">
+  <div id="bigBar"><span id="bigCap"></span><button type="button" id="bigSave">Ladda ner</button><button type="button" id="bigClose" class="default">Stäng</button></div>
+  <div id="bigArea"><img id="bigImg" alt="Bild i helskärm"></div>
 </dialog>
 
 <footer id="foot">Olles dator · Wake-on-LAN via ESP32 och Firebase</footer>
@@ -961,9 +973,9 @@ $('csvBat').addEventListener('click', async () => {
    Varje bild: {img (JPEG base64), w, h, at, by, user, idleS, fg}. 10 bilder sparas per sort. */
 const SNAP = {
   screen: { node: 'pcShots', action: 'screenshot', flag: 'shot', label: 'Ta en skärmbild', file: 'skarmbild',
-            help: 'Visar alla skärmar. Kräver att någon är inloggad. Tryck på bilden för full storlek.' },
+            help: 'Visar alla skärmar. Kräver att någon är inloggad. Tryck på bilden för att öppna den i helskärm.' },
   webcam: { node: 'pcSnaps', action: 'snapshot', flag: 'cam', label: 'Ta en bild', file: 'webbkamera',
-            help: 'Lampan vid kameran lyser medan bilden tas.' },
+            help: 'Lampan vid kameran lyser medan bilden tas. Tryck på bilden för att öppna den i helskärm.' },
 };
 let camMode = 'screen';
 try { if (['screen', 'webcam'].includes(localStorage.getItem('camMode'))) camMode = localStorage.getItem('camMode'); } catch (e) {}
@@ -1019,7 +1031,7 @@ function renderCam(dataChanged) {
   const sel = list.find(x => x.k === snapSel[camMode]) || list[0];
   $('camFig').hidden = !sel;
   if (sel && (dataChanged || $('camImg').dataset.k !== camMode + sel.k + sel.at)) {
-    $('camImg').src = snapSrc(sel); $('camImg').dataset.k = camMode + sel.k + sel.at; $('camLink').href = snapSrc(sel);
+    $('camImg').src = snapSrc(sel); $('camImg').dataset.k = camMode + sel.k + sel.at;
   }
   if (sel) {
     const fg = sel.fg?.name ? ` · i förgrunden: <b>${esc(sel.fg.name)}</b>` : '';
@@ -1032,6 +1044,46 @@ function renderCam(dataChanged) {
 document.querySelectorAll('#camTabs button').forEach(b => b.addEventListener('click', () => {
   camMode = b.dataset.cam; try { localStorage.setItem('camMode', camMode); } catch (e) {} camThumbKey = ''; renderCam(true);
 }));
+/* Helskärm: tryck på bilden = zooma där man tryckte, bredvid/Esc/Stäng/telefonens bakåtknapp = stäng */
+let bigZoom = false;
+function bigSize() {
+  const a = $('bigArea'), i = $('bigImg'), nw = i.naturalWidth, nh = i.naturalHeight;
+  if (!$('bigDlg').open || !nw) return;
+  const fit = Math.min(a.clientWidth / nw, a.clientHeight / nh, 2);
+  i.style.width = Math.floor(nw * (bigZoom ? (fit < 0.8 ? 1 : fit * 2) : fit)) + 'px';
+}
+function bigSetZoom(on) {
+  bigZoom = on; $('bigArea').classList.toggle('zoom', on);
+  if (!on) $('bigArea').scrollTo(0, 0);
+  bigSize();
+}
+$('camLink').addEventListener('click', async () => {
+  $('bigImg').src = $('camImg').src;
+  $('bigCap').textContent = $('camCap').textContent.replace(/ · Ladda ner$/, '');
+  const dl = $('camCap').querySelector('a[download]');
+  $('bigSave').onclick = () => { const a = document.createElement('a'); a.href = dl.href; a.download = dl.download; document.body.append(a); a.click(); a.remove(); };
+  $('bigDlg').showModal(); $('bigClose').focus();
+  document.documentElement.style.overflow = 'hidden';
+  history.pushState({ big: 1 }, '');
+  try { await $('bigImg').decode(); } catch (e) {}
+  bigSetZoom(false);
+});
+$('bigImg').addEventListener('click', e => {
+  const b = $('bigImg').getBoundingClientRect(), fx = (e.clientX - b.left) / b.width, fy = (e.clientY - b.top) / b.height;
+  bigSetZoom(!bigZoom);
+  if (bigZoom) {
+    const a = $('bigArea'), ab = a.getBoundingClientRect(), n = $('bigImg').getBoundingClientRect();
+    a.scrollBy(n.left + fx * n.width - (ab.left + ab.width / 2), n.top + fy * n.height - (ab.top + ab.height / 2));
+  }
+});
+$('bigArea').addEventListener('click', e => { if (e.target === $('bigArea')) $('bigDlg').close(); });
+$('bigClose').addEventListener('click', () => $('bigDlg').close());
+$('bigDlg').addEventListener('close', () => {
+  document.documentElement.style.overflow = ''; $('bigImg').removeAttribute('src');
+  if (history.state?.big) history.back();
+});
+addEventListener('popstate', () => { if ($('bigDlg').open) $('bigDlg').close(); });
+addEventListener('resize', bigSize);
 $('camThumbs').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (b) { snapSel[camMode] = b.dataset.snap; renderCam(true); } });
 $('camBtn').addEventListener('click', async () => {
   $('camBtn').disabled = true;
