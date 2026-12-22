@@ -61,7 +61,12 @@ legend{padding:0 4px;font-weight:600}
 .pctabs button{flex:none;display:inline-flex;align-items:center;gap:7px;border:2px solid;border-color:var(--hi) var(--dk) transparent var(--hi);border-bottom:0;background:var(--bg);padding:3px 14px 4px;min-height:30px;margin-top:4px;white-space:nowrap}
 .pctabs button:active{border-style:solid}
 .pctabs button[aria-selected="true"]{background:var(--face);font-weight:600;margin-top:0;padding-bottom:8px;position:relative;top:2px}
-.pctabs .lamp{width:10px;height:10px}
+.pctabs .lamp{width:10px;height:10px;flex:none}
+.pctabs .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Får flikarna inte plats på en rad blir de lika stora knappar på flera rader, så att alla syns */
+.pctabs.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50% - 2px)),1fr));gap:4px;margin:0;padding:0;overflow:visible}
+.pctabs.many button,.pctabs.many button[aria-selected="true"]{margin:0;top:0;min-width:0;min-height:36px;padding:3px 10px;border:2px outset var(--face);background:var(--face)}
+.pctabs.many button[aria-selected="true"]{border-style:inset;background:var(--bg)}
 .namerow{display:flex;gap:6px;flex:none;width:min(260px,55%)}
 .namerow input{min-width:0}
 
@@ -1319,11 +1324,18 @@ function renderTabs() {
   $('mainNameRow').hidden = !ids.length;
   if (!ids.length) { tabsHtml = ''; return; }
   const mainOn = espOnline() && status?.pc?.known && status.pc.on;
-  const tab = (id, on) => `<button type="button" role="tab" data-pc="${esc(id)}" aria-selected="${id === curPc}" title="${on ? 'på' : 'av'}"><span class="lamp${on ? ' ok' : ''}"></span>${esc(pcLabel(id))}</button>`;
+  const tab = (id, on) => `<button type="button" role="tab" data-pc="${esc(id)}" aria-selected="${id === curPc}" title="${esc(pcLabel(id))} – ${on ? 'på' : 'av'}"><span class="lamp${on ? ' ok' : ''}"></span><span class="nm">${esc(pcLabel(id))}</span></button>`;
   const html = tab('main', mainOn) + ids.map(id => tab(id, infoFresh(pcs[id].info))).join('');
-  if (html !== tabsHtml) { nav.innerHTML = html; tabsHtml = html; }
+  if (html !== tabsHtml) { nav.innerHTML = html; tabsHtml = html; fitTabs(); }
   if (document.activeElement !== $('mainNameIn')) $('mainNameIn').value = mainName;
 }
+function fitTabs() {
+  const nav = $('pcTabs');
+  nav.classList.remove('many');
+  nav.classList.toggle('many', nav.scrollWidth > nav.clientWidth + 1);
+}
+addEventListener('resize', fitTabs);
+document.fonts?.ready.then(fitTabs);
 $('pcTabs').addEventListener('click', e => { const b = e.target.closest('button[data-pc]'); if (b) selectPc(b.dataset.pc); });
 
 function selectPc(id) {
