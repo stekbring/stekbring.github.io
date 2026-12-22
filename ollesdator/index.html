@@ -24,7 +24,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
-body{background:var(--bg);color:var(--ink);font-family:"EB Garamond",Georgia,"Times New Roman",serif;font-size:17px;line-height:1.35;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+body{overflow-x:clip;background:var(--bg);color:var(--ink);font-family:"EB Garamond",Georgia,"Times New Roman",serif;font-size:17px;line-height:1.35;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 button,input{font:inherit;color:inherit}
 button{background:#efefef;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1;border:2px outset var(--face);padding:2px 12px;min-height:30px;cursor:pointer;border-radius:0}
 button:active{border-style:inset}
@@ -52,7 +52,7 @@ main{flex:1 1 auto;padding:12px;display:grid;grid-template-columns:repeat(2,minm
 .panel-title .pcname{font-weight:400;color:var(--muted)}
 .panel-title small{font-weight:400;color:var(--muted);font-size:15px;margin-left:auto}
 .help{color:var(--muted);font-size:15px;margin:4px 0}
-fieldset{border:2px groove var(--hi);margin:10px 0 0;padding:6px 10px 8px}
+fieldset{min-width:0;border:2px groove var(--hi);margin:10px 0 0;padding:6px 10px 8px}
 legend{padding:0 4px;font-weight:600}
 
 /* ---------- Flikar för flera datorer ---------- */
@@ -170,7 +170,7 @@ ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 .camfig{margin:8px 0 0}
 .camfig img{display:block;max-width:100%;max-height:min(62vh,520px);width:auto;height:auto;margin:0 auto;border:2px inset var(--face);background:#000}
 #camLink{display:block;width:100%;padding:0;background:#1d1c1a;border:2px inset var(--face);cursor:zoom-in}
-#bigDlg{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:#1d1c1a;box-shadow:none;overflow:hidden}
+#bigDlg{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;background:#1d1c1a;box-shadow:none;overflow:hidden}
 #bigDlg[open]{display:flex;flex-direction:column}
 #bigBar{flex:none;display:flex;align-items:center;gap:8px;background:var(--face);padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
 #bigBar button{flex:none;white-space:nowrap}
@@ -183,13 +183,14 @@ ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 .camrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .camrow .tabs{margin:0}
 .camrow #camBtn{min-width:150px}
+@media (max-width:520px){.camrow #camBtn{flex:1 1 150px}}
 #camBox .msg:empty{display:none}
 #camBox{margin-top:12px}
 .camfig figcaption{font-size:15px;color:var(--muted);margin-top:3px}
-.camthumbs{display:flex;gap:6px;overflow-x:auto;margin-top:6px}
+.camthumbs{min-width:0;max-width:100%;display:flex;gap:6px;overflow-x:auto;margin-top:6px}
 .camthumbs button{padding:2px;min-height:0;flex:none}
 .camthumbs button[aria-pressed="true"]{border-style:inset}
-.camthumbs img{display:block;height:54px;width:auto}
+.camthumbs img{display:block;height:54px;width:96px;object-fit:cover}
 .agup{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .agup .filepick{flex:1 1 240px;min-width:0}
 ul.items .btns{display:flex;gap:4px;flex:none}
@@ -612,7 +613,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 </dialog>
 
 <dialog id="bigDlg" aria-label="Bild i helskärm">
-  <div id="bigBar"><span id="bigCap"></span><button type="button" id="bigSave">Ladda ner</button><button type="button" id="bigClose" class="default">Stäng</button></div>
+  <div id="bigBar"><span id="bigCap"></span><button type="button" id="bigTurn" hidden>Vrid</button><button type="button" id="bigSave">Ladda ner</button><button type="button" id="bigClose" class="default">Stäng</button></div>
   <div id="bigArea"><img id="bigImg" alt="Bild i helskärm"></div>
 </dialog>
 
@@ -1046,7 +1047,24 @@ document.querySelectorAll('#camTabs button').forEach(b => b.addEventListener('cl
   camMode = b.dataset.cam; try { localStorage.setItem('camMode', camMode); } catch (e) {} camThumbKey = ''; renderCam(true);
 }));
 /* Helskärm: tryck på bilden = zooma där man tryckte, bredvid/Esc/Stäng/telefonens bakåtknapp = stäng */
-let bigZoom = false;
+let bigZoom = false, bigTurned = false;
+/* Vrid: en bred bild blir en smal remsa på en stående telefon. Vriden fyller den skärmen. */
+function bigTurnBtn() {
+  const a = $('bigArea'), i = $('bigImg'), w = i.naturalWidth, h = i.naturalHeight;
+  $('bigTurn').hidden = !bigTurned && !(w && Math.min(a.clientWidth / h, a.clientHeight / w) > 1.25 * Math.min(a.clientWidth / w, a.clientHeight / h));
+}
+async function bigShow(src) {
+  $('bigImg').src = src;
+  try { await $('bigImg').decode(); } catch (e) {}
+  bigSetZoom(false); bigTurnBtn();
+}
+$('bigTurn').addEventListener('click', async () => {
+  if (bigTurned) { bigTurned = false; return bigShow($('bigImg').dataset.src); }
+  const i = $('bigImg'), c = document.createElement('canvas');
+  c.width = i.naturalHeight; c.height = i.naturalWidth;
+  const x = c.getContext('2d'); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(i, 0, 0);
+  bigTurned = true; await bigShow(c.toDataURL('image/jpeg', 0.92));
+});
 function bigSize() {
   const a = $('bigArea'), i = $('bigImg'), nw = i.naturalWidth, nh = i.naturalHeight;
   if (!$('bigDlg').open || !nw) return;
@@ -1059,15 +1077,14 @@ function bigSetZoom(on) {
   bigSize();
 }
 $('camLink').addEventListener('click', async () => {
-  $('bigImg').src = $('camImg').src;
+  const src = $('bigImg').dataset.src = $('camImg').src; bigTurned = false;
   $('bigCap').textContent = $('camCap').textContent.replace(/ · Ladda ner$/, '');
   const dl = $('camCap').querySelector('a[download]');
   $('bigSave').onclick = () => { const a = document.createElement('a'); a.href = dl.href; a.download = dl.download; document.body.append(a); a.click(); a.remove(); };
   $('bigDlg').showModal(); $('bigClose').focus();
   document.documentElement.style.overflow = 'hidden';
   history.pushState({ big: 1 }, '');
-  try { await $('bigImg').decode(); } catch (e) {}
-  bigSetZoom(false);
+  await bigShow(src);
 });
 $('bigImg').addEventListener('click', e => {
   const b = $('bigImg').getBoundingClientRect(), fx = (e.clientX - b.left) / b.width, fy = (e.clientY - b.top) / b.height;
@@ -1084,7 +1101,7 @@ $('bigDlg').addEventListener('close', () => {
   if (history.state?.big) history.back();
 });
 addEventListener('popstate', () => { if ($('bigDlg').open) $('bigDlg').close(); });
-addEventListener('resize', bigSize);
+addEventListener('resize', () => { if ($('bigDlg').open) { bigSize(); bigTurnBtn(); } });
 $('camThumbs').addEventListener('click', e => { const b = e.target.closest('button[data-snap]'); if (b) { snapSel[camMode] = b.dataset.snap; renderCam(true); } });
 $('camBtn').addEventListener('click', async () => {
   $('camBtn').disabled = true;
