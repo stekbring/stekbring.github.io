@@ -1996,8 +1996,12 @@ function logText(l) {
       if (l.action === 'update') return l.result === 'done' ? `Agenten uppdaterades till v${esc(l.version)}` : `Uppdateringen av agenten misslyckades${l.error ? ' – ' + esc(l.error) : ''}`;
       if (l.action === 'uninstall') return 'Agenten avinstallerades';
       if (l.action === 'snapshot') return l.result === 'done' ? `Bild med webbkameran ${byText(l.by)}` : `Bilden med webbkameran gick inte${l.error ? ' – ' + esc(l.error) : ''}`;
+      if (l.action === 'screenshot') return l.result === 'done' ? `Skärmbild togs ${byText(l.by)}` : `Skärmbilden gick inte${l.error ? ' – ' + esc(l.error) : ''}`;
       const a = ACT[l.action] || { noun: esc(l.action) }, who = byText(l.by);
-      if (l.result === 'executing' || l.result === 'done') return l.action === 'shutdown' ? `Datorn stängdes av ${who}` : l.action === 'restart' ? `Datorn startades om ${who}` : l.action === 'sleep' ? `Datorn försattes i vila ${who}` : `Datorn låstes ${who}`;
+      if (l.result === 'executing' || l.result === 'done') {
+        const did = { shutdown: 'Datorn stängdes av', restart: 'Datorn startades om', sleep: 'Datorn försattes i vila', lock: 'Datorn låstes', screen_off: 'Skärmen släcktes' }[l.action];
+        return `${did || a.noun} ${who}`;
+      }
       if (l.result === 'cancelled_pc') return `${a.noun} ${who} – avbröts vid datorn`;
       if (l.result === 'cancelled_web') return `${a.noun} ${who} – avbröts från webben`;
       if (l.result === 'cancelled_btn') return `${a.noun} ${who} – avbröts med knappen`;
