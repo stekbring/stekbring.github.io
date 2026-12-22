@@ -175,6 +175,7 @@ ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 #bigBar{flex:none;display:flex;align-items:center;gap:8px;background:var(--face);padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
 #bigBar button{flex:none;white-space:nowrap}
 #bigCap{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+@media (max-width:520px){#bigBar{flex-wrap:wrap;justify-content:flex-end}#bigCap{flex:1 1 100%}}
 #bigArea{flex:1 1 auto;min-height:0;overflow:auto;display:flex;overscroll-behavior:contain}
 #bigImg{display:block;flex:none;margin:auto;cursor:zoom-in}
 #bigArea.zoom #bigImg{cursor:zoom-out}
@@ -184,6 +185,8 @@ ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 .camrow .tabs{margin:0}
 .camrow #camBtn{min-width:150px}
 @media (max-width:520px){.camrow #camBtn{flex:1 1 150px}}
+.camdel{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.camdel[hidden]{display:none}
 #camBox .msg:empty{display:none}
 #camBox{margin-top:12px}
 .camfig figcaption{font-size:15px;color:var(--muted);margin-top:3px}
@@ -440,6 +443,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <div class="msg" id="camMsg"></div>
       <figure class="camfig" id="camFig" hidden><button type="button" id="camLink" aria-label="Visa bilden i helskärm"><img id="camImg" alt="Bild"></button><figcaption id="camCap"></figcaption></figure>
       <div class="camthumbs" id="camThumbs"></div>
+      <div class="camdel" id="camDel" hidden><button type="button" id="camDelOne">Ta bort bilden</button><button type="button" id="camDelAll">Ta bort alla</button></div>
       <p class="help" id="camHelp"></p>
     </fieldset>
     <fieldset id="pcAdmin" hidden>
@@ -613,7 +617,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
 </dialog>
 
 <dialog id="bigDlg" aria-label="Bild i helskärm">
-  <div id="bigBar"><span id="bigCap"></span><button type="button" id="bigTurn" hidden>Vrid</button><button type="button" id="bigSave">Ladda ner</button><button type="button" id="bigClose" class="default">Stäng</button></div>
+  <div id="bigBar"><span id="bigCap"></span><button type="button" id="bigTurn" hidden>Vrid</button><button type="button" id="bigDel">Ta bort</button><button type="button" id="bigSave">Ladda ner</button><button type="button" id="bigClose" class="default">Stäng</button></div>
   <div id="bigArea"><img id="bigImg" alt="Bild i helskärm"></div>
 </dialog>
 
@@ -1014,7 +1018,7 @@ function renderCam(dataChanged) {
   document.querySelector('[data-cam="screen"]').hidden = !hasShot;
   document.querySelectorAll('#camTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === camMode ? 'true' : 'false'));
   const o = SNAP[camMode], list = snapData[camMode];
-  $('camHelp').textContent = o.help + ' De senaste 10 bilderna sparas.';
+  $('camHelp').textContent = o.help + ' De senaste 10 bilderna sparas, och du kan ta bort dem när du vill.';
   const c = pcCmd?.action === o.action ? pcCmd : null;
   const busy = c && ['pending', 'executing'].includes(c.state) && nowServer() - (c.at || 0) < 60000;
   $('camBtn').disabled = !agentOnline() || busy;
@@ -1028,10 +1032,14 @@ function renderCam(dataChanged) {
     else if (c.state === 'failed') { m = 'Gick inte: ' + esc(c.error || ''); cls = 'bad'; }
     else if (c.state === 'stale') { m = 'Kommandot var för gammalt.'; cls = 'bad'; }
   }
+  if (camNote) { m = camNote.t; cls = camNote.cls; }
   msgEl($('camMsg'), cls, m);
   if (c && c.state === 'done' && c.id !== snapCmdId && c.slot) { snapCmdId = c.id; snapSel[camMode] = c.slot; dataChanged = true; }
   const sel = list.find(x => x.k === snapSel[camMode]) || list[0];
   $('camFig').hidden = !sel;
+  $('camDel').hidden = !sel; $('camDelAll').hidden = list.length < 2; $('camDelAll').textContent = `Ta bort alla ${list.length}`;
+  $('camDelOne').disabled = $('camDelAll').disabled = $('bigDel').disabled = camDeleting;
+  if (!sel) { $('camImg').removeAttribute('src'); delete $('camImg').dataset.k; $('camCap').textContent = ''; }   // inget kvar av en borttagen bild
   if (sel && (dataChanged || $('camImg').dataset.k !== camMode + sel.k + sel.at)) {
     $('camImg').src = snapSrc(sel); $('camImg').dataset.k = camMode + sel.k + sel.at;
   }
@@ -1046,6 +1054,34 @@ function renderCam(dataChanged) {
 document.querySelectorAll('#camTabs button').forEach(b => b.addEventListener('click', () => {
   camMode = b.dataset.cam; try { localStorage.setItem('camMode', camMode); } catch (e) {} camThumbKey = ''; renderCam(true);
 }));
+/* Ta bort bilder: raderas ur Firebase, som är enda stället de sparas på. Platsen (s0–s9)
+   återanvänds, så bara den bild som visades tas bort, aldrig en nyare på samma plats. */
+let camNote = null, camNoteT = 0, camDeleting = false;
+function camSay(t, cls = '') {
+  clearTimeout(camNoteT); camNote = t ? { t, cls } : null; renderCam();
+  if (t && !camDeleting) camNoteT = setTimeout(() => { camNote = null; renderCam(); }, 6000);
+}
+async function camDelete(mode, pics) {
+  const base = `${ROOT}/${SNAP[mode].node}/${snapFor}`;
+  const now = pics.filter(p => snapData[mode].some(x => x.k === p.k && x.at === p.at));
+  if (camDeleting || !now.length) return false;
+  camDeleting = true; camSay('Tar bort…');
+  try {
+    await update(ref(db, base), Object.fromEntries(now.map(p => [p.k, null])));
+    camDeleting = false; camSay(now.length > 1 ? `${now.length} bilder borttagna.` : 'Bilden är borttagen.', 'ok');
+    return true;
+  } catch (e) { camDeleting = false; camSay('Kunde inte ta bort: ' + esc(e.message), 'bad'); return false; }
+}
+const camShown = () => snapData[camMode].find(x => x.k === snapSel[camMode]) || snapData[camMode][0];
+$('camDelOne').addEventListener('click', () => {
+  const x = camShown(), mode = camMode;
+  if (x && confirm(`Ta bort bilden från ${when(x.at)}? Det går inte att ångra.`)) camDelete(mode, [x]);
+});
+$('camDelAll').addEventListener('click', () => {
+  const mode = camMode, all = snapData[mode].slice();
+  if (all.length && confirm(`Ta bort alla ${all.length} ${mode === 'screen' ? 'skärmbilder' : 'webbkamerabilder'} från ${pcLabel(curPc)}? Det går inte att ångra.`)) camDelete(mode, all);
+});
+
 /* Helskärm: tryck på bilden = zooma där man tryckte, bredvid/Esc/Stäng/telefonens bakåtknapp = stäng */
 let bigZoom = false, bigTurned = false;
 /* Vrid: en bred bild blir en smal remsa på en stående telefon. Vriden fyller den skärmen. */
@@ -1077,6 +1113,11 @@ function bigSetZoom(on) {
   bigSize();
 }
 $('camLink').addEventListener('click', async () => {
+  const pic = camShown(), mode = camMode;
+  $('bigDel').onclick = async () => {
+    if (!pic || !confirm(`Ta bort bilden från ${when(pic.at)}? Det går inte att ångra.`)) return;
+    $('bigDlg').close(); camDelete(mode, [pic]);
+  };
   const src = $('bigImg').dataset.src = $('camImg').src; bigTurned = false;
   $('bigCap').textContent = $('camCap').textContent.replace(/ · Ladda ner$/, '');
   const dl = $('camCap').querySelector('a[download]');
@@ -1097,7 +1138,7 @@ $('bigImg').addEventListener('click', e => {
 $('bigArea').addEventListener('click', e => { if (e.target === $('bigArea')) $('bigDlg').close(); });
 $('bigClose').addEventListener('click', () => $('bigDlg').close());
 $('bigDlg').addEventListener('close', () => {
-  document.documentElement.style.overflow = ''; $('bigImg').removeAttribute('src');
+  document.documentElement.style.overflow = ''; $('bigImg').removeAttribute('src'); delete $('bigImg').dataset.src;
   if (history.state?.big) history.back();
 });
 addEventListener('popstate', () => { if ($('bigDlg').open) $('bigDlg').close(); });
