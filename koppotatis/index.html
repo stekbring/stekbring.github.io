@@ -182,7 +182,7 @@ $('#q-kg').min = s.minKg;
 $('#max-mil').textContent = String(s.maxKm / 10).replace('.', ',');
 
 // skylten
-const sign = [[s.minKg, 'Minsta säcken'], [5, 'Lilla hushållet'], [10, 'Familjen'], [20, 'Storhushållet']];
+const sign = [[s.minKg, 'Minsta lådan'], [5, 'Lilla hushållet'], [10, 'Familjen'], [20, 'Storhushållet']];
 $('#price-sign').innerHTML = sign.map(([k, t]) => `<div class="price-row"><span>${t} · ${kgFmt(k)}</span><strong>${kr(k * s.pricePerKg)}</strong></div>`).join('')
   + `<div class="price-row"><span>Egen mängd</span><strong>${kr(s.pricePerKg)}/kg</strong></div>`;
 
