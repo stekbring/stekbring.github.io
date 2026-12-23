@@ -155,7 +155,7 @@
 </main>
 
 <script type="module">
-import { onUser, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO, getStock, listDemand, addQueue } from './js/store.js';
+import { onUser, adminEmail, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO, getStock, listDemand, addQueue } from './js/store.js';
 import { limitOn, checkOrder, drawLimitBox } from './js/stock.js';
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate, orderNo } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
@@ -166,6 +166,9 @@ chrome('konto.html');
 const s = await getSettings();
 // Sidan man ska vidare till efter inloggning. Bara adresser på den egna sajten godtas.
 const next = (() => { const n = new URLSearchParams(location.search).get('next'); if (!n) return null; try { const u = new URL(n, location.href); return u.origin === location.origin ? u.href : null; } catch { return null; } })();
+// Kommer man från adminsidan gäller inloggningen ett adminkonto
+const forAdmin = !!next && new URL(next).pathname.startsWith(new URL('../potatisadmin/', location.href).pathname);
+if (forAdmin) $('#auth h1').textContent = 'Adminkonto';
 let mode = 'in', user = null, sub = null, cog = null, invs = { open: [], joined: [] }, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
 
 /* ── inloggning ── */
@@ -177,13 +180,19 @@ $$('[data-t]').forEach((b) => b.addEventListener('click', () => {
   $('#a-pw').autocomplete = mode === 'up' ? 'new-password' : 'current-password';
   $('#a-err').textContent = '';
 }));
+if (new URLSearchParams(location.search).get('skapa')) $('[data-t="up"]').click(); // t.ex. Skapa adminkonto
 $('#auth-form').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#a-err').textContent = '';
   try {
+    // Bara adresserna i adminlistan kan få ett adminkonto
+    if (mode === 'up' && forAdmin && !DEMO && !adminEmail({ email: $('#a-email').value.trim() })) throw new Error('Den här adressen finns inte i adminlistan, så inget konto skapades. Kontrollera stavningen.');
     if (mode === 'up') await signUp($('#a-name').value.trim(), $('#a-email').value, $('#a-pw').value);
     else await signIn($('#a-email').value, $('#a-pw').value);
     if (next) location.href = next;
-  } catch (ex) { $('#a-err').textContent = ex.message; }
+  } catch (ex) {
+    if (ex.taken) $('[data-t="in"]').click(); // kontot finns: byt till Logga in, e-posten står kvar
+    $('#a-err').textContent = ex.message;
+  }
 });
 $('#a-reset').addEventListener('click', async () => {
   try { await resetPassword($('#a-email').value); toast('Vi har mejlat en länk för nytt lösenord'); }

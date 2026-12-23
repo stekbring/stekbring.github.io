@@ -5,8 +5,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAdmin() {
-      // Skapa adminkontot (Authentication → Users → Lägg till användare) INNAN du publicerar reglerna, så att ingen annan hinner ta adressen.
-      // E-posten måste vara bekräftad. Det blir den när lösenordet väljs via länken i mejlet "Återställ lösenord".
+      // E-posten måste vara bekräftad. Adminsidan skickar ett bekräftelsemejl när ett adminkonto skapas.
       return request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.token.email in ['oekbring@gmail.com', 'ocahlgren@gmail.com'];

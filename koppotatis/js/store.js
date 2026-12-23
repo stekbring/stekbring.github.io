@@ -24,6 +24,7 @@ async function startFb() {
 
 /* ───────── demo-databas ───────── */
 const KEY = 'koppotatis_demo_db';
+const takenErr = () => Object.assign(new Error('Det finns redan ett konto med den e-posten. Logga in i stället, eller tryck Glömt lösenordet? på inloggningssidan.'), { taken: true });
 function ddb() {
   try { return JSON.parse(localStorage.getItem(KEY)) || { accounts: {}, subs: {}, users: {}, settings: null, me: null }; }
   catch { return { accounts: {}, subs: {}, users: {}, settings: null, me: null }; }
@@ -45,7 +46,7 @@ export async function signUp(name, email, pw) {
   email = email.trim().toLowerCase();
   if (DEMO) {
     const d = ddb();
-    if (d.accounts[email]) throw new Error('Det finns redan ett konto med den e-posten.');
+    if (d.accounts[email]) throw takenErr();
     if (pw.length < 6) throw new Error('Lösenordet måste vara minst 6 tecken.');
     d.accounts[email] = { uid: 'demo-' + Date.now().toString(36), email, name, pw };
     d.me = email; dsave(d); emit(); return d.accounts[email];
@@ -55,7 +56,7 @@ export async function signUp(name, email, pw) {
     const c = await auth.createUserWithEmailAndPassword(A, email, pw);
     await auth.updateProfile(c.user, { displayName: name });
     return { uid: c.user.uid, email, name };
-  } catch (e) { throw new Error(fbErr(e)); }
+  } catch (e) { throw String(e && e.code).includes('email-already-in-use') ? takenErr() : new Error(fbErr(e)); }
 }
 
 export async function signIn(email, pw) {
@@ -76,6 +77,22 @@ export async function resetPassword(email) {
   try { await auth.sendPasswordResetEmail(A, email.trim()); } catch (e) { throw new Error(fbErr(e)); }
 }
 
+// Bekräftelsemejl till den som är inloggad (används för adminkonton). back = sidan man kommer tillbaka till.
+export async function sendVerify(back) {
+  if (DEMO) return;
+  const { auth, A } = await initFb();
+  try { await auth.sendEmailVerification(A.currentUser, back ? { url: back } : undefined); } catch (e) { throw new Error(fbErr(e)); }
+}
+// Hämtar kontot på nytt, t.ex. för att se om e-posten har bekräftats. Reglerna läser det ur inloggningsbeviset, så det förnyas också.
+export async function refreshUser() {
+  if (DEMO) return demoUser();
+  const { auth, A } = await initFb(), u = A.currentUser;
+  if (!u) return null;
+  await auth.reload(u);
+  if (u.emailVerified) await auth.getIdToken(u, true);
+  return { uid: u.uid, email: u.email, name: u.displayName || '', verified: u.emailVerified };
+}
+
 export async function signOut() {
   if (DEMO) { const d = ddb(); d.me = null; dsave(d); emit(); return; }
   const { auth, A } = await initFb();
@@ -92,7 +109,6 @@ export const adminEmail = (user) => !!user && CONFIG.adminEmails.map((e) => e.to
 
 function fbErr(e) {
   const c = e && e.code || '';
-  if (c.includes('email-already-in-use')) return 'Det finns redan ett konto med den e-posten.';
   if (c.includes('invalid-email')) return 'E-postadressen ser inte rätt ut.';
   if (c.includes('weak-password')) return 'Lösenordet måste vara minst 6 tecken.';
   if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Fel e-post eller lösenord.';

@@ -156,8 +156,7 @@
 <main class="wrap" style="padding:20px 20px 64px">
   <div id="gate" class="card stack" hidden style="max-width:560px;margin:30px auto">
     <h1 style="font-size:34px">Admin</h1>
-    <p id="gate-msg"></p>
-    <a href="../koppotatis/konto.html?next=../potatisadmin/" class="btn btn-primary" style="align-self:flex-start">Logga in</a>
+    <div id="gate-body" class="stack"></div>
   </div>
 
   <div id="app" hidden class="stack" style="gap:20px">
@@ -449,7 +448,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
-import { onUser, isAdmin, adminEmail, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
+import { getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
@@ -457,6 +456,7 @@ import { chrome, $, $$, esc, kr, kgFmt, haversineKm, ringFor, roadMode, centerOf
 import { CONFIG } from '../koppotatis/js/config.js';
 import { listCoGroups, setCoMember, adminDeleteCoGroup, createCoGroup, getCoGroup, listInvites, createInvite, adminUpdateInvite, deleteInvite } from '../koppotatis/js/store.js';
 import { coSettings, coOn, members, memberEntry, nearestMember, shareOf, newCode, radiusText, ptOf, coDist, whoText, inviteDone, inviteOpen, inviteMail, doneMail, cap } from '../koppotatis/js/coship.js';
+import { adminGate } from './gate.js';
 import { initDrive, startDrive, resumeDrive, savedDrive, clearDrive } from './utkorning.js';
 import { ensureCustNos, roundOf, pantOf } from './packdata.js';
 import { initRegister, refreshRegister, drawOrders, drawCustomers, loadExtras } from './register.js';
@@ -470,13 +470,14 @@ let s = await getSettings();
 let subs = [], groups = {}, invites = [], cands = [], map = null, layers = null, K = 1, lastRounds = [], resumed = false;
 const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
 
-onUser(async (u) => {
-  const ok = isAdmin(u);
-  $('#gate').hidden = ok; $('#app').hidden = !ok;
-  if (!u) $('#gate-msg').textContent = 'Logga in med ett adminkonto för att se prenumeranterna.';
-  else if (!ok && adminEmail(u)) $('#gate-msg').textContent = `${u.email} är inte bekräftad än. Logga ut på potatiskontot, tryck Glömt lösenordet? och välj ett nytt lösenord via länken i mejlet. Logga sedan in igen.`;
-  else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin. Lägg till adressen i koppotatis/js/config.js och firestore.rules.`;
-  if (ok) { $('#demo-tools').hidden = !DEMO; await load(); if (!resumed && savedDrive()?.open) resumeDrive(); resumed = true; }
+adminGate({
+  text: 'Logga in med ett adminkonto för att se prenumeranterna.',
+  open: async () => {
+    $('#demo-tools').hidden = !DEMO;
+    await load();
+    if (!resumed && savedDrive()?.open) resumeDrive();
+    resumed = true;
+  },
 });
 
 async function load() {

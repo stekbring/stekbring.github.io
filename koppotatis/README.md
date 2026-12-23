@@ -24,14 +24,13 @@ Alla som är inloggade får öppna adminsidan. Under **Admin → Inställningar*
 2. **Build → Authentication → Kom igång → E-post/lösenord → Aktivera.**
 3. **Authentication → Inställningar → Auktoriserade domäner** → lägg till `stekbring.github.io`.
 4. **Build → Firestore Database → Skapa databas** → välj `eur3 (europe-west)` → starta i *produktionsläge*.
-5. **Authentication → Users → Lägg till användare**: skapa ditt adminkonto med din e-post och ett starkt lösenord.
-   Gör det innan reglerna publiceras, så att ingen annan hinner skapa ett konto med adressen.
-   Tryck sedan på de tre prickarna vid kontot → **Återställ lösenord**, och välj lösenord via länken i mejlet. Då blir adressen bekräftad, vilket adminsidan kräver.
-6. Öppna `firestore.rules`, byt `din@epost.se` mot samma adress, klistra in allt under **Firestore → Regler** (ersätt det som står där) och tryck **Publicera**.
-7. **Projektinställningar (kugghjulet) → Allmänt → Dina appar → `</>` (webb)** → registrera appen → kopiera `firebaseConfig`.
-8. I `js/config.js`: byt `firebase: null,` mot `firebase: { apiKey: '…', … },` (bara innehållet mellan klamrarna, inte `const firebaseConfig =`)
+5. Öppna `firestore.rules`, byt `din@epost.se` mot din adress, klistra in allt under **Firestore → Regler** (ersätt det som står där) och tryck **Publicera**.
+6. **Projektinställningar (kugghjulet) → Allmänt → Dina appar → `</>` (webb)** → registrera appen → kopiera `firebaseConfig`.
+7. I `js/config.js`: byt `firebase: null,` mot `firebase: { apiKey: '…', … },` (bara innehållet mellan klamrarna, inte `const firebaseConfig =`)
    och skriv samma e-post i `adminEmails`. Publicera det här sist, för då slutar demoläget gälla för alla.
-9. Logga in på `/potatisadmin/`, öppna **Inställningar** och tryck **Spara inställningar** en gång, så hamnar priserna i databasen.
+8. Gå genast till `/potatisadmin/`, tryck **Skapa adminkonto** och öppna länken i bekräftelsemejlet. Sidan öppnas av sig själv när adressen är bekräftad.
+   Öppna bara ett bekräftelsemejl som du själv nyss har bett om.
+9. Öppna **Inställningar** och tryck **Spara inställningar** en gång, så hamnar priserna i databasen.
 
 Fler admins: lägg till adressen både i `js/config.js` och i `firestore.rules`.
 
