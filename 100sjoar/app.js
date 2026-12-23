@@ -17,13 +17,13 @@ const lerpAt=(src,dst,v)=>{const i=Math.min(bs(src,v),N-2),q=src[i+1]-src[i];ret
 /* ---------- Inställningar ---------- */
 const pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const midsummer=()=>{const n=new Date();for(let y=n.getFullYear();;y++)for(let k=20;k<27;k++){const d=new Date(y,5,k,12);if(d.getDay()==6&&d>n)return iso(d)}};
-const DEF=()=>({date:midsummer(),time:'12:00',goal:100,stop:4.5,tempo:100,walk:5,breaks:2,man:{},done:{},live:0});
+const DEF=()=>({date:midsummer(),time:'07:30',goal:100,stop:4.5,tempo:100,walk:5,breaks:2,man:{},done:{},live:0});
 let st=DEF();try{st={...st,...JSON.parse(localStorage.getItem('sjoar100')||'{}')}}catch{}
 const save=()=>{try{localStorage.setItem('sjoar100',JSON.stringify(st))}catch{}};
 const TZ='Europe/Stockholm',tzf=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'});
 const parts=ms=>{const o={};for(const p of tzf.formatToParts(ms))o[p.type]=+p.value;return o};
 const tzo=ms=>{const p=parts(ms);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-Math.floor(ms/6e4)*6e4}; // svensk tid, oavsett enhetens tidszon
-const startMs=()=>{if(st.live)return st.live;const t=Date.parse(`${st.date}T${st.time||'12:00'}Z`);return isNaN(t)?Date.now():t-tzo(t-tzo(t))};
+const startMs=()=>{if(st.live)return st.live;const t=Date.parse(`${st.date}T${st.time||'07:30'}Z`);return isNaN(t)?Date.now():t-tzo(t-tzo(t))};
 
 /* ---------- Sol ---------- */
 const rad=Math.PI/180;
