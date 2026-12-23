@@ -1,170 +1,112 @@
 <!DOCTYPE html>
 <html lang="sv">
 <head>
-  <meta charset="UTF-8">
-  <title>100 sjöar 24h</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 20px;
-    }
-    h1 {
-      text-align: center;
-    }
-    table {
-      width: 60%;
-      margin: 20px auto;
-      border-collapse: collapse;
-    }
-    table, th, td {
-      border: 1px solid #333;
-    }
-    th, td {
-      padding: 10px;
-      text-align: center;
-    }
-    .map-container {
-      display: flex;
-      justify-content: center;
-      margin-top: 20px;
-    }
-    /* Styling för sjölistan */
-    .lake-list {
-      columns: 3;
-      -webkit-columns: 3;
-      -moz-columns: 3;
-      column-gap: 40px;
-      margin: 40px auto;
-      padding-left: 40px;
-      max-width: 1000px;
-      text-align: center;
-    }
-    .lake-list li {
-      break-inside: avoid;
-      margin-bottom: 4px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>100 sjöar på 24 timmar</title>
+<meta name="description" content="Interaktiv ruttplan för 100 sjöar på 24 timmar genom Småland: karta, tidsplan, vägbeskrivning och alla sjöar.">
+<meta name="theme-color" content="#0a4f97">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="stil.css">
 </head>
 <body>
-  <h1>100 sjöar - 24 timmar</h1>
-
-  <!-- Listan med sjöar -->
-  <ol class="lake-list">
-    <li>Änghultasjön</li>
-    <li>Norrsjön</li>
-    <li>Madkroken</li>
-    <li>Skärsjöarna</li>
-    <li>Lillesjön</li>
-    <li>Örken</li>
-    <li>Drottningesjön</li>
-    <li>Innaren</li>
-    <li>Övrasjö</li>
-    <li>Sörabysjön</li>
-    <li>Tjuredasjön</li>
-    <li>Öjaren</li>
-    <li>Byasjön</li>
-    <li>Bastesjön</li>
-    <li>Skärsjön</li>
-    <li>Skavenasasjon</li>
-    <li>Asasjön</li>
-    <li>Bergsjön</li>
-    <li>Lädjasjön</li>
-    <li>Sturskasjön</li>
-    <li>Hultasjön</li>
-    <li>Mössjön</li>
-    <li>Sjöbogölen</li>
-    <li>Bråtasjön</li>
-    <li>Lunda sjö</li>
-    <li>Hultasjön</li>
-    <li>Sturskasjön</li>
-    <li>Klinitsjön</li>
-    <li>Hacksjön</li>
-    <li>Äspenäs göl</li>
-    <li>Gärdsjön</li>
-    <li>Fersjön</li>
-    <li>Bocksjön</li>
-    <li>Lången</li>
-    <li>Koppan</li>
-    <li>Hisshultasjön</li>
-    <li>Gränsjön</li>
-    <li>Burken</li>
-    <li>Djupegöl</li>
-    <li>Hultagöl</li>
-    <li>Hoagöl</li>
-    <li>Hacksjön 2</li>
-    <li>Bråtasjön 2</li>
-    <li>Laneforsa göl</li>
-    <li>Feresjön</li>
-    <li>Hökasjön</li>
-    <li>Ångsebosjön</li>
-    <li>Holmeshultasjön</li>
-    <li>Fåramarksgölen</li>
-    <li>Notteberggölen</li>
-    <li>Feresjön</li>
-    <li>Skärsjön 2</li>
-    <li>Frissjön</li>
-    <li>Kallsjön</li>
-    <li>Linnesjön</li>
-    <li>Hjälmakrasjön</li>
-    <li>Årsestsjön</li>
-    <li>Fröderydgölen</li>
-    <li>Åsprillasjön</li>
-    <li>Gransjön</li>
-    <li>Paddingtetorpasjön</li>
-    <li>Ulvebogölen</li>
-    <li>Bjädesjösjön</li>
-    <li>Stora näsgölen</li>
-    <li>Edsesjön</li>
-    <li>Laduslättasjön</li>
-    <li>Hjärtasjön</li>
-    <li>Sörasjön</li>
-    <li>Nässjagölen</li>
-    <li>Kolsjön</li>
-    <li>Kolgölen</li>
-    <li>Björnäsjön</li>
-    <li>Mellansjön</li>
-    <li>Salshultasjön</li>
-    <li>Avegöl</li>
-    <li>Löjasjön</li>
-    <li>Kärsnäsasjön</li>
-    <li>Värnen</li>
-    <li>Galtasjön</li>
-    <li>Saljen</li>
-    <li>Hagsyerdssjön</li>
-    <li>St. Granesjön</li>
-    <li>Björnäsjön</li>
-    <li>Hjortesjön</li>
-    <li>Bridd</li>
-    <li>Virserumsjön</li>
-    <li>Ramsesbosjön</li>
-    <li>Åsen</li>
-    <li>Moren</li>
-    <li>Grytsjön</li>
-    <li>Tinnsjön</li>
-    <li>Gåpen</li>
-    <li>Skiren</li>
-    <li>Stora Öjasjön</li>
-    <li>Stenasjön</li>
-    <li>Saljen</li>
-    <li>Axebo sjö</li>
-    <li>Välen</li>
-    <li>Bergagöl</li>
-    <li>Triasjön</li>
-    <li>Skwalpen</li>
-    <li>Trehörningen</li>
-    <li>Björkesjö</li>
-    <li>Juven</li>
-    <li>Älgsjön</li>
-    <li>Källen</li>
-    <li>Gassjön</li>
-    <li>Säckagöl</li>
-    <li>Brinkagölen</li>
-    <li>Åkragöl</li>
-    <li>Sjöatorpasjön</li>
-  </ol>
-
-  <div class="map-container">
-    <iframe src="https://www.google.com/maps/d/u/0/embed?mid=1Z2V7ipj-p1nvkp1a98wvcoIv44nU7Ik&ehbc=2E312F" width="1000" height="600"></iframe>
+<header class="hero" id="hero">
+  <canvas id="map" tabindex="0" aria-label="Karta över rutten och sjöarna. Dra för att flytta, plus och minus för att zooma."></canvas>
+  <div class="title">
+    <h1>100 sjöar på 24 timmar</h1>
+    <p id="verdict"></p>
+    <nav><a href="#plan">Tidsplan</a><a href="#vag">Vägbeskrivning</a><a href="#sjoar">Sjöarna</a></nav>
   </div>
+  <aside class="sign" id="sign" aria-label="Nästa sjö"></aside>
+  <div class="zoom">
+    <button id="zin" aria-label="Zooma in">+</button><button id="zout" aria-label="Zooma ut">−</button>
+    <button id="zfit" aria-label="Visa hela rutten"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="zfull" aria-label="Stor karta"><svg viewBox="0 0 24 24"><path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3zM9 4v13M15 7v13"/></svg></button>
+  </div>
+  <div class="tip" id="tip" hidden></div>
+  <section class="lake" id="lake" hidden aria-live="polite"></section>
+  <div class="player" id="player">
+    <div class="bar">
+      <button id="play" class="yel" aria-label="Spela upp resan"></button>
+      <button id="prev" aria-label="Förra sjön"><svg viewBox="0 0 24 24"><path d="M18 5 8 12l10 7zM6 5v14"/></svg></button>
+      <button id="next" aria-label="Nästa sjö"><svg viewBox="0 0 24 24"><path d="m6 5 10 7-10 7zM18 5v14"/></svg></button>
+      <div class="clock"><b id="clock"></b><span id="light"></span></div>
+      <div class="count"><b id="count"></b><span>sjöar</span></div>
+      <div class="opts">
+        <button id="speed" aria-label="Uppspelningshastighet">1×</button>
+        <button id="follow" aria-pressed="true">Följ bilen</button>
+        <button id="live">Starta resan</button>
+      </div>
+    </div>
+    <div class="strip"><canvas id="prof"></canvas><input id="scrub" type="range" min="0" max="1000" value="0" step="0.1" aria-label="Tid på resan"></div>
+  </div>
+</header>
+
+<main>
+<section class="plan band" id="plan">
+  <div class="wrap">
+    <h2>Så räcker dygnet</h2>
+    <div class="key"><strong id="kval"></strong><p id="ktext"></p></div>
+    <div class="split" id="split" role="img"></div>
+    <form class="ctl" id="ctl" onsubmit="return false">
+      <label>Startdag<input type="date" id="date"></label>
+      <label>Starttid<input type="time" id="time"></label>
+      <label>Antal sjöar <output id="o-goal"></output><input type="range" id="goal" min="50" max="109"></label>
+      <label>Tid vid varje sjö <output id="o-stop"></output><input type="range" id="stop" min="1" max="15" step="0.5"></label>
+      <label>Körtempo <output id="o-tempo"></output><input type="range" id="tempo" min="70" max="130" step="5"></label>
+      <label>Gångfart <output id="o-walk"></output><input type="range" id="walk" min="3" max="12" step="0.5"></label>
+      <label>Pauser <output id="o-breaks"></output><input type="range" id="breaks" min="0" max="8"></label>
+      <button type="button" id="reset">Återställ</button>
+    </form>
+    <div class="mile" id="mile"></div>
+    <details class="how"><summary>Så räknas tiden</summary>
+      <p>Körtiden räknas var 20:e meter längs rutten från vägtyp, skyltad hastighet, underlag och kurvor, med inbromsning och acceleration vid varje stopp och vändning. Grusväg räknas som ungefär 42–52 km/h, skogsväg 20–25 km/h. Skyltad hastighet saknas på många småvägar och är då uppskattad.</p>
+      <p>Gångtiden är tur och retur från närmaste punkt på rutten till strandkanten, fågelvägen plus 25 %. Sjöar inom 40 meter räknas utan gångtid. När du väljer färre sjöar än 109 hoppas de med längst gångväg över först. Rutten är densamma ändå.</p>
+      <p>Det är en uppskattning utan trafik, vägbommar och tjällossning. Provkör gärna en bit och justera körtempot.</p>
+    </details>
+  </div>
+</section>
+
+<section class="vag band" id="vag">
+  <div class="wrap">
+    <h2>Vägbeskrivning</h2>
+    <p class="lead" id="vlead"></p>
+    <div class="surf" id="surf"></div>
+    <div class="tools">
+      <div class="seg" id="legs" role="group" aria-label="Etapp"></div>
+      <button id="openall">Öppna alla</button><button id="gpx">Ladda ner GPX</button><button id="print">Skriv ut</button>
+    </div>
+    <div id="gmaps" class="gmaps"></div>
+    <ol class="road" id="road"></ol>
+  </div>
+</section>
+
+<section class="sjoar band" id="sjoar">
+  <div class="wrap">
+    <h2>Alla 109 sjöar</h2>
+    <p class="lead" id="slead"></p>
+    <div class="tools">
+      <input type="search" id="q" placeholder="Sök sjö" aria-label="Sök sjö">
+      <select id="sort" aria-label="Sortera"><option value="r">I ruttordning</option><option value="s">Störst först</option><option value="m">Minst först</option><option value="n">Namn A–Ö</option><option value="g">Längst att gå</option></select>
+      <select id="filt" aria-label="Visa"><option value="">Alla</option><option value="todo">Kvar</option><option value="done">Klara</option><option value="skip">Överhoppade</option></select>
+      <button id="scale" aria-pressed="false">Visa i samma skala</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <h3>Reservsjöar längs vägen</h3>
+    <p class="lead">Finns inte på listan men ligger inom 300 meter från rutten. Bra att ha om någon annan inte går att nå.</p>
+    <ul class="bonus" id="bonus"></ul>
+  </div>
+</section>
+</main>
+<footer class="band"><div class="wrap">
+  <p id="fnote"></p>
+  <p><a href="https://www.google.com/maps/d/viewer?mid=1Z2V7ipj-p1nvkp1a98wvcoIv44nU7Ik">Rutten i Google My Maps</a> <a href="index-gammal.html">Gamla sidan</a></p>
+  <p class="src">Sjöar, vägar och orter: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-bidragsgivare via <a href="https://overturemaps.org">Overture Maps</a>. Höjddata: Terrain Tiles.</p>
+</div></footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
