@@ -5,20 +5,29 @@ const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,clamp=(x,a,b)=>Ma
 const cum=a=>{const o=new Float64Array(a.length);let s=0;a.forEach((v,i)=>o[i]=s+=v);return o};
 const dec=a=>{const o=new Float64Array(a.length);let x=0,y=0;for(let i=0;i<a.length;i+=2){o[i]=x+=a[i];o[i+1]=y+=a[i+1]}return o};
 
-/* ---------- Rutt och stopp ---------- */
-const R={p:dec(D.route.p),d:cum(D.route.d),t:cum(D.route.t),e:cum(D.route.e),s:D.route.s},N=R.d.length,KM=R.d[N-1]/1000,DRIVE=R.t[N-1]/60;
+/* ---------- Rutter: C är den valda ---------- */
 const bb=ps=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of ps)for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return[a,b,c,d]};
-const S=D.stops.map((s,i)=>{const g=s.g.map(dec);return{...s,i,r:i+1,g,b:bb(g),d:R.d[s.k],t:R.t[s.k]/60}});
-const NS=S.length,legOf=d=>d<R.d[D.route.legs[0]]?0:d<R.d[D.route.legs[1]]?1:2;
-const LEG=[['Klavreström','Lammhult'],['Lammhult','Stenberga'],['Stenberga','Klavreström']];
+const trace=(q,a,close)=>{q.moveTo(a[0],a[1]);for(let i=2;i<a.length;i+=2)q.lineTo(a[i],a[i+1]);if(close)q.closePath()};
+const TXT={v:'Sväng vänster',h:'Sväng höger',sv:'Håll vänster',sh:'Håll höger',r:'Fortsätt rakt fram',u:'Vänd om'};
+const GEO={};for(const k in D.geo){const g=D.geo[k].map(dec),b=bb(g),q=new Path2D;g.forEach(p=>trace(q,p,true));
+  GEO[k]={g,b,q,path:g.map(p=>{let o='M';for(let i=0;i<p.length;i+=2)o+=(p[i]-b[0]|0)+' '+(p[i+1]-b[1]|0)+' ';return o+'Z'}).join('')}}
+const ROUTES=D.routes.map(x=>{const R={p:dec(x.route.p),d:cum(x.route.d),t:cum(x.route.t),e:cum(x.route.e),s:x.route.s},N=R.d.length,RP=new Path2D;trace(RP,R.p);
+  const S=x.stops.map((s,i)=>({...s,...GEO[s.no],i,r:i+1,d:R.d[s.k],t:R.t[s.k]/60})),NS=S.length;
+  const steps=x.steps.map(([k,t,road,to])=>({k,t,d:R.d[k],a:TXT[t],b:road[0].toUpperCase()+road.slice(1)+(to?' mot '+to:'')}));
+  const byStop=S.map((s,i)=>steps.filter(t=>t.d>(i?S[i-1].d:-1)&&t.d<=s.d)),tail=steps.filter(t=>t.d>S[NS-1].d);
+  return{...x,R,N,S,NS,RP,RB:bb([R.p]),steps,byStop,tail,KM:R.d[N-1]/1000,DRIVE:R.t[N-1]/60,label:x.id=='orig'?'Ursprungliga rutten':`Korta rutten, ${NS} sjöar`,LEG:[0,1,2].map(i=>[x.names[i],x.names[i+1]])}});
+let C,R,N,S,NS,RP,RB,KM,DRIVE,LEG,steps,byStop,tail;
+const use=c=>{C=c;({R,N,S,NS,RP,RB,KM,DRIVE,LEG,steps,byStop,tail}=c)};use(ROUTES[0]);
+const legOf=d=>d<R.d[C.route.legs[0]]?0:d<R.d[C.route.legs[1]]?1:2;
 const bs=(a,v)=>{let l=0,h=a.length-1;while(l<h){const m=(l+h+1)>>1;a[m]<=v?l=m:h=m-1}return l};
 const lerpAt=(src,dst,v)=>{const i=Math.min(bs(src,v),N-2),q=src[i+1]-src[i];return dst[i]+(q?clamp((v-src[i])/q,0,1):0)*(dst[i+1]-dst[i])};
 
 /* ---------- Inställningar ---------- */
 const pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const midsummer=()=>{const n=new Date();for(let y=n.getFullYear();;y++)for(let k=20;k<27;k++){const d=new Date(y,5,k,12);if(d.getDay()==6&&d>n)return iso(d)}};
-const DEF=()=>({date:midsummer(),time:'07:30',goal:100,stop:4.5,tempo:100,walk:5,breaks:2,man:{},done:{},live:0});
+const DEF=()=>({date:midsummer(),time:'07:30',goal:100,stop:4.5,tempo:100,walk:5,breaks:2,man:{},done:{},live:0,rt:'orig',goals:{}});
 let st=DEF();try{st={...st,...JSON.parse(localStorage.getItem('sjoar100')||'{}')}}catch{}
+const goalOf=()=>Math.min(NS,st.goals[C.id]??(C.id=='orig'?st.goal:NS));use(ROUTES.find(x=>x.id==st.rt)||ROUTES[0]);
 const save=()=>{try{localStorage.setItem('sjoar100',JSON.stringify(st))}catch{}};
 const TZ='Europe/Stockholm',tzf=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'});
 const parts=ms=>{const o={};for(const p of tzf.formatToParts(ms))o[p.type]=+p.value;return o};
@@ -41,7 +50,7 @@ let P;
 function plan(){
   const forced=s=>st.done[s.no]?0:st.man[s.no];
   const on=new Set(S.filter(s=>forced(s)!==1).map(s=>s.i));
-  for(const s of S.filter(s=>forced(s)===undefined).sort((a,b)=>b.m-a.m)){if(on.size<=st.goal)break;on.delete(s.i)}
+  for(const s of S.filter(s=>forced(s)===undefined).sort((a,b)=>b.m-a.m)){if(on.size<=goalOf())break;on.delete(s.i)}
   const act=S.filter(s=>on.has(s.i)),tf=100/st.tempo,ev=[];let extra=0,walk=0;
   const brk=new Map();for(let i=1;i<=st.breaks;i++){const w=DRIVE*i/(st.breaks+1),s=act.reduce((a,b)=>Math.abs(b.t-w)<Math.abs(a.t-w)?b:a);brk.set(s.i,(brk.get(s.i)||0)+15)}
   const at=new Map();
@@ -56,24 +65,24 @@ function pos(c){ // klocka i minuter -> plats
 const hhmm=ms=>new Date(ms).toLocaleTimeString('sv-SE',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
 const T=c=>hhmm(P.t0+c*6e4),dur=m=>{m=Math.round(m);const h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
 const km=m=>m<950?`${Math.round(m/10)*10} m`:`${nf(m/1000,m<1e5?1:0)} km`;
-const gm=(s,x='')=>`https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${s.c[0]},${s.c[1]}${x}`;
+const MAXW=matchMedia('(pointer:coarse)').matches?3:9; // Google Maps tar högst 3 mellanpunkter i mobilen, 9 på dator
+const ll=c=>c[0]+','+c[1],gurl=(from,via,to,go)=>'https://www.google.com/maps/dir/?api=1&travelmode=driving'+(from?'&origin='+encodeURIComponent(ll(from)):'')+(via.length?'&waypoints='+encodeURIComponent(via.map(ll).join('|')):'')+'&destination='+encodeURIComponent(ll(to))+(go?'&dir_action=navigate':'');
+const gleg=s=>gurl(s.i?S[s.i-1].c:C.start,s.v||[],s.c); // från förra sjön, exakt längs rutten
+const ghere=(s,d)=>gurl(null,S.slice(0,s.i+1).flatMap(q=>q.v||[]).filter(v=>v[2]>d+150&&v[2]<s.d).slice(-MAXW),s.c,1); // från där du är
 
 /* ---------- Karta ---------- */
 const cv=$('#map'),cx=cv.getContext('2d'),base=document.createElement('canvas'),bx=base.getContext('2d');
 let W=0,H=0,dpr=1,V={x:D.w/2,y:D.h/2,s:.01},goalV=null,clock=0,playing=false,speed=1,follow=true,sel=null,hov=null,dirty=true,baseKey='',gps=null;
 const need=()=>{dirty=true};
-const trace=(q,a,close)=>{q.moveTo(a[0],a[1]);for(let i=2;i<a.length;i+=2)q.lineTo(a[i],a[i+1]);if(close)q.closePath()};
 const chunks=(list,close)=>{const m=new Map();for(const ps of list){const b=bb(ps),k=(((b[0]+b[2])/2/D.w*14)|0)+'_'+(((b[1]+b[3])/2/D.h*8)|0);let c=m.get(k);if(!c)m.set(k,c={q:new Path2D,b:[...b]});ps.forEach(p=>trace(c.q,p,close));c.b=[Math.min(c.b[0],b[0]),Math.min(c.b[1],b[1]),Math.max(c.b[2],b[2]),Math.max(c.b[3],b[3])]}return[...m.values()]};
 const G={lakes:chunks(D.lakes.map(l=>l.map(dec)),true),r0:chunks(D.roads.filter(r=>r[0]==0).map(r=>[dec(r[1])])),r1:chunks(D.roads.filter(r=>r[0]>0).map(r=>[dec(r[1])])),mn:chunks(D.minor.map(r=>[dec(r)]))};
-for(const s of S){s.q=new Path2D;s.g.forEach(p=>trace(s.q,p,true))}
-const RP=new Path2D;trace(RP,R.p);
 const relief=new Image;relief.onload=()=>{baseKey='';need()};relief.src='relief.webp';
 const sx=x=>(x-V.x)*V.s+W/2,sy=y=>(y-V.y)*V.s+H/2,vis=(b,m=0)=>sx(b[2])>-m&&sx(b[0])<W+m&&sy(b[3])>-m&&sy(b[1])<H+m;
 const world=c=>c.setTransform(dpr*V.s,0,0,dpr*V.s,dpr*(W/2-V.x*V.s),dpr*(H/2-V.y*V.s));
 function insets(){const h=cv.getBoundingClientRect(),full=$('#hero').classList.contains('full'),pl=$('#player').offsetHeight,sg=$('#sign'),mob=innerWidth<=820;
   return mob?{l:14,r:14,t:full?20:$('.title').offsetHeight+34,b:pl+(sg.hidden?0:sg.offsetHeight)+22}:{l:40,r:70,t:full?40:h.height*.2,b:pl+30}}
 function fitBox(b,max=.2){const q=insets(),w=W-q.l-q.r,h=H-q.t-q.b,s=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]),max);return{s,x:(b[0]+b[2])/2-(q.l-q.r)/2/s,y:(b[1]+b[3])/2-(q.t-q.b)/2/s}}
-const RB=bb([R.p]),fitAll=()=>{const m=innerWidth>820?0:0;return fitBox([RB[0]-900-m,RB[1]-900,RB[2]+900,RB[3]+900])};
+const fitAll=()=>{return fitBox([RB[0]-900,RB[1]-900,RB[2]+900,RB[3]+900])};
 function drawBase(p){
   const key=[V.x|0,V.y|0,V.s.toFixed(6),W,H,p.join()].join('|');if(key===baseKey)return;baseKey=key;
   const[land,lk,dim]=p;bx.setTransform(dpr,0,0,dpr,0,0);bx.fillStyle=rgb(land);bx.fillRect(0,0,W,H);
@@ -102,6 +111,7 @@ function drawMap(){
     if(V.s>.045&&s.m>40){cx.setLineDash([3,5]);cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,y);cx.lineTo(sx(s.w[0]),sy(s.w[1]));cx.stroke();cx.setLineDash([])}
     cx.beginPath();cx.arc(x,y,big?11:on?3.4:2.4,0,7);cx.fillStyle=v?'#ffcd1c':on?'#0a4f97':'#6b7c88';cx.fill();cx.lineWidth=big?2:1.3;cx.strokeStyle=v?'#0d2233':'#fff';cx.stroke();
     if(big){cx.font='800 11px Overpass,sans-serif';cx.fillStyle=v?'#0d2233':'#fff';cx.fillText(s.r,x,y+1);boxes.push([x-11,y-11,x+11,y+11])}}
+  if(V.s>.03)for(const g of C.gates){const x=sx(R.p[2*g.k]),y=sy(R.p[2*g.k+1]);cx.fillStyle='#d63031';cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.rect(x-9,y-4,18,8);cx.fill();cx.stroke();boxes.push([x-10,y-6,x+10,y+6])}
   // orter och sjönamn
   const lim=V.s>.06?3:V.s>.024?2:V.s>.013?1:0,must={Klavreström:1,Lammhult:1,Stenberga:1};
   for(const q of [...D.places].sort((a,b)=>(must[b[0]]&&b[1]<3?1:0)-(must[a[0]]&&a[1]<3?1:0)||a[1]-b[1])){if(q[1]>lim&&!(must[q[0]]&&q[1]<3))continue;const x=sx(q[2]),y=sy(q[3]);if(x<0||x>W||y<0||y>H)continue;label(boxes,q[0],x,y,q[1]<2?16:q[1]<3?14:13,700,'#fff')}
@@ -133,10 +143,8 @@ function drawProfBase(){
 function drawProf(){if(!PW)return;pg.setTransform(1,0,0,1,0,0);pg.clearRect(0,0,pc.width,pc.height);pg.drawImage(pb,0,0);pg.setTransform(dpr,0,0,dpr,0,0);const x=clamp(clock/span*PW,2,PW-2);pg.fillStyle='#ffcd1c';pg.strokeStyle='#0d2233';pg.lineWidth=2;pg.fillRect(x-1.5,0,3,PH-19);pg.beginPath();pg.arc(x,7,6,0,7);pg.fill();pg.stroke()}
 
 /* ---------- Vägvisaren ---------- */
-const ARW={v:'M19 21v-7a4 4 0 0 0-4-4H4m5-5-5 5 5 5',h:'M5 21v-7a4 4 0 0 1 4-4h11m-5-5 5 5-5 5',sv:'M16 21v-7L7 5m0 7V5h7',sh:'M8 21v-7l9-9m0 7V5h-7',r:'M12 21V4m-6 6 6-6 6 6',u:'M18 21V9a5 5 0 0 0-10 0v8m-4-4 4 4 4-4',m:'M5 21V4h13l-3 4 3 4H5',w:'M2 9c3-3 5-3 7 0s4 3 6 0 4-3 7 0M2 16c3-3 5-3 7 0s4 3 6 0 4-3 7 0'};
+const ARW={v:'M19 21v-7a4 4 0 0 0-4-4H4m5-5-5 5 5 5',h:'M5 21v-7a4 4 0 0 1 4-4h11m-5-5 5 5-5 5',sv:'M16 21v-7L7 5m0 7V5h7',sh:'M8 21v-7l9-9m0 7V5h-7',r:'M12 21V4m-6 6 6-6 6 6',u:'M18 21V9a5 5 0 0 0-10 0v8m-4-4 4 4 4-4',b:'M3 20V7h3v13M6 10l15-4v4L6 14',m:'M5 21V4h13l-3 4 3 4H5',w:'M2 9c3-3 5-3 7 0s4 3 6 0 4-3 7 0M2 16c3-3 5-3 7 0s4 3 6 0 4-3 7 0'};
 const ico=t=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ARW[t]}"/></svg>`;
-const TXT={v:'Sväng vänster',h:'Sväng höger',sv:'Håll vänster',sh:'Håll höger',r:'Fortsätt rakt fram',u:'Vänd om'};
-const steps=D.steps.map(([k,t,road,to,q])=>({k,t,d:R.d[k],a:TXT[t],b:road[0].toUpperCase()+road.slice(1)+(to?' mot '+to:'')}));
 const nextStop=()=>{if(!st.live)return null;let last=-1;for(const s of P.act)if(st.done[s.no])last=s.i;return P.act.find(s=>s.i>last&&!st.done[s.no])};
 function delay(){if(!st.live)return 0;let l=null;for(const s of P.act)if(st.done[s.no])l=s;return l?(st.done[l.no]-st.live)/6e4-P.at.get(l.i).dep:0}
 let signKey='';
@@ -148,7 +156,7 @@ function sign(){
       h=`<div class="to">Nästa sjö, nummer ${s.r}</div><div class="nm">${s.n}<span>${left<60?'Framme':km(left)}</span></div>
       ${tn?`<div class="turn">${ico(tn.t)}<div><b>${tn.a} om ${km(tn.d-cd)}</b>${tn.b}</div></div>`:''}
       <div class="late">${dl>1?`${dur(dl)} efter schemat`:dl<-1?`${dur(-dl)} före schemat`:'I fas med schemat'}, mål ${T(P.total+dl)}</div>
-      <div class="acts"><button class="yel" data-a="done" data-i="${s.i}">Sjön tagen</button><a class="btn" target="_blank" rel="noopener" href="${gm(s)}">Navigera</a></div><div class="acts"><button data-a="skip" data-i="${s.i}">Hoppa över</button><button data-a="stoplive">Avsluta</button></div>`}}
+      <div class="acts"><button class="yel" data-a="done" data-i="${s.i}">Sjön tagen</button><a class="btn" target="_blank" rel="noopener" href="${ghere(s,cd)}">Navigera</a></div><div class="acts"><button data-a="skip" data-i="${s.i}">Hoppa över</button><button data-a="stoplive">Avsluta</button></div>`}}
   else if(q.at){const e=q.at;h=`<div class="to">Vid sjö ${q.n} av ${P.act.length}</div><div class="nm">${e.s.n}<span>${Math.max(1,Math.ceil(e.dep-clock))} min</span></div><div class="turn">${ico('w')}<div><b>${nf(e.s.a,e.s.a<10?1:0)} hektar</b>${e.s.m>40?`${e.s.m} m att gå från vägen`:'Alldeles intill vägen'}${e.br?', paus 15 min':''}</div></div>`}
   else if(q.next){const e=q.next,tn=steps.find(t=>t.d>q.d+5&&t.d<e.s.d-20);h=`<div class="to">Nästa sjö, framme ${T(e.arr)}</div><div class="nm">${e.s.n}<span>${km(e.s.d-q.d)}</span></div><div class="turn">${tn?ico(tn.t)+`<div><b>${tn.a} om ${km(tn.d-q.d)}</b>${tn.b}</div>`:ico('r')+`<div><b>Följ vägen</b>Sjön är nästa stopp</div>`}</div>`}
   else h=`<div class="to">Alla sjöar tagna</div><div class="nm">Mål: Klavreström<span>${km(R.d[N-1]-q.d)}</span></div>`;
@@ -207,7 +215,7 @@ $('#scrub').oninput=e=>{setPlay(false);clock=clamp(e.target.value/1000*span,0,P.
 function openLake(s,scroll){sel=s;setPlay(false);const a=P.at.get(s.i),el=$('#lake'),dn=st.done[s.no];
   el.innerHTML=`<button class="x" data-a="close" aria-label="Stäng">×</button><h3>${s.r}. ${s.n}</h3><dl><dt>${a.skip?'Passeras':'Framme'}</dt><dd>${T(a.arr)}, ${light(P.t0+a.arr*6e4).toLowerCase()}</dd><dt>Längs rutten</dt><dd>${nf(s.d/1000,1)} km</dd><dt>Yta</dt><dd>${nf(s.a,s.a<10?1:0)} hektar</dd><dt>Höjd</dt><dd>${s.h} m ö.h.</dd><dt>Från vägen</dt><dd>${s.m} m${a.walk?`, ${Math.round(a.walk)} min gång`:''}</dd></dl>
   ${s.o||s.u||s.x?`<p class="note">${[s.o&&`Stod som ${s.o} i gamla listan.`,s.x,s.u&&!s.x&&'Sjön saknar namn i kartdatan och är placerad utifrån listans ordning. Kontrollera på plats.'].filter(Boolean).join(' ')}</p>`:''}
-  <div class="acts"><a class="btn" target="_blank" rel="noopener" href="${gm(s)}">Navigera</a><button data-a="${dn?'undo':'done'}" data-i="${s.i}">${dn?'Ångra tagen':'Sjön tagen'}</button><button data-a="${a.skip?'include':'skip'}" data-i="${s.i}">${a.skip?'Ta med':'Hoppa över'}</button></div>`;
+  <div class="acts"><a class="btn" target="_blank" rel="noopener" href="${gurl(null,[],s.c)}">Navigera</a><button data-a="${dn?'undo':'done'}" data-i="${s.i}">${dn?'Ångra tagen':'Sjön tagen'}</button><button data-a="${a.skip?'include':'skip'}" data-i="${s.i}">${a.skip?'Ta med':'Hoppa över'}</button></div>`;
   el.hidden=false;if(innerWidth<=820)$('#sign').style.visibility='hidden';
   const m=Math.max(1400,(s.b[2]-s.b[0])*.35),x=R.p[2*s.k],y=R.p[2*s.k+1];goalV=fitBox([Math.max(s.b[0],x-9000)-m,Math.max(s.b[1],y-9000)-m,Math.min(s.b[2],x+9000)+m,Math.min(s.b[3],y+9000)+m],.12);
   if(scroll){$('#hero').scrollIntoView()}need()}
@@ -215,20 +223,20 @@ function closeLake(){sel=null;$('#lake').hidden=true;$('#sign').style.visibility
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const s=S[b.dataset.i],a=b.dataset.a;
   if(a=='close')return closeLake();if(a=='lake')return openLake(s,true);if(a=='stoplive')return endLive();
   if(a=='done'){st.done[s.no]=Date.now();toast(`${s.n} tagen!`)}if(a=='undo')delete st.done[s.no];
-  if(a=='skip'){st.man[s.no]=1;delete st.done[s.no];toast(`${s.n} hoppas över. ${st.goal<NS?'En reserv tas in om det finns.':''}`)}if(a=='include')st.man[s.no]=0;
+  if(a=='skip'){st.man[s.no]=1;delete st.done[s.no];toast(`${s.n} hoppas över. ${goalOf()<NS?'En reserv tas in om det finns.':''}`)}if(a=='include')st.man[s.no]=0;
   save();refresh();if(st.live)tick();if(sel)openLake(sel)});
 
 /* ---------- Skarpt läge ---------- */
 let watch=null,wl=null;
 async function goLive(){if(!st.live){if(!confirm('Starta resan nu? Klockan börjar gå och avprickade sjöar nollställs.'))return;st.live=Date.now();st.done={};save()}
-  setPlay(false);closeLake();$('#live').hidden=true;$('#speed').hidden=$('#play').hidden=$('#prev').hidden=$('#next').hidden=true;$('#scrub').disabled=true;follow=true;$('#follow').setAttribute('aria-pressed',true);
+  setPlay(false);closeLake();$('#hero').classList.add('islive');$('#live').hidden=true;$('#speed').hidden=$('#play').hidden=$('#prev').hidden=$('#next').hidden=true;$('#scrub').disabled=true;follow=true;$('#follow').setAttribute('aria-pressed',true);
   refresh();tick();goalV=cam();
   if(navigator.geolocation)watch=navigator.geolocation.watchPosition(p=>{const n=D.z,la=p.coords.latitude,lo=p.coords.longitude,x=(lo+180)/360*n-D.o[0],y=(1-Math.asinh(Math.tan(la*rad))/Math.PI)/2*n-D.o[1];
     const nx=nextStop(),hi=nx?nx.k+60:N,done=P.act.filter(s=>st.done[s.no]).pop(),lo2=done?done.k-20:0;let b=1e12,bi=0;for(let i=Math.max(0,lo2);i<Math.min(N,hi);i++){const q=(R.p[2*i]-x)**2+(R.p[2*i+1]-y)**2;if(q<b){b=q;bi=i}}
     gps={x,y,d:R.d[bi]};if(follow)goalV=cam();need()},()=>toast('Ingen GPS. Positionen uppskattas från tidsplanen.'),{enableHighAccuracy:true,maximumAge:5000});
   else toast('Ingen GPS. Positionen uppskattas från tidsplanen.');
   try{wl=await navigator.wakeLock?.request('screen')}catch{}}
-function endLive(){if(!confirm('Avsluta resan? Avprickade sjöar sparas.'))return;st.live=0;save();if(watch!=null)navigator.geolocation.clearWatch(watch);wl?.release?.();gps=null;for(const i of['live','speed','play','prev','next'])$('#'+i).hidden=false;$('#scrub').disabled=false;clock=0;refresh();goalV=fitAll()}
+function endLive(){if(!confirm('Avsluta resan? Avprickade sjöar sparas.'))return;st.live=0;save();if(watch!=null)navigator.geolocation.clearWatch(watch);wl?.release?.();gps=null;$('#hero').classList.remove('islive');for(const i of['live','speed','play','prev','next'])$('#'+i).hidden=false;$('#scrub').disabled=false;clock=0;refresh();goalV=fitAll()}
 function tick(){if(!st.live)return;const s=nextStop(),e=s&&P.at.get(s.i);clock=clamp((Date.now()-st.live)/6e4-delay(),0,e?Math.max(e.arr,e.dep-.01):P.total);need()}
 setInterval(tick,5000);document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&st.live){tick();try{wl=await navigator.wakeLock?.request('screen')}catch{}}});
 $('#live').onclick=goLive;
@@ -239,55 +247,56 @@ function renderPlan(){
   const left=1440-P.total,mx=(1440-P.drive-P.walk-P.brk)/P.act.length,n=P.act.length;
   $('#verdict').textContent=st.live?`Startade ${hhmm(st.live)}. Mål senast ${T(1440)}.`:`${n} sjöar, ${nf(KM)} km. Start ${T(0)}, mål ${T(P.total)}: ${left>=0?`${dur(left)} till godo.`:`${dur(-left)} för sent.`}`;
   const f=Math.max(0,mx),a=Math.floor(f),b=Math.floor((f-a)*60);$('#kval').textContent=`${a}:${pad(b)}`;
-  $('#ktext').textContent=mx>0?`minuter per sjö är allt du har för att klara ${n} sjöar på ett dygn. Du har räknat med ${F.stop(st.stop)}, så resan tar ${dur(P.total)} och ${left>=0?`du har ${dur(left)} till godo`:`du blir ${dur(-left)} sen`}.`:`Körning, gång och pauser tar mer än 24 timmar redan innan du stannat vid någon sjö. Höj tempot eller ta färre sjöar.`;
+  $('#ktext').textContent=mx>0?`minuter per sjö har du på dig för att klara ${n} sjöar på ett dygn. Du har räknat med ${F.stop(st.stop)}, så resan tar ${dur(P.total)} och ${left>=0?`du har ${dur(left)} till godo`:`du blir ${dur(-left)} sen`}.`:`Körning, gång och pauser tar mer än 24 timmar redan innan du stannat vid någon sjö. Höj tempot eller ta färre sjöar.`;
   const w=Math.max(P.total,1440),seg=[['Körning',P.drive,'#fff'],['Vid sjöarna',P.stop,'#a9dcef'],['Till fots',P.walk,'#6fb7dc'],['Pauser',P.brk,'#f4b13d']];
   $('#split').innerHTML=seg.filter(s=>s[1]>0).map(s=>`<div class="${s[1]/w<.055?'tiny':''}" style="width:${s[1]/w*100}%;background:${s[2]}"><b>${s[1]/w<.07?Math.round(s[1])+' min':dur(s[1])}</b><span>${s[0]}</span></div>`).join('')+`<i style="left:${1440/w*100}%"></i>`;
   $('#split').setAttribute('aria-label',seg.map(s=>s[0]+' '+dur(s[1])).join(', '));
-  for(const k in F){$('#'+k).value=st[k];$('#o-'+k).textContent=F[k](st[k])}$('#date').value=st.date;$('#time').value=st.time;
+  $('#goal').max=NS;for(const k in F){const v=k=='goal'?goalOf():st[k];$('#'+k).value=v;$('#o-'+k).textContent=F[k](v)}$('#date').value=st.date;$('#time').value=st.time;
   let dn=null,ri=null,pr=alt(P.t0);for(let c=1;c<=P.total;c++){const v=alt(P.t0+c*6e4);if(pr>-.83&&v<=-.83&&dn==null)dn=c;if(pr<=-.83&&v>-.83&&ri==null)ri=c;pr=v}
   const nite=P.ev.filter(e=>alt(P.t0+e.arr*6e4)<-.83).length,half=P.ev[Math.floor(n/2)-1],big=S.reduce((a,b)=>a.a>b.a?a:b);
-  const M=[[half&&T(half.arr),`Halvvägs, ${half?.s.n}`],[dn!=null?T(dn):'–','Solen går ner'],[ri!=null?T(ri):'–','Solen går upp'],[nite+' sjöar','medan solen är nere'],[nf(KM/P.drive*60)+' km/h','snittfart när du kör'],[nf(D.facts.up)+' m','stigning totalt']];
+  const M=[[half&&T(half.arr),`Halvvägs, ${half?.s.n}`],[dn!=null?T(dn):'–','Solen går ner'],[ri!=null?T(ri):'–','Solen går upp'],[nite+' sjöar','medan solen är nere'],[nf(KM/P.drive*60)+' km/h','snittfart när du kör'],[nf(C.facts.up)+' m','stigning totalt']];
   $('#mile').innerHTML=M.map(m=>`<div><b>${m[0]}</b><span>${m[1]}</span></div>`).join('')}
-let rf;for(const k of['goal','stop','tempo','walk','breaks'])$('#'+k).oninput=e=>{st[k]=+e.target.value;save();plan();renderPlan();clock=Math.min(clock,P.total);cancelAnimationFrame(rf);rf=requestAnimationFrame(()=>{drawProfBase();need()})};
+let rf;for(const k of['goal','stop','tempo','walk','breaks'])$('#'+k).oninput=e=>{if(k=='goal')st.goals={...st.goals,[C.id]:+e.target.value};else st[k]=+e.target.value;save();plan();renderPlan();clock=Math.min(clock,P.total);cancelAnimationFrame(rf);rf=requestAnimationFrame(()=>{drawProfBase();need()})};
 for(const k of['goal','stop','tempo','walk','breaks'])$('#'+k).onchange=()=>refresh();
 for(const k of['date','time'])$('#'+k).onchange=e=>{if(e.target.value){st[k]=e.target.value;save();refresh()}};
-$('#reset').onclick=()=>{st={...DEF(),done:st.done,live:st.live};save();refresh()};
+$('#reset').onclick=()=>{st={...DEF(),done:st.done,live:st.live,rt:st.rt};save();refresh()};
 
 /* ---------- Vägbeskrivning ---------- */
 let leg=-1;
 const SURF={a:['Asfalt','#0a4f97','#fff'],g:['Grus och mindre vägar','#f4b13d','#0d2233'],u:['Skogsväg','#2c6a53','#fff']};
-const byStop=S.map((s,i)=>steps.filter(t=>t.d>(i?S[i-1].d:-1)&&t.d<=s.d)),tail=steps.filter(t=>t.d>S[NS-1].d);
 function li(t,nd,s){const near=t.t=='u'&&S.find(q=>Math.abs(q.d-t.d)<150);return`<li>${ico(t.t)}<div><b>${near?'Vänd vid '+near.n:t.a}</b><span>${t.b}</span></div><em>${km(Math.max(10,nd-t.d))}</em></li>`}
 function renderRoad(){
   const open=new Set([...document.querySelectorAll('#road details[open]')].map(d=>d.dataset.n));let h='',pl=-1;
   $('#legs').innerHTML=['Hela rutten',...LEG.map((l,i)=>`Etapp ${i+1}`)].map((t,i)=>`<button data-l="${i-1}" aria-pressed="${leg==i-1}">${t}</button>`).join('');
   S.forEach((s,i)=>{const L=legOf(s.d);if(leg>=0&&L!=leg)return;const a=P.at.get(s.i);
-    if(L!=pl){pl=L;const d0=L?R.d[D.route.legs[L-1]]:0,d1=L<2?R.d[D.route.legs[L]]:R.d[N-1];h+=`<li class="etapp">${LEG[L][0]} till ${LEG[L][1]}, ${nf((d1-d0)/1000)} km</li>`}
+    if(L!=pl){pl=L;const d0=L?R.d[C.route.legs[L-1]]:0,d1=L<2?R.d[C.route.legs[L]]:R.d[N-1];h+=`<li class="etapp">${LEG[L][0]} till ${LEG[L][1]}, ${nf((d1-d0)/1000)} km</li>`}
     const p=i?S[i-1]:null,dd=s.d-(p?p.d:0),dt=(s.t-(p?p.t:0))*P.tf,sp=byStop[i],dn=st.done[s.no];
     h+=`<li class="${a.skip?'skip':''} ${dn?'ok':''}"><details data-n="${s.no}"${open.has(''+s.no)?' open':''}><summary><span class="num">${s.r}</span><span class="n">${s.n}<span class="sub">${a.skip?'Hoppas över, du åker förbi':s.m>40?`Gå ${s.m} m till stranden`:'Intill vägen'}</span></span><span class="leg">${!i?'Start':dd<30?'Samma plats':km(dd)+', '+(dt<1?'under 1 min':dur(dt))}</span><span class="eta">${T(a.arr)}</span></summary>
     <ol class="st">${sp.length?(sp[0].d-(p?p.d:0)>40?`<li>${ico('r')}<div><b>${i?'Kör vidare':'Starta i Klavreström'}</b><span>Följ vägen</span></div><em>${km(sp[0].d-(p?p.d:0))}</em></li>`:'')+sp.map((t,j)=>li(t,sp[j+1]?.d??s.d)).join(''):dd>30?`<li>${ico('r')}<div><b>Följ vägen</b><span>Inga svängar</span></div><em>${km(dd)}</em></li>`:''}
-    <li>${ico(a.skip?'r':'m')}<div><b>${a.skip?'Passera':'Framme vid'} ${s.n}</b><span>${nf(s.a,s.a<10?1:0)} hektar, ${s.h} m ö.h.${a.skip?'':`, kör vidare ${T(a.dep)}`}</span></div><em></em></li>
-    <li class="act" style="display:flex"><a target="_blank" rel="noopener" href="${gm(s)}">Navigera hit</a><button data-a="lake" data-i="${i}">Visa på kartan</button><button data-a="${dn?'undo':'done'}" data-i="${i}">${dn?'Ångra tagen':'Sjön tagen'}</button><button data-a="${a.skip?'include':'skip'}" data-i="${i}">${a.skip?'Ta med':'Hoppa över'}</button></li></ol></details></li>`;
+    ${C.gates.filter(g=>R.d[g.k]>(p?p.d:-1)&&R.d[g.k]<=s.d).map(g=>`<li class="warn">${ico('b')}<div><b>Här finns en ${g.t} på kartan</b><span>Kontrollera att den är öppen innan ni åker</span></div><em>vid km ${nf(R.d[g.k]/1000)}</em></li>`).join('')}<li>${ico(a.skip?'r':'m')}<div><b>${a.skip?'Passera':'Framme vid'} ${s.n}</b><span>${nf(s.a,s.a<10?1:0)} hektar, ${s.h} m ö.h.${a.skip?'':`, kör vidare ${T(a.dep)}`}</span></div><em></em></li>
+    <li class="act" style="display:flex"><a target="_blank" rel="noopener" href="${gleg(s)}">Google Maps, från förra stoppet</a><button data-a="lake" data-i="${i}">Visa på kartan</button><button data-a="${dn?'undo':'done'}" data-i="${i}">${dn?'Ångra tagen':'Sjön tagen'}</button><button data-a="${a.skip?'include':'skip'}" data-i="${i}">${a.skip?'Ta med':'Hoppa över'}</button></li></ol></details></li>`;
     if(a.br)h+=`<li class="pause">Paus ${a.br} min</li>`});
   if(leg<0||leg==2){const l=S[NS-1];h+=`<li><details data-n="end"${open.has('end')?' open':''}><summary><span class="num">Mål</span><span class="n">Klavreström<span class="sub">Tillbaka där du började</span></span><span class="leg">${km(R.d[N-1]-l.d)}, ${dur((DRIVE-l.t)*P.tf)}</span><span class="eta">${T(P.total)}</span></summary><ol class="st">${tail.map((t,j)=>li(t,tail[j+1]?.d??R.d[N-1])).join('')}</ol></details></li>`}
   $('#road').innerHTML=h;
-  const ac=P.act.filter(s=>leg<0||legOf(s.d)==leg),c=matchMedia('(pointer:coarse)').matches?4:10;let g='<span>Öppna i Google Maps:</span>';
-  for(let i=0;i<ac.length;i+=c){const q=ac.slice(i,i+c),e=q[q.length-1];g+=`<a target="_blank" rel="noopener" href="${gm(e,q.length>1?'&waypoints='+encodeURIComponent(q.slice(0,-1).map(s=>s.c.join()).join('|')):'')}">Sjö ${q[0].r}–${e.r}</a>`}
+  // Google Maps-länkar: sjöar plus styrpunkter, varje länk börjar där den förra slutade
+  const seq=[];for(const s of S){for(const v of s.v||[])seq.push({c:v,d:v[2]});if(P.on.has(s.i))seq.push({c:s.c,d:s.d,s})}
+  for(const v of C.end.v)seq.push({c:v,d:v[2]});seq.push({c:C.end.c,d:R.d[N-1],s:{r:'mål'}});
+  let g='<span>Google Maps, i tur och ordning:</span>',from={c:C.start,d:0},i=0;
+  while(i<seq.length){let j=Math.min(i+MAXW,seq.length-1);while(j>i&&!seq[j].s)j--;if(!seq[j].s){j=i;while(!seq[j].s)j++}
+    const q=seq.slice(i,j+1),e=q[q.length-1],f=q.find(x=>x.s);if(leg<0||legOf(from.d)==leg||legOf(e.d-1)==leg)g+=`<a target="_blank" rel="noopener" href="${gurl(from.c,q.slice(0,-1).filter(x=>x.d-from.d>30).slice(-MAXW).map(x=>x.c),e.c)}">${f.s.r==e.s.r?(e.s.r=='mål'?'Till målet':'Sjö '+e.s.r):`Sjö ${f.s.r}–${e.s.r}`}</a>`;from=e;i=j+1}
   $('#gmaps').innerHTML=g}
 $('#legs').onclick=e=>{const b=e.target.closest('[data-l]');if(b){leg=+b.dataset.l;renderRoad()}};
 const allOpen=v=>{document.querySelectorAll('#road details').forEach(d=>d.open=v);$('#openall').textContent=v?'Stäng alla':'Öppna alla'};
 $('#openall').onclick=()=>allOpen(!document.querySelector('#road details[open]'));
 $('#print').onclick=()=>{allOpen(true);print()};
-$('#gpx').onclick=()=>{const n=D.z,ll=(x,y)=>{const lo=(x+D.o[0])/n*360-180,la=Math.atan(Math.sinh(Math.PI*(1-2*(y+D.o[1])/n)))/rad;return`lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"`};
+$('#gpx').onclick=()=>{const n=D.z,at=(x,y)=>{const lo=(x+D.o[0])/n*360-180,la=Math.atan(Math.sinh(Math.PI*(1-2*(y+D.o[1])/n)))/rad;return`lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"`};
   let o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="100 sjöar" xmlns="http://www.topografix.com/GPX/1/1">\n';
   for(const s of P.act)o+=`<wpt lat="${s.c[0]}" lon="${s.c[1]}"><name>${s.r} ${s.n}</name></wpt>\n`;o+='<trk><name>100 sjöar på 24 timmar</name><trkseg>\n';
-  for(let i=0;i<N;i++)o+=`<trkpt ${ll(R.p[2*i],R.p[2*i+1])}><ele>${R.e[i]}</ele></trkpt>\n`;o+='</trkseg></trk></gpx>';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o],{type:'application/gpx+xml'}));a.download='100-sjoar.gpx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+  for(let i=0;i<N;i++)o+=`<trkpt ${at(R.p[2*i],R.p[2*i+1])}><ele>${R.e[i]}</ele></trkpt>\n`;o+='</trkseg></trk></gpx>';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o],{type:'application/gpx+xml'}));a.download=`100-sjoar-${C.id}.gpx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 
 /* ---------- Sjölistan ---------- */
 let same=false;
-const shape=s=>s.g.map(p=>{let o='M';for(let i=0;i<p.length;i+=2)o+=(p[i]-s.b[0]|0)+' '+(p[i+1]-s.b[1]|0)+' ';return o+'Z'}).join('');
-S.forEach(s=>s.path=shape(s));
 function renderGrid(){
   const q=$('#q').value.trim().toLowerCase(),f=$('#filt').value,o=$('#sort').value;
   const l=S.filter(s=>(!q||s.n.toLowerCase().includes(q)||(s.o||'').toLowerCase().includes(q))&&(!f||(f=='done'?st.done[s.no]:f=='skip'?!P.on.has(s.i):P.on.has(s.i)&&!st.done[s.no])));
@@ -300,14 +309,22 @@ $('#scale').onclick=e=>{same=!same;e.target.setAttribute('aria-pressed',same);re
 
 /* ---------- Start ---------- */
 let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
-function refresh(){plan();clock=Math.min(clock,P.total);renderPlan();renderRoad();renderGrid();drawProfBase();need()}
-{const f=D.facts.surf,t=f.a+f.g+f.u,big=S.reduce((a,b)=>a.a>b.a?a:b),sm=S.reduce((a,b)=>a.a<b.a?a:b),un=S.filter(s=>s.u).length;
+function refresh(){renderRoutes();plan();clock=Math.min(clock,P.total);renderPlan();renderRoad();renderGrid();drawProfBase();need()}
+function renderFacts(){const f=C.facts.surf,t=f.a+f.g+f.u,big=S.reduce((a,b)=>a.a>b.a?a:b),sm=S.reduce((a,b)=>a.a<b.a?a:b),un=S.filter(s=>s.u).length;
   $('#surf').innerHTML=['a','g','u'].map(k=>`<div style="width:${f[k]/t*100}%;background:${SURF[k][1]};color:${SURF[k][2]}"><b>${nf(f[k])} km</b><span>${SURF[k][0]}</span></div>`).join('');
-  $('#vlead').textContent=`Rutten är ${nf(KM)} km med ${steps.length} svängar och vändningar, och drygt var femte kilometer går på skogsväg. Tryck på en sjö för att se vägen dit från den förra. Vägbommar syns inte i kartdatan, så ha en reservsjö redo.`;
+  $('#vlead').textContent=`${C.label}: ${nf(KM)} km med ${steps.length} svängar och vändningar, varav ${nf(f.u)} km på skogsväg. Tryck på en sjö för att se vägen dit från den förra. Alla vägbommar finns inte i kartdatan, så ha en reservsjö redo.`;
+  $('#sh').textContent=`Alla ${NS} sjöar`;
   $('#slead').textContent=`Störst är ${big.n} med ${nf(big.a)} hektar, minst är ${sm.n} med ${nf(sm.a,1)}. Tryck på en sjö för att se den på kartan.`;
-  $('#bonus').innerHTML=D.bonus.map(b=>`<li><b>${b.n}</b><span>vid km ${nf(b.d)}, ${b.m} m från vägen, ${nf(b.a,b.a<10?1:0)} ha</span></li>`).join('');
-  $('#fnote').textContent=`Den gamla listan hade 111 rader. Hultasjön och Sturskasjön stod två gånger, så det är 109 olika sjöar. Felstavade namn är rättade efter kartan. ${un} sjöar saknar eget namn i kartdatan och är placerade efter listans ordning; det står på sjöns kort.`}
-refresh();setPlay(false);new ResizeObserver(resize).observe(cv);document.fonts?.ready.then(()=>{drawProfBase();need()});
+  $('#bonus').innerHTML=C.bonus.map(b=>`<li><b>${b.n}</b><span>vid km ${nf(b.d)}, ${b.m} m från vägen, ${nf(b.a,b.a<10?1:0)} ha</span></li>`).join('');
+  $('#fnote').textContent=(C.id=='orig'?'Den gamla listan hade 111 rader. Hultasjön och Sturskasjön stod två gånger, så det är 109 olika sjöar. Felstavade namn är rättade efter kartan. ':'Den korta rutten är framräknad av en optimerare som provat över en miljon kombinationer av sjöar och vägar runt Klavreström. ')+(un?`${un} av sjöarna saknar eget namn i kartdatan och är placerade efter den gamla listans ordning; det står på sjöns kort.`:'')}
+/* ---------- Ruttväljaren ---------- */
+function renderRoutes(){const cur=C;let h='';
+  for(const c of ROUTES){use(c);plan();const left=1440-P.total,b=c.RB,w=b[2]-b[0],hh=b[3]-b[1];let d='M';for(let i=0;i<c.N;i+=3)d+=(R.p[2*i]-b[0]|0)+' '+(R.p[2*i+1]-b[1]|0)+' ';
+    h+=`<button data-rt="${c.id}" aria-pressed="${c===cur}"><svg viewBox="-900 -900 ${w+1800} ${hh+1800}" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${d}"/></svg><strong>${c.id=='orig'?'Ursprungliga rutten':`Korta rutten, ${c.NS}`}</strong><dl><dt>Sjöar</dt><dd>${P.act.length}${P.act.length<c.NS?` av ${c.NS}`:''}</dd><dt>Sträcka</dt><dd>${nf(KM)} km</dd><dt>Skogsväg</dt><dd>${nf(c.facts.surf.u)} km</dd><dt>Total tid</dt><dd>${dur(P.total)}</dd></dl><span class="res">${left>=0?dur(left)+' till godo':dur(-left)+' för sent'}</span></button>`}
+  use(cur);$('#rlist').innerHTML=h;$('#rsel').innerHTML=ROUTES.map(c=>`<option value="${c.id}"${c===cur?' selected':''}>${c.label}</option>`).join('');$('#rsel').disabled=!!st.live;}
+function pick(id){if(st.live)return toast('Avsluta resan innan du byter rutt.');const c=ROUTES.find(x=>x.id==id);if(!c||c===C)return;setPlay(false);closeLake();hov=null;use(c);st.rt=id;leg=-1;clock=0;save();refresh();renderFacts();signKey='';goalV=fitAll();need();toast(c.label+' vald')}
+$('#rlist').onclick=e=>{const b=e.target.closest('[data-rt]');if(b){pick(b.dataset.rt);$('#rlist').querySelector(`[data-rt="${C.id}"]`)?.focus({preventScroll:true})}};$('#rsel').onchange=e=>pick(e.target.value);
+renderFacts();refresh();setPlay(false);new ResizeObserver(resize).observe(cv);document.fonts?.ready.then(()=>{drawProfBase();need()});
 if(st.live)goLive();requestAnimationFrame(frame);
 if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

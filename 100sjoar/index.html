@@ -17,7 +17,8 @@
   <div class="title">
     <h1>100 sjöar på 24 timmar</h1>
     <p id="verdict"></p>
-    <nav><a href="#plan">Tidsplan</a><a href="#vag">Vägbeskrivning</a><a href="#sjoar">Sjöarna</a></nav>
+    <label class="rsel">Rutt <select id="rsel"></select></label>
+    <nav><a href="#rutter">Rutter</a><a href="#plan">Tidsplan</a><a href="#vag">Vägbeskrivning</a><a href="#sjoar">Sjöarna</a></nav>
   </div>
   <aside class="sign" id="sign" aria-label="Nästa sjö"></aside>
   <div class="zoom">
@@ -45,6 +46,13 @@
 </header>
 
 <main>
+<section class="rutter band" id="rutter">
+  <div class="wrap">
+    <h2>Välj rutt</h2>
+    <p class="lead">Den ursprungliga rutten, eller en kortare som är framräknad för att nå så många sjöar som möjligt på så kort tid som möjligt. Alla börjar och slutar i Klavreström. Tiderna följer dina val i tidsplanen.</p>
+    <div class="rlist" id="rlist"></div>
+  </div>
+</section>
 <section class="plan band" id="plan">
   <div class="wrap">
     <h2>Så räcker dygnet</h2>
@@ -63,7 +71,7 @@
     <div class="mile" id="mile"></div>
     <details class="how"><summary>Så räknas tiden</summary>
       <p>Körtiden räknas var 20:e meter längs rutten från vägtyp, skyltad hastighet, underlag och kurvor, med inbromsning och acceleration vid varje stopp och vändning. Grusväg räknas som ungefär 42–52 km/h, skogsväg 20–25 km/h. Skyltad hastighet saknas på många småvägar och är då uppskattad.</p>
-      <p>Gångtiden är tur och retur från närmaste punkt på rutten till strandkanten, fågelvägen plus 25 %. Sjöar inom 40 meter räknas utan gångtid. När du väljer färre sjöar än 109 hoppas de med längst gångväg över först. Rutten är densamma ändå.</p>
+      <p>Gångtiden är tur och retur från närmaste punkt på rutten till strandkanten, fågelvägen plus 25 %. Sjöar inom 40 meter räknas utan gångtid. När du väljer färre sjöar än rutten har hoppas de med längst gångväg över först. Rutten är densamma ändå.</p>
       <p>Det är en uppskattning utan trafik, vägbommar och tjällossning. Provkör gärna en bit och justera körtempot.</p>
     </details>
   </div>
@@ -79,13 +87,14 @@
       <button id="openall">Öppna alla</button><button id="gpx">Ladda ner GPX</button><button id="print">Skriv ut</button>
     </div>
     <div id="gmaps" class="gmaps"></div>
+    <p class="hint">Varje länk börjar där den förra slutade och går efter koordinater. Google visar ibland närmaste adress i stället för koordinaten. Punkter som inte är sjöar är styrpunkter som håller Google kvar på rätt väg. I skogen är GPX-filen säkrast: appar som Organic Maps och OsmAnd följer den exakt.</p>
     <ol class="road" id="road"></ol>
   </div>
 </section>
 
 <section class="sjoar band" id="sjoar">
   <div class="wrap">
-    <h2>Alla 109 sjöar</h2>
+    <h2 id="sh">Alla sjöar</h2>
     <p class="lead" id="slead"></p>
     <div class="tools">
       <input type="search" id="q" placeholder="Sök sjö" aria-label="Sök sjö">

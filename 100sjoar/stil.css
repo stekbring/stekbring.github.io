@@ -58,6 +58,19 @@ svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-
 #scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
 .strip:focus-within{outline:3px solid var(--yel);outline-offset:2px}
 
+.rsel{display:inline-flex;align-items:center;gap:10px;margin-top:12px;font-weight:700;pointer-events:auto}
+.rsel select{height:44px;border:0;border-radius:8px;padding:0 10px;background:var(--yel);color:var(--ink);font-weight:800;max-width:100%}
+
+/* Rutter */
+.rlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.rlist button{text-align:left;padding:18px;border-radius:14px;background:#e4eef7;color:var(--ink);font-weight:500;display:flex;flex-direction:column;gap:12px}
+.rlist svg{height:130px;width:100%;color:var(--blue)}.rlist path{stroke-width:3}
+.rlist strong{font-size:21px;line-height:1.1}
+.rlist dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:16px}.rlist dd{margin:0;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.rlist .res{font-size:19px;font-weight:800;padding-top:12px;border-top:2px solid #0a4f9733}
+.rlist [aria-pressed=true]{background:var(--blue);color:#fff}.rlist [aria-pressed=true] svg,.rlist [aria-pressed=true] .res{color:var(--yel)}.rlist [aria-pressed=true] .res{border-color:#ffffff4d}
+.hint{font-size:15px;max-width:80ch;color:#33495a;margin-bottom:18px}
+
 /* Tidsplan */
 .plan{background:var(--blue);color:#fff}
 .key{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;margin:28px 0 30px}
@@ -83,7 +96,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .mile b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}.mile span{font-size:15px}
 .how{margin-top:32px;max-width:70ch}.how summary{cursor:pointer;font-weight:700;padding:10px 0}.how p{margin:8px 0;font-size:16px}
 
-@media(min-width:821px){.split .tiny{padding:0;font-size:0}.split .tiny *{display:none}}
+@media(min-width:821px){.split div:not(.tiny),.surf div{min-width:92px}.split .tiny{padding:0;font-size:0}.split .tiny *{display:none}}
 
 /* Vägbeskrivning */
 .lead{font-size:19px;margin:14px 0 24px;max-width:62ch}
@@ -112,6 +125,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .st li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;padding:7px 0;line-height:1.25}
 .st svg{width:40px;height:40px;padding:6px;background:var(--blue);color:#fff;border-radius:7px;stroke-width:2.8}
 .st b{display:block}.st span{color:#33495a;font-size:16px}.st em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st .warn svg{background:#c0272d}
 .st .act{display:flex;flex-wrap:wrap;gap:10px;padding-top:12px}.st .act a{display:grid;place-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--blue);color:#fff;text-decoration:none;font-weight:700}
 
 /* Sjöar */
@@ -133,6 +147,7 @@ footer p{margin-bottom:12px;max-width:80ch}footer a{color:#fff;margin-right:18px
 .toast.on{transform:translate(-50%,0)}
 
 @media(max-width:820px){
+  .islive .rsel,.islive .title nav{display:none}
   .title{right:16px;max-width:none}.title p{margin-top:8px}.title nav{gap:0 18px}
   .sign{top:auto;bottom:calc(var(--ph,186px) + 12px);left:16px;right:70px;width:auto;padding:13px 16px 11px;border-radius:12px}
   .sign .to{font-size:14px}.sign .nm{font-size:22px}.sign .turn{margin-top:8px;padding-top:8px;font-size:15px}.sign .turn svg{width:30px;height:30px}.sign .turn b{font-size:16px}
@@ -146,5 +161,6 @@ footer p{margin-bottom:12px;max-width:80ch}footer a{color:#fff;margin-right:18px
   .road .n{font-size:19px}.st{padding-left:0}.road .pause{padding-left:16px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px}.grid svg{height:84px}.grid button{padding:8px 4px}.grid b{font-size:15px}
 }
+@media(max-width:820px) and (max-height:760px){.title nav{display:none}.title h1{font-size:28px}.title p{font-size:15px;margin-top:5px}.rsel{margin-top:6px}.hero:not(.islive) .sign .turn{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.toast{transition:none}}
-@media print{.hero,.plan,.sjoar,footer,.tools,.gmaps,.act,.toast{display:none!important}.band{padding:0}body{font-size:12px}.road>li{break-inside:avoid}.st li{padding:2px 0}.st svg{width:24px;height:24px;color:#000;background:none}}
+@media print{.rutter,.hint,.hero,.plan,.sjoar,footer,.tools,.gmaps,.act,.toast{display:none!important}.band{padding:0}body{font-size:12px}.road>li{break-inside:avoid}.st li{padding:2px 0}.st svg{width:24px;height:24px;color:#000;background:none}}
