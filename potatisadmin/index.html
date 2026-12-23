@@ -154,9 +154,9 @@
 </head>
 <body>
 <main class="wrap" style="padding:20px 20px 64px">
-  <div id="gate" class="card stack" hidden style="max-width:560px;margin:30px auto">
+  <div id="gate" class="card stack" style="max-width:560px;margin:30px auto">
     <h1 style="font-size:34px">Admin</h1>
-    <div id="gate-body" class="stack"></div>
+    <div id="gate-body" class="stack"><p class="muted">Kontrollerar inloggningen…</p></div>
   </div>
 
   <div id="app" hidden class="stack" style="gap:20px">
@@ -466,12 +466,11 @@ import { stockOutFor, applyOut, tracking } from '../koppotatis/js/stock.js';
 import { saveStock } from '../koppotatis/js/store.js';
 
 chrome('admin', '../koppotatis/');
-let s = await getSettings();
-let subs = [], groups = {}, invites = [], cands = [], map = null, layers = null, K = 1, lastRounds = [], resumed = false;
-const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
-
+let s = null, pageReady;
+// Inloggningen kontrolleras direkt, medan resten laddas
 adminGate({
   text: 'Logga in med ett adminkonto för att se prenumeranterna.',
+  ready: new Promise((r) => { pageReady = r; }),
   open: async () => {
     $('#demo-tools').hidden = !DEMO;
     await load();
@@ -479,6 +478,9 @@ adminGate({
     resumed = true;
   },
 });
+s = await getSettings();
+let subs = [], groups = {}, invites = [], cands = [], map = null, layers = null, K = 1, lastRounds = [], resumed = false;
+const COLORS = ['#8A2A1D', '#2F5A2C', '#1F5F7A', '#C98A1E'];
 
 async function load() {
   s = await getSettings();
@@ -1344,6 +1346,7 @@ $('#save-settings').addEventListener('click', async () => {
 });
 $('#seed').onclick = async () => { demoSeed(s); toast('18 testkunder skapade (tre av dem delar frakt)'); load(); };
 $('#reset').onclick = () => { if (confirm('Tömma all demodata, även testkonton?')) { demoReset(); location.reload(); } };
+pageReady();
 </script>
 </body>
 </html>

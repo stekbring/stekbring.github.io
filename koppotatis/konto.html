@@ -33,6 +33,9 @@
     </div>
   </section>
 
+  <!-- ADMINKONTO: bekräfta e-posten (potatisadmin/gate.js) -->
+  <section id="confirm" hidden style="max-width:560px;margin:20px auto"><div class="card card-shadow stack"><h1 style="font-size:36px">Adminkonto</h1><div id="confirm-body" class="stack"></div></div></section>
+
   <!-- KONTOT -->
   <section id="dash" hidden class="stack" style="gap:28px">
     <div class="row" style="justify-content:space-between">
@@ -157,6 +160,7 @@
 <script type="module">
 import { onUser, adminEmail, signIn, signUp, signOut, resetPassword, getSub, saveSub, getSettings, getUserDoc, saveUserDoc, DEMO, getStock, listDemand, addQueue } from './js/store.js';
 import { limitOn, checkOrder, drawLimitBox } from './js/stock.js';
+import { confirmMail } from '../potatisadmin/gate.js';
 import { chrome, $, $$, esc, kr, kgFmt, potatoes, boxesFor, boxText, ringFor, SIZES, PAYMENTS, roundHalf, toast, deliveryMonth, monthName, fmtDate, orderNo } from './js/common.js';
 import { byId, recipeArt, showRecipe, varietyChips } from './js/recipes.js';
 import { varietyPicker, cleanVarieties } from './js/varieties.js';
@@ -169,6 +173,7 @@ const next = (() => { const n = new URLSearchParams(location.search).get('next')
 // Kommer man från adminsidan gäller inloggningen ett adminkonto
 const forAdmin = !!next && new URL(next).pathname.startsWith(new URL('../potatisadmin/', location.href).pathname);
 if (forAdmin) $('#auth h1').textContent = 'Adminkonto';
+let leaving = false, stopConfirm = null; // leaving = på väg till nästa sida, kontot ska inte blinka förbi
 let mode = 'in', user = null, sub = null, cog = null, invs = { open: [], joined: [] }, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
 
 /* ── inloggning ── */
@@ -183,13 +188,19 @@ $$('[data-t]').forEach((b) => b.addEventListener('click', () => {
 if (new URLSearchParams(location.search).get('skapa')) $('[data-t="up"]').click(); // t.ex. Skapa adminkonto
 $('#auth-form').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#a-err').textContent = '';
+  const btn = $('#a-btn'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = mode === 'up' ? 'Skapar kontot…' : 'Loggar in…';
+  leaving = !!next;
   try {
     // Bara adresserna i adminlistan kan få ett adminkonto
     if (mode === 'up' && forAdmin && !DEMO && !adminEmail({ email: $('#a-email').value.trim() })) throw new Error('Den här adressen finns inte i adminlistan, så inget konto skapades. Kontrollera stavningen.');
     if (mode === 'up') await signUp($('#a-name').value.trim(), $('#a-email').value, $('#a-pw').value);
     else await signIn($('#a-email').value, $('#a-pw').value);
-    if (next) location.href = next;
+    if (forAdmin && !DEMO && adminEmail({ email: $('#a-email').value.trim() })) return; // onUser nedan tar vid
+    if (next) { location.href = next; return; }
+    btn.disabled = false; btn.textContent = label;
   } catch (ex) {
+    leaving = false; btn.disabled = false; btn.textContent = label;
     if (ex.taken) $('[data-t="in"]').click(); // kontot finns: byt till Logga in, e-posten står kvar
     $('#a-err').textContent = ex.message;
   }
@@ -202,6 +213,17 @@ $('#logout').addEventListener('click', () => signOut());
 
 onUser(async (u) => {
   user = u;
+  if (stopConfirm) { stopConfirm(); stopConfirm = null; }
+  $('#confirm').hidden = true;
+  // Adminkonto: rakt till rutan för bekräftelse, eller vidare till adminsidan om adressen redan är bekräftad
+  if (u && forAdmin && !DEMO && adminEmail(u)) {
+    if (u.verified) { location.replace(next); return; }
+    $('#auth').hidden = true; $('#dash').hidden = true; $('#confirm').hidden = false;
+    stopConfirm = confirmMail($('#confirm-body'), u, { back: next, done: () => location.replace(next) });
+    return;
+  }
+  if (u && leaving) return;
+  if (!u) { leaving = false; $('#a-btn').disabled = false; $('#a-btn').textContent = mode === 'up' ? 'Skapa konto' : 'Logga in'; }
   $('#auth').hidden = !!u; $('#dash').hidden = !u;
   if (!u) return;
   $('#hello').textContent = 'Hej ' + (u.name || u.email.split('@')[0]) + '!';
