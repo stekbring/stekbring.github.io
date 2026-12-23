@@ -8,6 +8,7 @@ service cloud.firestore {
       // Skapa adminkontot (Authentication → Users → Lägg till användare) INNAN du publicerar reglerna, så att ingen annan hinner ta adressen.
       // E-posten måste vara bekräftad. Det blir den när lösenordet väljs via länken i mejlet "Återställ lösenord".
       return request.auth != null
+        && request.auth.token.email_verified == true
         && request.auth.token.email in ['oekbring@gmail.com', 'ocahlgren@gmail.com'];
     }
     function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
