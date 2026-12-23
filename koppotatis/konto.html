@@ -164,7 +164,8 @@ import { coOn, myGroup, myShipping, members, activeCount, shareWord, radiusText,
 
 chrome('konto.html');
 const s = await getSettings();
-const next = new URLSearchParams(location.search).get('next');
+// Sidan man ska vidare till efter inloggning. Bara adresser på den egna sajten godtas.
+const next = (() => { const n = new URLSearchParams(location.search).get('next'); if (!n) return null; try { const u = new URL(n, location.href); return u.origin === location.origin ? u.href : null; } catch { return null; } })();
 let mode = 'in', user = null, sub = null, cog = null, invs = { open: [], joined: [] }, udoc = { recipes: {} }, rfilter = 'alla', newKg = null, newSize = null, picker = null;
 
 /* ── inloggning ── */

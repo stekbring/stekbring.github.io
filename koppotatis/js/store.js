@@ -3,17 +3,22 @@ import { CONFIG } from './config.js';
 
 export const DEMO = !CONFIG.firebase;
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
-let fb = null;
+let fbReady = null;
 
-async function initFb() {
-  if (fb) return fb;
+// Startas bara en gång, även om flera delar av sidan frågar samtidigt
+function initFb() {
+  if (!fbReady) fbReady = startFb().catch((e) => { fbReady = null; throw e; });
+  return fbReady;
+}
+async function startFb() {
   const [app, auth, fs] = await Promise.all([
     import(FB + 'firebase-app.js'),
     import(FB + 'firebase-auth.js'),
     import(FB + 'firebase-firestore.js'),
   ]);
   const a = app.initializeApp(CONFIG.firebase);
-  fb = { auth, fs, A: auth.getAuth(a), D: fs.getFirestore(a) };
+  const fb = { auth, fs, A: auth.getAuth(a), D: fs.getFirestore(a) };
+  fb.A.languageCode = 'sv'; // mejlet för nytt lösenord skickas på svenska
   return fb;
 }
 
@@ -33,7 +38,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 export async function onUser(cb) {
   if (DEMO) { listeners.add(cb); cb(demoUser()); return () => listeners.delete(cb); }
   const { auth, A } = await initFb();
-  return auth.onAuthStateChanged(A, (u) => cb(u ? { uid: u.uid, email: u.email, name: u.displayName || '' } : null));
+  return auth.onAuthStateChanged(A, (u) => cb(u ? { uid: u.uid, email: u.email, name: u.displayName || '', verified: u.emailVerified } : null));
 }
 
 export async function signUp(name, email, pw) {
@@ -67,7 +72,8 @@ export async function signIn(email, pw) {
 export async function resetPassword(email) {
   if (DEMO) throw new Error('I demoläget finns ingen återställning – skapa ett nytt testkonto.');
   const { auth, A } = await initFb();
-  await auth.sendPasswordResetEmail(A, email.trim());
+  if (!email.trim()) throw new Error('Skriv din e-post först.');
+  try { await auth.sendPasswordResetEmail(A, email.trim()); } catch (e) { throw new Error(fbErr(e)); }
 }
 
 export async function signOut() {
@@ -79,8 +85,10 @@ export async function signOut() {
 export function isAdmin(user) {
   if (!user) return false;
   if (DEMO) return true; // i demoläget får alla testa adminsidan
-  return CONFIG.adminEmails.map((e) => e.toLowerCase()).includes((user.email || '').toLowerCase());
+  return adminEmail(user) && !!user.verified; // reglerna i Firestore kräver också bekräftad e-post
 }
+// Står adressen i adminlistan? (Den kan ändå sakna bekräftelse.)
+export const adminEmail = (user) => !!user && CONFIG.adminEmails.map((e) => e.toLowerCase()).includes((user.email || '').toLowerCase());
 
 function fbErr(e) {
   const c = e && e.code || '';
@@ -113,6 +121,9 @@ export async function saveSettings(s) {
 }
 
 /* ───────── prenumerationer ───────── */
+// Skriver bara de fält som skickas med, men byter ut varje fält helt. (Med merge: true slås t.ex.
+// sorterna ihop, så att en bortvald sort ligger kvar.)
+const writeFields = (fs, ref, data) => fs.setDoc(ref, data, { mergeFields: Object.keys(data) });
 export async function getSub(uid) {
   if (DEMO) return ddb().subs[uid] || null;
   const { fs, D } = await initFb();
@@ -126,7 +137,7 @@ export async function saveSub(uid, data) {
   clean.updatedAt = new Date().toISOString();
   if (DEMO) { const d = ddb(); d.subs[uid] = Object.assign({ stats: { deliveredKg: 0, deliveries: 0 }, history: [] }, d.subs[uid] || {}, clean, { uid }); dsave(d); return; }
   const { fs, D } = await initFb();
-  await fs.setDoc(fs.doc(D, 'subscriptions', uid), Object.assign(clean, { uid }), { merge: true });
+  await writeFields(fs, fs.doc(D, 'subscriptions', uid), Object.assign(clean, { uid }));
   if (['kg', 'varieties', 'status'].some((k) => k in clean)) await mirrorDemand(uid).catch(() => {});
 }
 // Admin: alla prenumerationer
@@ -140,7 +151,7 @@ export async function listSubs() {
 export async function adminUpdateSub(uid, patch) {
   if (DEMO) { const d = ddb(); d.subs[uid] = Object.assign(d.subs[uid] || {}, patch); dsave(d); return; }
   const { fs, D } = await initFb();
-  await fs.setDoc(fs.doc(D, 'subscriptions', uid), patch, { merge: true });
+  await writeFields(fs, fs.doc(D, 'subscriptions', uid), patch);
   if (['kg', 'varieties', 'status'].some((k) => k in patch)) await mirrorDemand(uid).catch(() => {});
 }
 export async function adminDeleteSub(uid) {
