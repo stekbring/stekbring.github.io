@@ -19,11 +19,19 @@ export const CONFIG = {
   //   messagingSenderId: '...',
   //   appId: '...',
   // },
-  firebase: null,
+    firebase: {
+    apiKey: "AIzaSyC1t1vIgSr1HtcpS-TBjBh9FPT91bNWkB4",
+    authDomain: "koppotatis.firebaseapp.com",
+    projectId: "koppotatis",
+    storageBucket: "koppotatis.firebasestorage.app",
+    messagingSenderId: "1059780962980",
+    appId: "1:1059780962980:web:88ca4fef7d7f52db52d431",
+    measurementId: "G-P7V0LRWYGK"
+  },
 
   // E-postadresser som får öppna adminsidan.
   // Samma adresser måste stå i firestore.rules (funktionen isAdmin).
-  adminEmails: ['din@epost.se'],
+  adminEmails: ['oekbring@gmail.com', 'ocahlgren@gmail.com'],
 
   contact: {
     email: '[E-POST]',
