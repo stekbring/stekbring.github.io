@@ -1,109 +1,395 @@
 <!DOCTYPE html>
 <html lang="sv">
 <head>
-  <meta charset="UTF-8" />
-  <title>Olles Skattjakt</title>
-  <style>
-    body {
-      font-family: sans-serif;
-      text-align: center;
-      margin-top: 150px;
-      background-color: #343541;
-      color: white;
-    }
-    h1 {
-      font-size: 55px;
-      margin-bottom: 100px;
-    }
-    h2 {
-      font-size: 40px;
-      margin-bottom: 20px;
-    }
-    .button {
-      display: block;
-      width: 350px;
-      margin: 40px auto;
-      padding: 20px 0;
-      background-color: #555656;
-      border: none;
-      text-decoration: none;
-      border-radius: 8px;
-      color: white;
-      font-size: 50px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .button:hover {
-      background-color: #3b3b3b;
-    }
-    .small-text {
-      font-size: 25px;
-      color: #ccc;
-      display: block;
-      margin-top: 9px;
-      font-weight: normal;
-    }
-    #content {
-      display: none;
-    }
-    #countdown-label {
-      font-size: 40px;
-      margin-bottom: 150px;
-      color: white;
-    }
-    #countdown {
-      font-size: 100px;
-      color: #ff2b2b;
-      margin-bottom: 150px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Olles sidor</title>
+<meta name="description" content="Alla Olles webbappar, verktyg och nedladdningar på ett ställe.">
+<meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eceef1" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5.5' fill='%23f4b63f'/%3E%3Cpath d='M6 7.5h2M11 7.5h7M6 12h2M11 12h7M6 16.5h2M11 16.5h7' stroke='%231b1405' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* Samma färger som Egna10, Odlingsverktyget och Olles Hälsa. Ljust eller mörkt följer enhetens inställning.
+
+   LISTAN SKÖTER SIG SJÄLV (skriptet längst ner):
+   - En ny mapp med index.html, eller ett nytt repo med GitHub Pages, hamnar under "Fler sidor".
+     Namn, text och ikon hämtas från sidans <title>, description och ikonlänk.
+   - Tas en sida bort försvinner den ur listan.
+   - Vill du ha en egen text eller en annan rubrik: kopiera en <li> nedan och ändra den.
+   - Vill du dölja en sida: skriv dess namn i DOLDA i skriptet, eller sätt noindex på sidan. */
+:root{
+  color-scheme:light dark;
+  --bg:#eceef1; --surface:#fff; --hover:#f6f7f9; --border:#dfe2e7;
+  --text:#1a1d22; --muted:#5b6470; --accent:#94600a; --ring:#b87a12;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#101216; --surface:#181b20; --hover:#1f2329; --border:#262b32;
+    --text:#e8eaee; --muted:#96a0ac; --accent:#f4b63f; --ring:#f4b63f;
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.sida{
+  max-width:1080px; margin:0 auto;
+  padding:56px max(20px,env(safe-area-inset-right)) 64px max(20px,env(safe-area-inset-left));
+}
+h1{margin:0; font-size:36px; line-height:1.15; letter-spacing:-.02em}
+.ingress{margin:8px 0 0; color:var(--muted)}
+
+.kolumner{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 32px; margin-top:12px; align-items:start}
+h2{margin:28px 0 10px; font-size:16px; line-height:1.3}
+ul{margin:0; padding:0; list-style:none; background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden}
+
+/* Hela raden är klickbar: länkens ::after täcker den. Länkarna i .fler ligger ovanpå. */
+li{position:relative; display:grid; grid-template-columns:44px minmax(0,1fr) 20px; gap:0 14px; align-items:center; padding:12px 16px 12px 12px}
+li+li{border-top:1px solid var(--border)}
+li:hover{background:var(--hover)}
+.ikon{width:44px; height:44px; border-radius:10px; object-fit:cover; display:block}
+span.ikon{background:#d4d0c8; color:#161616; display:grid; place-items:center}
+.ikon svg{width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.namn{color:inherit; font-weight:600; text-decoration:none}
+.namn::after{content:""; position:absolute; inset:0}
+li p{margin:1px 0 0; color:var(--muted); font-size:14px; line-height:1.4}
+.auto p{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+.bokstav{font-size:20px; font-weight:700}
+.pil{width:20px; height:20px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+li:hover .pil{stroke:var(--accent)}
+li .fler{position:relative; width:fit-content; display:flex; flex-wrap:wrap; gap:0 16px; margin-top:2px}
+.fler a{color:var(--accent); padding:4px 0; text-underline-offset:3px; text-decoration-thickness:1px}
+.fler a:hover{text-decoration-thickness:2px}
+
+a:focus-visible{outline:2px solid var(--ring); outline-offset:2px; border-radius:4px}
+.namn:focus-visible{outline:none}
+.namn:focus-visible::after{outline:2px solid var(--ring); outline-offset:-3px; border-radius:12px}
+
+@media (max-width:800px){
+  .sida{padding-top:36px; padding-bottom:40px}
+  h1{font-size:30px}
+  .kolumner{grid-template-columns:minmax(0,1fr)}
+  .fler a{padding:8px 0}
+}
+</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pil" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol></svg>
 
-  <h1>Välkommen till Olles 100 års dag</h1>
-  <h2 id="countdown-label">Börjar om:</h2>
-  <div id="countdown">Laddar...</div>
+<div class="sida">
+<header>
+  <h1>Olles sidor</h1>
+  <p class="ingress">Webbappar, verktyg och nedladdningar.</p>
+</header>
 
-  <div id="content">
-    <h2>Grattis Olle!</h2>
-  </div>
+<main class="kolumner">
+<div>
+  <section>
+    <h2>Odling</h2>
+    <ul>
+      <li>
+        <img class="ikon" src="koppotatis/img/apple-touch-icon.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="koppotatis/">Olles Potatis</a>
+          <p>Potatis på prenumeration från Åseda</p>
+          <p class="fler"><a href="potatisadmin/" rel="nofollow">Admin</a></p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <img class="ikon" src="bonde/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="bonde/">Odlingsverktyget</a>
+          <p>Planera fält, grödor och rader på satellitkarta</p>
+          <p class="fler"><a href="bonderetro/">Retrodesign</a><a href="bonde/index-gammal-design.html">Gammal design</a></p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 12c0-4 2.5-6.5 7.5-6.5 0 4.5-2.5 6.5-7.5 6.500ZM12 15.500c0-3-2-5-6.5-5 0 3.5 2.5 5 6.5 5ZM5 21h14"/></svg></span>
+        <div>
+          <a class="namn" href="potatis/">Potatisplaneraren</a>
+          <p>Rader, sättpunkter och körordning för potatisfält</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+    </ul>
+  </section>
 
-  <script>
-    function väljLag(lag) {
-      localStorage.setItem('valdtLag', lag);
+  <section>
+    <h2>Hemma och vardag</h2>
+    <ul>
+      <li>
+        <img class="ikon" src="jordkellarenew/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="jordkellarenew/">Jordkällaren</a>
+          <p>Temperatur och luftfuktighet i jordkällaren</p>
+          <p class="fler"><a href="jordkellare/">Retrodesign</a></p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <img class="ikon" src="ollesdator/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="ollesdator/">Olles dator</a>
+          <p>Starta datorn hemma och se status</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <img class="ikon" src="olleslista/icons/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="olleslista/">Olles lista</a>
+          <p>Önskelistor utan reklam att dela och reservera från</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <img class="ikon" src="halsa/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="halsa/">Olles Hälsa</a>
+          <p>Logga vikt, kalorier och träning</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="13.5" r="4.5"/><path d="M7.5 6.200h.01M11 6.200h5.5"/></svg></span>
+        <div>
+          <a class="namn" href="tvattstuga/">Tvättstugan Tannefors</a>
+          <p>Boka tvättid</p>
+          <p class="fler"><a href="tvattstuga/index2.html">Version 2</a><a href="tvattstuga/index3.html">Version 3</a></p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Kartor</h2>
+    <ul>
+      <li>
+        <img class="ikon" src="100sjoar/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="100sjoar/">100 sjöar på 24 timmar</a>
+          <p>Ruttplan genom Småland med karta och tidsplan</p>
+          <p class="fler"><a href="100sjoar/index-gammal.html">Gammal version</a></p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V6a2 2 0 0 1 4 0v12a2 2 0 0 0 4 0V6a2 2 0 0 1 4 0v12a2 2 0 0 0 4 0V4"/></svg></span>
+        <div>
+          <a class="namn" href="missionplaner/">Kartering Pro</a>
+          <p>Skapa flygrutter för drönare till Litchi</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+    </ul>
+  </section>
+</div>
+
+<div>
+  <section>
+    <h2>Frågor och kort</h2>
+    <ul>
+      <li>
+        <img class="ikon" src="egna20/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="egna20/">Egna10</a>
+          <p>Gör egna frågekort till Smart10 och skriv ut dem</p>
+          <p class="fler"><a href="egna10/">Egna10 Pro i retrodesign</a><a href="egna20/designforslag/">Designförslag</a></p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10M7 12.500h6M7 16h4"/></svg></span>
+        <div>
+          <a class="namn" href="mira/">Flashcards</a>
+          <p>Frågekort för vårdstudier</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Verktyg</h2>
+    <ul>
+      <li>
+        <img class="ikon" src="angelradio/icon-192.png" alt="" width="44" height="44" style="object-fit:contain">
+        <div>
+          <a class="namn" href="angelradio/">Angelradio</a>
+          <p>Inställningar och uppdatering av mottagaren</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <img class="ikon" src="snaparkiv/icons/icon-192.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="snaparkiv/">Snaparkiv</a>
+          <p>Bläddra i din Snapchat-export direkt i webbläsaren</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="17" height="7" rx="2"/></svg></span>
+        <div>
+          <a class="namn" href="widgets/">Widgets</a>
+          <p>Bygg widgets till Scriptable på iPhone</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Nedladdningar</h2>
+    <ul>
+      <li>
+        <img class="ikon" src="achelp/filer/achelp-128.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="achelp/">Active Care Help</a>
+          <p>Ladda ner programmet och läs instruktionerna</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <img class="ikon" src="ollesmediaplayer/filer/mp3logo3-128.png" alt="" width="44" height="44">
+        <div>
+          <a class="namn" href="ollesmediaplayer/">Olles Media Player</a>
+          <p>Spellistor till MP3. Tillfälligt ur funktion</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+      <li>
+        <span class="ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg></span>
+        <div>
+          <a class="namn" href="downloads/">Valheim</a>
+          <p>Moddar och länk till kartan</p>
+        </div>
+        <svg class="pil" aria-hidden="true"><use href="#pil"/></svg>
+      </li>
+    </ul>
+  </section>
+
+  <section id="fler" hidden>
+    <h2>Fler sidor</h2>
+    <ul></ul>
+  </section>
+</div>
+</main>
+</div>
+
+<script>
+(async () => {
+  const KONTO = 'stekbring', REPO = 'stekbring.github.io';
+  const DOLDA = ['godjulmira'];          // mappar och repon som aldrig ska visas automatiskt
+  const NYCKEL = 'startsida.v1', MINUTER = 5;  // GitHub tillåter 60 frågor i timmen utan inloggning
+
+  const las = () => { try { return JSON.parse(localStorage.getItem(NYCKEL)); } catch { return null; } };
+  const spara = d => { try { localStorage.setItem(NYCKEL, JSON.stringify(d)); } catch {} };
+  const github = async vag => {
+    const svar = await fetch('https://api.github.com/' + vag);
+    if (!svar.ok) throw new Error('GitHub svarade ' + svar.status);
+    return svar.json();
+  };
+
+  // Vilka html-filer finns i repot, och vilka andra repon har en publicerad sida?
+  async function hamta() {
+    const [trad, repon] = await Promise.all([
+      github(`repos/${KONTO}/${REPO}/git/trees/HEAD?recursive=1`),
+      github(`users/${KONTO}/repos?per_page=100`)
+    ]);
+    if (trad.truncated) throw new Error('Fillistan är inte komplett');
+    return {
+      tid: Date.now(),
+      filer: trad.tree.map(f => f.path).filter(p => p.endsWith('.html')),
+      repon: repon.filter(r => r.has_pages && r.name !== REPO).map(r => ({ namn: r.name, text: r.description || '' })),
+      sidor: {}
+    };
+  }
+
+  const vag = a => decodeURIComponent(a.getAttribute('href'));
+  const lankar = () => [...document.querySelectorAll('main a')];
+
+  function taBortSaknade(data) {
+    const finns = new Set(data.filer);
+    data.repon.forEach(r => finns.add(r.namn + '/index.html'));
+    const saknas = a => !finns.has(vag(a).replace(/\/$/, '/index.html'));
+    lankar().filter(saknas).forEach(a => {
+      const rad = a.closest('li'), fler = a.closest('.fler');
+      if (!rad) return;
+      if (!fler) rad.remove();
+      else { a.remove(); if (!fler.children.length) fler.remove(); }
+    });
+    document.querySelectorAll('main section:not(#fler)').forEach(s => { if (!s.querySelector('li')) s.remove(); });
+  }
+
+  // Läs namn, text och ikon från själva sidan
+  async function lasSida(namn, reserv) {
+    const url = new URL(encodeURIComponent(namn) + '/', location.href).href;
+    const info = { namn: namn[0].toUpperCase() + namn.slice(1), text: reserv, ikon: '' };
+    try {
+      const svar = await fetch(url);
+      if (!svar.ok) return svar.status === 404 ? null : info;   // 404: inte publicerad än
+      const dok = new DOMParser().parseFromString(await svar.text(), 'text/html');
+      const meta = n => dok.querySelector(`meta[name="${n}" i]`)?.content.trim() || '';
+      if (/noindex/i.test(meta('robots'))) return null;
+      const [titel, ...rest] = dok.title.trim().split(/\s+[–|-]\s+/);
+      if (titel) info.namn = titel;
+      info.text = meta('description') || reserv || rest.join(' – ');
+      const ikon = dok.querySelector('link[rel~="apple-touch-icon" i]') || dok.querySelector('link[rel~="icon" i]');
+      const adress = ikon && new URL(ikon.getAttribute('href') || '', svar.url).href;
+      if (adress && /^(https?:|data:image\/)/.test(adress)) info.ikon = adress;
+    } catch {}   // sidan gick inte att läsa: visa mappens namn
+    return info;
+  }
+
+  function rad(adress, info) {
+    const li = document.createElement('li'), div = document.createElement('div');
+    const a = document.createElement('a');
+    li.className = 'auto'; a.className = 'namn'; a.href = adress; a.textContent = info.namn;
+    div.append(a);
+    if (info.text) { const p = document.createElement('p'); p.textContent = info.text; div.append(p); }
+    const bokstav = document.createElement('span');
+    bokstav.className = 'ikon bokstav'; bokstav.setAttribute('aria-hidden', 'true');
+    bokstav.textContent = [...info.namn][0].toUpperCase();
+    let bild = bokstav;
+    if (info.ikon) {
+      bild = new Image(44, 44);
+      bild.className = 'ikon'; bild.alt = ''; bild.onerror = () => bild.replaceWith(bokstav); bild.src = info.ikon;
     }
+    li.append(bild, div, document.querySelector('.pil').cloneNode(true));
+    return li;
+  }
 
-    const unlockTime = new Date("2103-06-25T00:00:00");
+  async function laggTillNya(data) {
+    const listade = new Set(lankar().map(a => vag(a).split('/')[0]));
+    const nya = new Map();
+    data.filer.forEach(f => { const m = f.match(/^([^/]+)\/index\.html$/); if (m) nya.set(m[1], ''); });
+    data.repon.forEach(r => nya.set(r.namn, r.text));
+    const namn = [...nya.keys()].filter(n => !listade.has(n) && !DOLDA.includes(n) && !/^[._]/.test(n));
+    await Promise.all(namn.map(async n => {
+      if (!data.sidor[n]) { const info = await lasSida(n, nya.get(n)); if (info) data.sidor[n] = info; }
+    }));
+    const visa = namn.filter(n => data.sidor[n])
+      .sort((a, b) => data.sidor[a].namn.localeCompare(data.sidor[b].namn, 'sv'));
+    const sektion = document.getElementById('fler');
+    sektion.querySelector('ul').replaceChildren(...visa.map(n => rad(encodeURIComponent(n) + '/', data.sidor[n])));
+    sektion.hidden = !visa.length;
+  }
 
-    const countdownEl = document.getElementById("countdown");
-    const contentEl = document.getElementById("content");
-    const labelEl = document.getElementById("countdown-label");
-
-    function updateCountdown() {
-      const now = new Date();
-      const diff = unlockTime - now;
-
-      if (diff <= 0) {
-        labelEl.style.display = "none";
-        countdownEl.style.display = "none";
-        contentEl.style.display = "block";
-        clearInterval(interval);
-        return;
-      }
-
-      const years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365));
-      const days = Math.floor((diff / (1000 * 60 * 60 * 24)) % 365);
-      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-      const minutes = Math.floor((diff / (1000 * 60)) % 60);
-      const seconds = Math.floor((diff / 1000) % 60);
-
-
-      countdownEl.textContent = `${years}y ${days}d ${hours}h ${minutes}m ${seconds}s`;
-    }
-
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-  </script>
-
+  let data = las();
+  if (!data || Date.now() - data.tid > MINUTER * 60000) {
+    try { data = await hamta(); } catch (fel) { console.warn('Listan kunde inte uppdateras:', fel.message); }
+  }
+  if (!data) return;   // GitHub svarar inte: listan i sidan står kvar som den är
+  taBortSaknade(data);
+  await laggTillNya(data);
+  spara(data);
+})();
+</script>
 </body>
 </html>
