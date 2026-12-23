@@ -1,0 +1,77 @@
+# Filer som aldrig ska upp på GitHub. Gäller alla sajter i repot.
+# Repot är publikt: allt som pushas kan läsas av vem som helst, även i historiken.
+#
+# OBS! Firebase-webbkonfigurationen (koppotatis/js/config.js, */firebase-config.js)
+# SKA vara med. Den är ingen hemlighet, och sajterna fungerar inte utan den.
+# Skyddet ligger i inloggningen och Firestore-reglerna.
+
+# --- Hemliga nycklar och lösenord ---
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+# Firebase/Google servicekonto (ger full tillgång till databasen)
+*firebase-adminsdk*.json
+*[sS]ervice[-_][aA]ccount*.json
+*[sS]ervice[aA]ccount*.json
+client_secret*.json
+credentials.json
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+.clasprc.json
+# Swish-certifikat
+*.cer
+*.crt
+*.csr
+
+# --- Kunduppgifter ---
+# Exporter från Potatisadmin (ordrar, kunder, prenumeranter, packlista) och andra kalkylark
+*.csv
+*.xls
+*.xlsx
+*.ods
+# Utskrifter sparade som PDF
+[kK]vitto*.pdf
+[fF]aktura*.pdf
+[pP]acklista*.pdf
+[fF]raktsed*.pdf
+# Databaskopior
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+*firestore-export*/
+*firebase-export*/
+
+# --- Egna anteckningar: lägg det som inte ska upp i en mapp som heter privat ---
+privat/
+[pP]rivat.*
+*.privat.*
+
+# --- Skräp från verktyg och datorn ---
+node_modules/
+.firebase/
+.wrangler/
+.clasp.json
+*.log
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.swp
+~$*
