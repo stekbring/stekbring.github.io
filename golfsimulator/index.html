@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golfsimulator – ladda ner</title>
+<meta name="description" content="Driving range och minigames för Windows och Garmin R10. Ladda ner den senaste versionen och läs vad som är nytt.">
+<meta property="og:title" content="Golfsimulator">
+<meta property="og:description" content="Driving range och minigames för Windows och Garmin R10.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://stekbring.github.io/golfsimulator/">
+<meta property="og:image" content="https://stekbring.github.io/golfsimulator/delning.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5096de">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f7d3b'/%3E%3Cpath d='M11 5v22' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M12 6h13v9H12z' fill='%23ff5a52'/%3E%3C/svg%3E">
+<link rel="preload" href="overpass.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Overpass, SIL Open Font License 1.1, https://github.com/RedHatOfficial/Overpass */
+@font-face { font-family: Overpass; src: url(overpass.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --sky: #5096de;
+  --ink: #0f211b;
+  --muted: #4a5f56;
+  --paper: #f3f8f4;
+  --line: #cddbd1;
+  --green: #1d6b2c;
+  --yellow: #ffd133;
+  --flag: #ff5a52;
+  --gutter: clamp(20px, 5vw, 64px);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 Overpass, "Segoe UI", sans-serif; }
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+h1, h2, h3 { line-height: 1.1; text-wrap: balance; }
+a { color: var(--green); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter); }
+
+/* Rangen är en bild från spelet. Himlen fortsätter uppåt som bakgrundsfärg. */
+.hero { position: relative; overflow: hidden; background: var(--sky); min-height: clamp(590px, 47vw, 860px); }
+.hero img { position: absolute; left: 50%; bottom: 0; width: max(100%, 900px); height: auto; transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
+.hero .wrap { position: relative; padding-top: clamp(40px, 6vw, 88px); }
+h1 { font-size: clamp(2.75rem, 7vw, 5.25rem); font-weight: 800; letter-spacing: -0.035em; }
+.lead { margin-top: 14px; max-width: 27em; font-size: clamp(1.125rem, 1.7vw, 1.3125rem); line-height: 1.45; font-weight: 500; text-wrap: pretty; }
+.get { display: inline-block; margin-top: 26px; padding: 17px 26px 14px; border-radius: 10px; background: var(--yellow); color: var(--ink);
+  font-size: 1.25rem; font-weight: 750; line-height: 1.2; text-decoration: none; }
+.get:hover { background: #ffdd66; }
+.get:active { transform: translateY(1px); }
+.facts { margin-top: 12px; font-weight: 550; }
+
+section { padding: clamp(48px, 7vw, 84px) 0 0; }
+h2 { font-size: clamp(1.75rem, 3.2vw, 2.375rem); font-weight: 800; letter-spacing: -0.02em; }
+
+.start { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+.start img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.start ol { margin-top: 20px; padding-left: 1.4em; }
+.start li + li { margin-top: 12px; }
+.start li::marker { font-weight: 800; color: var(--green); }
+.start p { margin-top: 18px; color: var(--muted); }
+
+.versions { margin-top: 28px; border-bottom: 1px solid var(--line); }
+.version { display: grid; grid-template-columns: 210px minmax(0, 1fr) auto; gap: 8px 32px; padding: 28px 0; border-top: 1px solid var(--line); }
+.version h3 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
+.version .date { color: var(--muted); margin-top: 4px; }
+.version .newest { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-weight: 700; color: var(--green); }
+.newest svg { width: 14px; height: 20px; flex: none; margin-top: -4px; }
+.version ul { padding-left: 1.1em; max-width: 62ch; }
+.version li + li { margin-top: 7px; }
+.version li::marker { color: var(--green); }
+.version .file { text-align: right; white-space: nowrap; }
+.version .file a { font-weight: 700; }
+.version .file span { display: block; color: var(--muted); }
+
+footer a { margin-left: 14px; }
+footer { margin-top: clamp(48px, 7vw, 84px); padding: 24px 0 40px; color: var(--muted); }
+
+@media (max-width: 820px) {
+  .hero { padding-bottom: 300px; }
+  .start { grid-template-columns: minmax(0, 1fr); }
+  .version { grid-template-columns: minmax(0, 1fr); }
+  .version .file { text-align: left; margin-top: 6px; }
+  .version .file span { display: inline; margin-left: 8px; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <img src="range.webp" width="2400" height="1120" alt="">
+  <div class="wrap">
+    <h1>Golfsimulator</h1>
+    <p class="lead">Driving range och minigames för Windows. Slå riktiga slag med en Garmin R10, eller prova med simulerade.</p>
+    <a class="get" id="get" href="https://github.com/stekbring/golfsimulator-releases">Ladda ner</a>
+    <p class="facts" id="facts">För Windows</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="start" aria-labelledby="start-title">
+    <div>
+      <h2 id="start-title">Kom igång</h2>
+      <ol>
+        <li>Kör filen du laddade ner. Du får en genväg på skrivbordet.</li>
+        <li>Varnar Windows för okänd utgivare? Välj <b>Mer information</b> och sedan <b>Kör ändå</b>. Programmet är inte signerat.</li>
+        <li>Ska du använda R10: stäng Garmin Golf på mobilen och para R10 under Bluetooth i Windows.</li>
+      </ol>
+      <p>Programmet säger till när det finns en ny version.</p>
+    </div>
+    <img src="spel.webp" width="1600" height="1000" alt="Closest to pin i spelet: Anna slår, 200 meter till pin, med slagdata till vänster och karta till höger.">
+  </section>
+
+  <section aria-labelledby="versions-title">
+    <h2 id="versions-title">Alla versioner</h2>
+    <div class="versions" id="versions">
+      <noscript><p style="padding:24px 0">Listan behöver JavaScript. Alla filer finns också på <a href="https://github.com/stekbring/golfsimulator-releases">GitHub</a>.</p></noscript>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">Olle Ekbring <a href="https://github.com/stekbring/golfsimulator-releases">Filerna på GitHub</a></div></footer>
+
+<!-- Reservlista. Sidan hämtar alltid den aktuella listan från golfsimulator-releases,
+     så den här behöver inte uppdateras när en ny version släpps. -->
+<script type="application/json" id="fallback">
+[
+  {
+    "version": "0.3.1",
+    "label": "0.3.1 beta",
+    "date": "2026-12-23",
+    "file": "Golfsimulator-Setup-0.3.1.exe",
+    "size": 24922164,
+    "sha256": "3d39d868f3cad9b1b65273fbdc7867ef691b224badb13e06e3b7751c40c78105",
+    "notes": [
+      "Uppdateringskollen läser nu versionerna från rätt plats. Från och med den här versionen kan programmet uppdatera sig självt."
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "label": "0.3 beta",
+    "date": "2026-12-23",
+    "file": "Golfsimulator-Setup-0.3.0.exe",
+    "size": 24922689,
+    "sha256": "233ab7795bb29907456f4421996265853ec98fe78ebc52ad8898eab5fdefe649",
+    "notes": [
+      "Minigames för upp till sex spelare: closest to pin, longest drive och golfdart.",
+      "Tydlig visning av vem som slår och vem som står näst på tur, med längd till pin.",
+      "Karta ovanifrån: hovra för avstånd och klicka för att sikta.",
+      "Ångra senaste slaget i ett spel.",
+      "Installationsprogram med genväg på skrivbordet.",
+      "Den automatiska uppdateringen fungerar inte i den här versionen. Installera 0.3.1 eller senare för hand."
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "label": "0.2 beta",
+    "date": "2026-12-23",
+    "file": "Golfsimulator-0.2.zip",
+    "size": 34390035,
+    "sha256": "2e5dedde561a279d3f4e48cc4abd985188c5dbcc32d4226d2d22cdf71aefd421",
+    "notes": [
+      "Anslutning till Garmin R10 via Bluetooth.",
+      "Metriska enheter som standard, valbara var för sig för längd, sida, höjd, bollfart och klubbfart."
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "label": "0.1 beta",
+    "date": "2026-12-23",
+    "file": "Golfsimulator-0.1.zip",
+    "size": 33981782,
+    "sha256": "0f842014f94e189d1b339c9e7f64fbe0cba87f9f46d973bcec20a80bf716280a",
+    "notes": [
+      "Första versionen: driving range i 3D med uträknad bollflykt, studs och rull.",
+      "Simulerade slag med tio klubbor och lista över de senaste slagen."
+    ]
+  }
+]
+</script>
+
+<script>
+const FILES = "https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/";
+
+const fileUrl = v => FILES + v.file.split("/").map(encodeURIComponent).join("/");
+const size = v => (v.size / 1e6).toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB";
+const date = v => new Date(v.date + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" });
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function row(v, newest) {
+  const article = el("article", "", "version");
+  const head = el("div");
+  head.append(el("h3", v.label), el("p", date(v), "date"));
+  if (newest) {
+    const tag = el("p", "", "newest");
+    tag.innerHTML = '<svg viewBox="0 0 14 20" aria-hidden="true"><path d="M2 1v18" stroke="#0f211b" stroke-width="2" stroke-linecap="round"/><path d="M3 2h11v7H3z" fill="#ff5a52"/></svg>';
+    tag.append("Senaste versionen");
+    head.append(tag);
+  }
+  const notes = el("ul");
+  for (const note of v.notes) notes.append(el("li", note));
+  const file = el("div", "", "file");
+  const link = el("a", "Ladda ner");
+  link.href = fileUrl(v);
+  link.setAttribute("aria-label", "Ladda ner " + v.label);
+  file.append(link, el("span", size(v) + (v.file.endsWith(".zip") ? ", zip" : "")));
+  article.append(head, notes, file);
+  return article;
+}
+
+function show(versions) {
+  const latest = versions[0];
+  const get = document.getElementById("get");
+  get.href = fileUrl(latest);
+  get.textContent = "Ladda ner " + latest.label;
+  document.getElementById("facts").textContent = "För Windows, " + size(latest) + ". Släppt " + date(latest) + ".";
+  document.getElementById("versions").replaceChildren(...versions.map((v, i) => row(v, i === 0)));
+}
+
+show(JSON.parse(document.getElementById("fallback").textContent));
+fetch(FILES + "versions.json", { cache: "no-cache" })
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(show)
+  .catch(e => console.warn("Kunde inte hämta versionslistan, visar den sparade.", e));
+</script>
+</body>
+</html>
