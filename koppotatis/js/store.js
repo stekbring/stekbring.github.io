@@ -38,7 +38,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 export async function onUser(cb) {
   if (DEMO) { listeners.add(cb); cb(demoUser()); return () => listeners.delete(cb); }
   const { auth, A } = await initFb();
-  return auth.onAuthStateChanged(A, (u) => cb(u ? { uid: u.uid, email: u.email, name: u.displayName || '' } : null));
+  return auth.onAuthStateChanged(A, (u) => cb(u ? { uid: u.uid, email: u.email, name: u.displayName || '', verified: u.emailVerified } : null));
 }
 
 export async function signUp(name, email, pw) {
@@ -85,8 +85,10 @@ export async function signOut() {
 export function isAdmin(user) {
   if (!user) return false;
   if (DEMO) return true; // i demoläget får alla testa adminsidan
-  return CONFIG.adminEmails.map((e) => e.toLowerCase()).includes((user.email || '').toLowerCase());
+  return adminEmail(user) && !!user.verified; // reglerna i Firestore kräver också bekräftad e-post
 }
+// Står adressen i adminlistan? (Den kan ändå sakna bekräftelse.)
+export const adminEmail = (user) => !!user && CONFIG.adminEmails.map((e) => e.toLowerCase()).includes((user.email || '').toLowerCase());
 
 function fbErr(e) {
   const c = e && e.code || '';

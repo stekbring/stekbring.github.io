@@ -449,7 +449,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
-import { onUser, isAdmin, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
+import { onUser, isAdmin, adminEmail, getSettings, saveSettings, listSubs, adminUpdateSub, adminDeleteSub, DEMO, demoSeed, demoReset, listReviews, deleteReview, listRecipeReviews, deleteRecipeReview } from '../koppotatis/js/store.js';
 import { reviewHtml, summarize, avgFmt, countText } from '../koppotatis/js/reviews.js';
 import { byId } from '../koppotatis/js/recipes.js';
 import { varietyText, varietyTotals } from '../koppotatis/js/varieties.js';
@@ -474,6 +474,7 @@ onUser(async (u) => {
   const ok = isAdmin(u);
   $('#gate').hidden = ok; $('#app').hidden = !ok;
   if (!u) $('#gate-msg').textContent = 'Logga in med ett adminkonto för att se prenumeranterna.';
+  else if (!ok && adminEmail(u)) $('#gate-msg').textContent = `${u.email} är inte bekräftad än. Logga ut på potatiskontot, tryck Glömt lösenordet? och välj ett nytt lösenord via länken i mejlet. Logga sedan in igen.`;
   else if (!ok) $('#gate-msg').textContent = `${u.email} är inte admin. Lägg till adressen i koppotatis/js/config.js och firestore.rules.`;
   if (ok) { $('#demo-tools').hidden = !DEMO; await load(); if (!resumed && savedDrive()?.open) resumeDrive(); resumed = true; }
 });
