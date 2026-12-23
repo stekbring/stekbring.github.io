@@ -15,7 +15,7 @@ const ROUTES=D.routes.map(x=>{const R={p:dec(x.route.p),d:cum(x.route.d),t:cum(x
   const S=x.stops.map((s,i)=>({...s,...GEO[s.no],i,r:i+1,d:R.d[s.k],t:R.t[s.k]/60})),NS=S.length;
   const steps=x.steps.map(([k,t,road,to])=>({k,t,d:R.d[k],a:TXT[t],b:road[0].toUpperCase()+road.slice(1)+(to?' mot '+to:'')}));
   const byStop=S.map((s,i)=>steps.filter(t=>t.d>(i?S[i-1].d:-1)&&t.d<=s.d)),tail=steps.filter(t=>t.d>S[NS-1].d);
-  return{...x,R,N,S,NS,RP,RB:bb([R.p]),steps,byStop,tail,KM:R.d[N-1]/1000,DRIVE:R.t[N-1]/60,label:x.id=='orig'?'Ursprungliga rutten':`Korta rutten, ${NS} sjöar`,LEG:[0,1,2].map(i=>[x.names[i],x.names[i+1]])}});
+  return{...x,R,N,S,NS,RP,RB:bb([R.p]),steps,byStop,tail,KM:R.d[N-1]/1000,DRIVE:R.t[N-1]/60,label:x.id=='orig'?'Ursprungliga rutten':`${x.id=='k140'?'Rekordrutten':'Korta rutten'}, ${NS} sjöar`,LEG:[0,1,2].map(i=>[x.names[i],x.names[i+1]])}});
 let C,R,N,S,NS,RP,RB,KM,DRIVE,LEG,steps,byStop,tail;
 const use=c=>{C=c;({R,N,S,NS,RP,RB,KM,DRIVE,LEG,steps,byStop,tail}=c)};use(ROUTES[0]);
 const legOf=d=>d<R.d[C.route.legs[0]]?0:d<R.d[C.route.legs[1]]?1:2;
@@ -316,11 +316,11 @@ function renderFacts(){const f=C.facts.surf,t=f.a+f.g+f.u,big=S.reduce((a,b)=>a.
   $('#sh').textContent=`Alla ${NS} sjöar`;
   $('#slead').textContent=`Störst är ${big.n} med ${nf(big.a)} hektar, minst är ${sm.n} med ${nf(sm.a,1)}. Tryck på en sjö för att se den på kartan.`;
   $('#bonus').innerHTML=C.bonus.map(b=>`<li><b>${b.n}</b><span>vid km ${nf(b.d)}, ${b.m} m från vägen, ${nf(b.a,b.a<10?1:0)} ha</span></li>`).join('');
-  $('#fnote').textContent=(C.id=='orig'?'Den gamla listan hade 111 rader. Hultasjön och Sturskasjön stod två gånger, så det är 109 olika sjöar. Felstavade namn är rättade efter kartan. ':'Den korta rutten är framräknad av en optimerare som provat över en miljon kombinationer av sjöar och vägar runt Klavreström. ')+(un?`${un} av sjöarna saknar eget namn i kartdatan och är placerade efter den gamla listans ordning; det står på sjöns kort.`:'')}
+  $('#fnote').textContent=(C.id=='orig'?'Den gamla listan hade 111 rader. Hultasjön och Sturskasjön stod två gånger, så det är 109 olika sjöar. Felstavade namn är rättade efter kartan. ':'Rutten är framräknad av en optimerare som provat över en miljon kombinationer av sjöar och vägar runt Klavreström. ')+(un?`${un} av sjöarna saknar eget namn i kartdatan och är placerade efter den gamla listans ordning; det står på sjöns kort.`:'')}
 /* ---------- Ruttväljaren ---------- */
 function renderRoutes(){const cur=C;let h='';
   for(const c of ROUTES){use(c);plan();const left=1440-P.total,b=c.RB,w=b[2]-b[0],hh=b[3]-b[1];let d='M';for(let i=0;i<c.N;i+=3)d+=(R.p[2*i]-b[0]|0)+' '+(R.p[2*i+1]-b[1]|0)+' ';
-    h+=`<button data-rt="${c.id}" aria-pressed="${c===cur}"><svg viewBox="-900 -900 ${w+1800} ${hh+1800}" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${d}"/></svg><strong>${c.id=='orig'?'Ursprungliga rutten':`Korta rutten, ${c.NS}`}</strong><dl><dt>Sjöar</dt><dd>${P.act.length}${P.act.length<c.NS?` av ${c.NS}`:''}</dd><dt>Sträcka</dt><dd>${nf(KM)} km</dd><dt>Skogsväg</dt><dd>${nf(c.facts.surf.u)} km</dd><dt>Total tid</dt><dd>${dur(P.total)}</dd></dl><span class="res">${left>=0?dur(left)+' till godo':dur(-left)+' för sent'}</span></button>`}
+    h+=`<button data-rt="${c.id}" aria-pressed="${c===cur}"><svg viewBox="-900 -900 ${w+1800} ${hh+1800}" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${d}"/></svg><strong>${c.id=='orig'?'Ursprungliga rutten':`${c.id=='k140'?'Rekordrutten':'Korta rutten'}, ${c.NS}`}</strong><dl><dt>Sjöar</dt><dd>${P.act.length}${P.act.length<c.NS?` av ${c.NS}`:''}</dd><dt>Sträcka</dt><dd>${nf(KM)} km</dd><dt>Skogsväg</dt><dd>${nf(c.facts.surf.u)} km</dd><dt>Total tid</dt><dd>${dur(P.total)}</dd></dl><span class="res">${left>=0?dur(left)+' till godo':dur(-left)+' för sent'}</span></button>`}
   use(cur);$('#rlist').innerHTML=h;$('#rsel').innerHTML=ROUTES.map(c=>`<option value="${c.id}"${c===cur?' selected':''}>${c.label}</option>`).join('');$('#rsel').disabled=!!st.live;}
 function pick(id){if(st.live)return toast('Avsluta resan innan du byter rutt.');const c=ROUTES.find(x=>x.id==id);if(!c||c===C)return;setPlay(false);closeLake();hov=null;use(c);st.rt=id;leg=-1;clock=0;save();refresh();renderFacts();signKey='';goalV=fitAll();need();toast(c.label+' vald')}
 $('#rlist').onclick=e=>{const b=e.target.closest('[data-rt]');if(b){pick(b.dataset.rt);$('#rlist').querySelector(`[data-rt="${C.id}"]`)?.focus({preventScroll:true})}};$('#rsel').onchange=e=>pick(e.target.value);
