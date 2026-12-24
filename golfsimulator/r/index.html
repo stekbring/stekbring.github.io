@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resultat – Golfsimulator</title>
+<meta name="description" content="Ett resultat från Golfsimulator, att spara i mobilen.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob:; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="theme-color" content="#081014">
+<link rel="icon" href="../golfsimulator.ico" sizes="any">
+<link rel="apple-touch-icon" href="../ikon.png">
+<!--
+  Visar ett resultat som någon har skannat från Golfsimulator. Hela resultatet ligger i länken efter #, och den delen
+  skickas aldrig till servern. Koden görs av src/share i kodrepot, och där står hur raderna ser ut (share_link.gd).
+
+  Gamla länkar ska alltid gå att öppna. Ändra därför inte Squeeze eller TAUGHT, och ta inte bort någon sorts rad.
+  Okända rader hoppas över, så nya kan läggas till här först och i programmet sedan.
+-->
+<style>
+@font-face { font-family: Galleriet; src: url(../marcellus.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Galleriet; src: url(../siffror.woff2) format("woff2"); font-display: block; unicode-range: U+30-39; }
+@font-face { font-family: "Galleriet stor"; src: url(../marcellus.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Galleriet stor"; src: url(../siffror-stora.woff2) format("woff2"); font-display: block; unicode-range: U+30-39; }
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: rgb(8 16 20); color: #fff; font: 400 1.125rem/1.5 Galleriet, Georgia, serif; }
+main { max-width: 520px; margin: 0 auto; }
+img { display: block; width: 100%; height: auto; }
+.bar { position: sticky; bottom: 0; display: flex; gap: 12px; padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(rgb(8 16 20 / 0), rgb(8 16 20 / .94) 30%); }
+button { flex: 1; min-height: 52px; padding: 8px 12px; border: 2px solid #fff; background: rgb(8 16 20); color: #fff; font: inherit; font-size: 1.1875rem; cursor: pointer; }
+button.main { background: #fff; color: rgb(8 16 20); }
+button.link { display: block; min-height: 44px; margin: 0 auto; padding: 4px 8px; border: 0; background: none; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; font-size: 1.0625rem; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.more { padding: 8px 24px 40px; text-align: center; color: rgb(255 255 255 / .74); font-size: 1rem; }
+.more a { color: #fff; text-underline-offset: 5px; }
+.more p { margin: 0 0 12px; }
+#message { padding: 30vh 32px 0; text-align: center; font-size: 1.375rem; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p id="message" role="status" hidden></p>
+  <div id="result" hidden>
+    <img id="picture" alt="">
+    <div class="bar">
+      <button class="main" id="save" type="button"></button>
+      <button id="share" type="button"></button>
+    </div>
+  </div>
+  <div class="more">
+    <p id="hint" hidden></p>
+    <button class="link" id="copy" type="button" hidden></button>
+    <p><a href="../">Golfsimulator</a></p>
+  </div>
+</main>
+<noscript><p style="padding:20px">Sidan behöver JavaScript för att visa resultatet.</p></noscript>
+<script>
+"use strict";
+const WORDS = {
+  sv: { save: "Spara bild", share: "Dela", copy: "Kopiera länken", copied: "Länken är kopierad", hole: "Hål", par: "Par", out: "Ut", in: "In", sum: "Summa",
+    left: "V", right: "H", hint: "Hela resultatet ligger i länken. Du kan också hålla fingret på bilden för att spara den.",
+    bad: "Länken gick inte att läsa. Skanna koden igen.", none: "Här visas resultat som du skannar från simulatorn.", title: "Resultat" },
+  en: { save: "Save picture", share: "Share", copy: "Copy the link", copied: "The link is copied", hole: "Hole", par: "Par", out: "Out", in: "In", sum: "Total",
+    left: "L", right: "R", hint: "The whole result is in the link. You can also press and hold the picture to save it.",
+    bad: "The link could not be read. Scan the code again.", none: "Results that you scan from the simulator are shown here.", title: "Result" },
+};
+
+// ---- Packa upp. Samma kod som src/share/squeeze.gd, och den får aldrig ändras. ----
+
+const TAUGHT = `en|2026-12-24 18:30|Closest to pin|Range · distances in m
+h|Winner: Anna!
+t|||1|2|3|4|5|Sum
+t|||1|2|3|Best
+r|Player|12.4|7.3|–|19.7
+x|Closest to the flag over three rounds. Lowest total wins.
+
+en|2026-12-25 12:00|Driving range|42 shots on the range
+t||Club|Shots|Carry/yd|Total/yd|Sideways/yd|Ball speed/mph
+r|3 wood|12|187|201|±9|58.1
+r|7 iron|9|134|141|±6|46.9
+x|Average of the good shots. Mishits are not counted.
+
+sv|2027-01-15 20:45|Golfklubb|Slagspel · 18 hål
+h|Olle vinner!
+c|1|443454344453434544
+p|Olle|ffffff|554565445564535655
+p|Anna|ffd133|665456455475644756
+x|Slagspel: Olle +12,  Anna +18
+x|Olle: gul, spelhandicap 21, 34 poäng, handicap 18,4 till 18,1
+x|Anna: röd, spelhandicap 30, 31 poäng, räknas inte för handicap
+t|Statistik||Olle|Anna
+r|Fairwayträffar|7 av 14|5 av 14
+r|Greenträffar|6 av 18|3 av 18
+r|Puttar per hål|1,8|2,1
+r|Pliktslag|2|0
+r|Snitt på par 3|3,8|4,3
+r|Snitt på par 4|5,1|5,4
+r|Snitt på par 5|5,8|6,5
+r|Längsta drive|214 m|–
+
+sv|2026-12-28 16:20|Turnering|Runda 3 av 4 · 2026-12-27
+t||||Totalt|R1|R2|R3|R4
+R|T1|Olle|-7|69|71|68|–
+r|3|James Miller|-5|70|72|69|–
+R|T42|Anna|+8|75|77|73|–
+
+sv|2027-02-03 19:10|Precisionstest|Range · avstånd i m
+h|Delad seger: Olle och Anna
+t|||50|75|100|125|150|175|Betyg
+r|Olle|71|64|58|49|52|40|56
+t|||1|2|3|4|5|Summa
+x|Närmast flaggan i tre omgångar. Lägst summa vinner.
+x|Längst av tre slag. Bollen måste stanna mellan linjerna.
+x|Träffa ringarna runt flaggan. 50 poäng i mitten, fem omgångar.
+x|Tolv slag mot sex avstånd. Du får ett betyg från 0 till 100, som sparas.
+
+sv|2026-12-30 21:05|Driving range|Olle · 86 slag på rangen
+s|m|231|38
+t||Klubba|Antal|Carry/m|Total/m|I sidled/m|Bollfart/m/s
+r|Driver|14|205|221|±13|60,2
+r|3-trä|10|186|200|±10|57,4
+r|5-trä|8|172|184|±9|55,3
+r|Hybrid|6|160|169|±8|53,0
+r|3-hybrid|7|163|172|±8|53,6
+r|4-järn|5|157|165|±8|51,8
+r|5-järn|5|150|158|±7|50,2
+r|6-järn|9|141|148|±7|48,5
+r|7-järn|11|132|139|±6|46,7
+r|8-järn|10|121|127|±5|43,9
+r|9-järn|8|110|115|±5|41,0
+r|PW|9|99|103|±4|38,2
+r|GW|6|88|91|–|35,6
+r|SW|12|76|78|±4|32,9
+r|LW|7|62|64|±3|29,4
+x|Bilden visar 51 av slagen, tabellen räknar alla.
+x|Snitt av de bra slagen. Felträffar räknas inte.
+
+en|2027-05-09 14:05|Pebble Beach|Stroke play · 18 holes
+h|Winner: Olle!
+c|1|454343454445434435
+p|Olle|33aaff|565454565655545546
+x|Stroke play: Olle +15,  Anna +21
+x|Olle: yellow, course handicap 21, 35 points, handicap 18.4 to 18.1
+t|Statistics||Olle|Anna
+r|Fairways hit|7 of 14|5 of 14
+r|Greens in regulation|6 of 18|3 of 18
+r|Putts per hole|1.8|2.1
+r|Penalty strokes|2|0
+r|Average on par 3|3.8|4.3
+r|Average on par 4|5.1|5.4
+r|Average on par 5|5.8|6.5
+r|Longest drive|214 m|–`;
+const WEIGHTS = [1, 4, 16, 64, 8, 32];
+
+class Guess {
+  constructor() {
+    this.seen = new Map(); this.around = [0, 0, 0, 0, 0, 0]; this.keys = [0, 0, 0, 0, 0, 0];
+    this.last = 0; this.kind = 0; this.field = 0; this.first = true; this.node = 1;
+    this.look();
+  }
+  chance() {
+    let zeros = 1, ones = 1;
+    for (let i = 0; i < 6; i++) {
+      this.keys[i] = this.around[i] + this.node;
+      const count = this.seen.get(this.keys[i]);
+      if (count) { zeros += count[0] * 2 * WEIGHTS[i]; ones += count[1] * 2 * WEIGHTS[i]; }
+    }
+    return Math.min(65535, Math.max(1, Math.floor(65536 * ones / (zeros + ones))));
+  }
+  learn(bit) {
+    for (const key of this.keys) {
+      let count = this.seen.get(key);
+      if (!count) this.seen.set(key, count = [0, 0]);
+      count[bit]++;
+      if (count[1 - bit] > 2) count[1 - bit] = (count[1 - bit] >> 1) + 1;
+    }
+    this.node = this.node << 1 | bit;
+    if (this.node < 256) return;
+    const byte = this.node & 255;
+    this.node = 1;
+    this.last = (this.last << 8 | byte) & 0xFFFFFF;
+    if (byte === 10 || byte === 0) { this.first = true; this.kind = 0; this.field = 0; }
+    else {
+      if (this.first) { this.kind = byte; this.first = false; }
+      if (byte === 124) this.field = Math.min(this.field + 1, 15);
+    }
+    this.look();
+  }
+  look() {
+    const place = this.kind << 4 | this.field;
+    [0, this.last & 0xFF, this.last & 0xFFFF, this.last, place, place << 8 | this.last & 0xFF]
+      .forEach((each, i) => { this.around[i] = (i * 0x1000000 + each) * 256; });
+  }
+}
+
+function unpack(bytes) {
+  const taught = new Guess();
+  for (const part of TAUGHT.split("\n\n"))
+    for (const byte of [...new TextEncoder().encode(part), 0])
+      for (let shift = 7; shift >= 0; shift--) { taught.chance(); taught.learn(byte >> shift & 1); }
+  const guess = new Guess();
+  guess.seen = taught.seen;
+  const out = [];
+  let low = 0, high = 0xFFFFFFFF, value = 0, at = 0;
+  const next = () => at < bytes.length ? bytes[at++] : (at++, 0);
+  for (let i = 0; i < 4; i++) value = value * 256 + next();
+  while (at < bytes.length + 8) {
+    let byte = 0;
+    for (let i = 0; i < 8; i++) {
+      const middle = low + Math.floor((high - low) * guess.chance() / 65536);
+      const bit = value <= middle ? 1 : 0;
+      byte = byte << 1 | bit;
+      if (bit) high = middle; else low = middle + 1;
+      guess.learn(bit);
+      while ((low ^ high) >>> 24 === 0) {
+        low = low << 8 >>> 0;
+        high = (high << 8 | 255) >>> 0;
+        value = (value << 8 | next()) >>> 0;
+      }
+    }
+    if (byte === 0) return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(out));
+    out.push(byte);
+  }
+  throw new Error("inget slut");
+}
+
+/** Koden efter # till rader med fält. */
+function read(code) {
+  if (code[0] !== "A") throw new Error("okänd version");
+  const bytes = [];
+  let held = 0, bits = 0;
+  for (const letter of code.slice(1)) {
+    const value = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter);
+    if (value < 0) throw new Error("okänt tecken");
+    held = held << 5 | value;
+    bits += 5;
+    if (bits >= 8) { bits -= 8; bytes.push(held >> bits & 255); }
+    held &= (1 << bits) - 1;
+  }
+  const lines = unpack(bytes).split("\n").map(line => line.split("|"));
+  if (!(lines[0][0] in WORDS) || lines[0].length < 4) throw new Error("fel innehåll");
+  return lines;
+}
+
+// ---- Rita. Allt ritas som en bild, så att det man ser är det som sparas. ----
+
+const WIDTH = 400, SIDE = 20, SCALE = 2.7, INNER = WIDTH - 2 * SIDE;
+const SHADE = "rgb(8 16 20)", TEXT = "#fff", MUTED = "rgb(255 255 255 / .74)", LINE = "rgb(255 255 255 / .42)", THIN = "rgb(255 255 255 / .17)";
+const MINUS = "#ff7363", PLUS = "#b8d9ff";
+
+class Paper {
+  constructor(height) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = WIDTH * SCALE;
+    this.canvas.height = Math.ceil(height * SCALE);
+    this.c = this.canvas.getContext("2d");
+    this.c.scale(SCALE, SCALE);
+    this.c.textBaseline = "alphabetic";
+    this.y = 0;
+  }
+  font(size, large = false) { this.c.font = `${size}px ${large ? '"Galleriet stor"' : "Galleriet"}, Georgia, serif`; }
+  width(text) { return this.c.measureText(text).width; }
+  /** align är "left", "right" eller "center". Blir texten bredare än room trycks den ihop, och till slut kortas den. */
+  text(text, x, y, { color = TEXT, align = "left", room = Infinity } = {}) {
+    text = String(text);
+    if (this.width(text) > room * 1.25) {
+      while (text.length > 1 && this.width(text + "…") > room * 1.25) text = text.slice(0, -1);
+      text += "…";
+    }
+    this.c.fillStyle = color;
+    this.c.textAlign = align;
+    if (room < Infinity) this.c.fillText(text, x, y, room); else this.c.fillText(text, x, y);
+  }
+  wrap(text, room) {
+    const out = [];
+    let line = "";
+    for (const word of text.split(" ")) {
+      const longer = line ? line + " " + word : word;
+      if (line && this.width(longer) > room) { out.push(line); line = word; } else line = longer;
+    }
+    return [...out, line];
+  }
+  rule(y, color = LINE, height = 1.5) { this.c.fillStyle = color; this.c.fillRect(SIDE, y, INNER, height); }
+}
+
+const strokes = text => [...text].map(letter => parseInt(letter, 36) || 0);
+const toPar = value => value === 0 ? "E" : (value > 0 ? "+" : "−") + Math.abs(value);
+const parColor = value => value < 0 ? MINUS : value > 0 ? PLUS : TEXT;
+const add = list => list.reduce((sum, n) => sum + n, 0);
+
+function drawTop(p, head, view, words) {
+  const c = p.c, tall = 176;
+  if (view) {
+    const share = Math.max(WIDTH / view.naturalWidth, tall / view.naturalHeight) * 1.1;
+    const w = view.naturalWidth * share, h = view.naturalHeight * share;
+    c.save();
+    c.beginPath(); c.rect(0, 0, WIDTH, tall); c.clip();
+    c.drawImage(view, (WIDTH - w) * .42, (tall - h) * .55, w, h);
+    c.restore();
+    const fade = c.createLinearGradient(0, 0, 0, tall);
+    fade.addColorStop(0, "rgb(8 16 20 / .3)"); fade.addColorStop(.45, "rgb(8 16 20 / .5)"); fade.addColorStop(1, SHADE);
+    c.fillStyle = fade;
+    c.fillRect(0, 0, WIDTH, tall + 1);
+  }
+  let size = 38;
+  p.font(size, true);
+  while (size > 26 && p.width(head[2]) > INNER) p.font(--size, true);
+  const lines = p.wrap(head[2] || words.title, INNER).slice(0, 3);
+  p.y = 108 - (lines.length - 1) * size * .5;
+  for (const line of lines) { p.text(line, SIDE, p.y, { room: INNER }); p.y += size * 1.1; }
+  p.y += 25 - size * 1.1;
+  p.font(15.5);
+  for (const line of p.wrap(head[3], INNER)) { p.text(line, SIDE, p.y, { color: MUTED }); p.y += 21; }
+  p.y += 4;
+}
+
+function drawHeadline(p, text) {
+  p.font(25, true);
+  p.y += 24;
+  for (const line of p.wrap(text, INNER)) { p.text(line, SIDE, p.y); p.y += 30; }
+  p.y -= 14;
+}
+
+function drawNote(p, text) {
+  p.font(14);
+  p.y += 18;
+  // Hellre lite smalare text än ett ensamt ord på nästa rad.
+  const lines = p.width(text) < INNER * 1.12 ? [text] : p.wrap(text, INNER);
+  for (const line of lines) { p.text(line, SIDE, p.y, { color: MUTED, room: INNER }); p.y += 19; }
+  p.y -= 14;
+}
+
+/** Totalen för var och en, och sedan kortet med högst nio hål per rad. */
+function drawCard(p, card, players, words) {
+  const pars = strokes(card[2]);
+  const numbers = card[1].includes(",") ? card[1].split(",") : pars.map((_, i) => Number(card[1]) + i);
+  const rows = players.map(([, name, color, taken]) => {
+    const list = strokes(taken);
+    const played = list.map((n, i) => n ? i : -1).filter(i => i >= 0);
+    return { name, color: /^[0-9a-f]{6}$/.test(color) ? "#" + color : TEXT, list, sum: add(list), against: add(played.map(i => list[i] - pars[i])), played: played.length };
+  });
+  p.y += 14;
+  const big = rows.length === 1 ? 62 : 34;
+  for (const row of rows) {
+    p.y += big + (rows.length === 1 ? 0 : 6);
+    p.c.fillStyle = row.color;
+    p.c.beginPath(); p.c.arc(SIDE + 6, p.y - 8, 6, 0, 7); p.c.fill();
+    p.font(big * .4 + 9.5, true);
+    p.text(row.name, SIDE + 21, p.y, { room: 190 });
+    p.font(big, true);
+    p.text(row.played ? row.sum : "–", SIDE + INNER - 76, p.y, { align: "right" });
+    p.font(big * .4 + 9.5, true);
+    p.text(row.played ? toPar(row.against) : "", SIDE + INNER, p.y, { align: "right", color: parColor(row.against) });
+    if (rows.length > 1) { p.y += 9; p.rule(p.y, THIN); }
+  }
+  p.y += 22;
+  const name = 84, last = 38, wide = Math.min((INNER - name - last) / Math.min(9, pars.length), 34);
+  for (let from = 0; from < pars.length; from += 9) {
+    const holes = pars.map((_, i) => i).slice(from, from + 9);
+    if (from && rows.every(row => holes.every(h => !row.list[h]))) continue;   // inte spelade än
+    const x = i => SIDE + name + (i + .5) * wide;
+    const end = SIDE + name + holes.length * wide + last;
+    const line = (title, cells, sum, color) => {
+      p.font(14);
+      p.text(title, SIDE, p.y, { color, room: name - 8 });
+      cells.forEach((cell, i) => p.text(cell, x(i), p.y, { color, align: "center" }));
+      p.text(sum, end, p.y, { color, align: "right" });
+    };
+    p.y += 14;
+    line(words.hole, holes.map(h => numbers[h]), pars.length <= 9 ? words.sum : from ? words.in : words.out, MUTED);
+    p.y += 20;
+    line(words.par, holes.map(h => pars[h]), add(holes.map(h => pars[h])), MUTED);
+    p.y += 8;
+    p.c.fillStyle = LINE;
+    p.c.fillRect(SIDE, p.y, end - SIDE, 1.5);
+    p.y += 2;
+    for (const row of rows) {
+      p.y += 25;
+      p.font(15);
+      p.text(row.name, SIDE, p.y, { room: name - 8 });
+      p.font(16);
+      holes.forEach((h, i) => {
+        const taken = row.list[h], against = taken - pars[h];
+        if (taken && against) frame(p.c, x(i), p.y - 5.5, against);
+        p.text(taken || "·", x(i), p.y, { align: "center", color: taken ? parColor(against) : MUTED });
+      });
+      p.text(add(holes.map(h => row.list[h])) || "·", end, p.y, { align: "right" });
+      p.y += 5;
+    }
+    p.y += 20;
+  }
+  p.y -= 12;
+}
+
+/** Ring för under par och fyrkant för över, två vid två slag eller mer. Som på ett riktigt scorekort. */
+function frame(c, x, y, against) {
+  c.lineWidth = 1.2;
+  c.strokeStyle = against < 0 ? MINUS : "rgb(184 217 255 / .6)";
+  for (let i = 0; i < Math.min(2, Math.abs(against)); i++) {
+    const half = 9.6 + i * 2.6;
+    c.beginPath();
+    if (against < 0) c.arc(x, y, half, 0, 7); else c.rect(x - half, y - half, half * 2, half * 2);
+    c.stroke();
+  }
+}
+
+/** Kolumner utan rubrik är namn och ligger till vänster, resten är tal och ligger till höger. */
+function drawTable(p, title, heads, rows) {
+  if (title) { p.y += 34; p.font(22, true); p.text(title, SIDE, p.y); p.y += 4; }
+  const split = head => { const at = head.indexOf("/"); return at < 0 ? [head] : [head.slice(0, at), head.slice(at + 1)]; };
+  const tops = heads.map(split);
+  const left = heads.map((head, i) => i === 0 || head === "");
+  const gap = 10;
+  let size = 17, widths;
+  for (; ; size -= .5) {
+    widths = heads.map((_, i) => {
+      p.font(size);
+      const cells = Math.max(...rows.map(row => p.width(row[i] ?? "")));
+      p.font(Math.min(size - 1, 13));
+      return Math.max(cells, ...tops[i].map(text => p.width(text)));
+    });
+    if (size <= 12 || add(widths) + gap * (heads.length - 1) <= INNER) break;
+  }
+  // Får det ändå inte plats delar de bredaste kolumnerna på det som saknas.
+  let over = add(widths) + gap * (heads.length - 1) - INNER;
+  while (over > .5) {
+    const widest = Math.max(...widths);
+    const cut = Math.min(over, 2);
+    widths[widths.indexOf(widest)] -= cut;
+    over -= cut;
+  }
+  const spare = Math.max(0, -over) / Math.max(1, heads.length - 1);
+  const ends = [];
+  widths.reduce((x, width, i) => ends[i] = x + width + (i ? gap + spare : 0), SIDE);
+  const place = (text, i, y, color) => p.text(text, left[i] ? ends[i] - widths[i] : ends[i], y, { color, align: left[i] ? "left" : "right", room: widths[i] });
+  // Namnkolumner i följd (plats och namn) hålls ihop, så att luften hamnar efter dem.
+  for (let i = 1; i < heads.length && left[i]; i++) ends[i] = ends[i - 1] + gap + widths[i];
+  if (heads.some(head => head)) {
+    p.font(Math.min(size - 1, 13));
+    p.y += 22;
+    const two = tops.some(top => top.length > 1);
+    tops.forEach((top, i) => { place(top[0], i, p.y, MUTED); if (top[1]) place(top[1], i, p.y + 15, MUTED); });
+    p.y += two ? 23 : 8;
+  } else p.y += 14;
+  p.rule(p.y);
+  rows.forEach((row, n) => {
+    if (row.own) { p.c.fillStyle = "rgb(255 255 255 / .13)"; p.c.fillRect(SIDE - 6, p.y + 2, INNER + 12, 26); }
+    p.y += 21;
+    p.font(size);
+    row.slice(0, heads.length).forEach((cell, i) => place(cell, i, p.y, i && /^[-−]\d/.test(cell) ? MINUS : TEXT));
+    p.y += 8;
+    if (n < rows.length - 1) p.rule(p.y, THIN, 1);
+  });
+  p.y += 6;
+}
+
+/** Varannan klubba har fyllda prickar och varannan ringar, så att grannarna går att skilja åt. */
+function dot(c, x, y, hollow) {
+  c.beginPath(); c.arc(x, y, hollow ? 3.1 : 3.4, 0, 7);
+  c.fillStyle = hollow ? SHADE : TEXT; c.fill();
+  c.strokeStyle = hollow ? TEXT : SHADE; c.lineWidth = hollow ? 1.5 : 1.2; c.stroke();
+}
+
+/** Var bollarna landade, sett uppifrån. Klubbornas namn står till höger i höjd med sina slag. */
+function drawShots(p, about, clubs, names, words) {
+  const longest = Number(about[2]) || 1, widest = Number(about[3]) || 1;
+  const at = (text, i) => (text.charCodeAt(i) - 33) / 89;
+  const groups = clubs.map(([kind, text], n) => {
+    const points = [];
+    for (let i = 0; i + 1 < text.length; i += 2) points.push([at(text, i) * longest, (at(text, i + 1) - .5) * 2 * widest]);
+    return { ring: kind === "e", hollow: n % 2 === 1, points, name: names[n] || "" };
+  }).filter(group => group.points.length);
+  const nice = span => [5, 10, 20, 25, 50, 100].find(step => span / step <= 5) || 200;
+  const reach = groups.flatMap(g => g.ring ? [g.points[0][0] - g.points[1][0], g.points[0][0] + g.points[1][0]] : g.points.map(point => point[0]));
+  const step = nice(Math.max(...reach) - Math.min(...reach) || 1);
+  const bottom = Math.max(0, Math.floor((Math.min(...reach) - 3) / step) * step), top = Math.max(...reach) * 1.03 + 1;
+  const area = { x: SIDE + 34, y: p.y + 24, w: INNER - 34 - 80, h: 330 };
+  const X = side => area.x + area.w * (.5 + side / widest / 2.1), Y = carry => area.y + area.h * (1 - (carry - bottom) / (top - bottom));
+  const c = p.c;
+  p.font(12.5);
+  for (let carry = bottom; carry <= top; carry += step) {
+    c.fillStyle = THIN;
+    c.fillRect(area.x, Y(carry), area.w, 1);
+    p.text(carry, area.x - 8, Y(carry) + 4, { color: MUTED, align: "right" });
+  }
+  p.text(about[1], area.x - 8, area.y - 6, { color: MUTED, align: "right" });
+  c.fillStyle = LINE;
+  c.fillRect(X(0) - .5, area.y, 1, area.h);
+  const sides = [5, 10, 20, 25, 50, 100].find(s => widest / s < 2) || 200;
+  for (let side = -Math.floor(widest / sides) * sides; side <= widest; side += sides) {
+    const text = side ? `${Math.abs(side)} ${side < 0 ? words.left : words.right}` : "0";
+    p.text(text, X(side), area.y + area.h + 18, { color: MUTED, align: "center" });
+  }
+  for (const group of groups) {
+    const [middle, size] = group.points;
+    if (group.ring && size[0] > 0) {
+      c.beginPath();
+      c.ellipse(X(middle[1]), Y(middle[0]), Math.max(2, X(size[1]) - X(0)), Math.max(2, Y(0) - Y(size[0])), 0, 0, 7);
+      c.fillStyle = "rgb(255 255 255 / .1)"; c.fill();
+      c.strokeStyle = "rgb(255 255 255 / .85)"; c.lineWidth = 1.5; c.stroke();
+    }
+    for (const point of group.ring ? [middle] : group.points) {
+      dot(c, X(point[1]), Y(point[0]), group.hollow);
+    }
+    const carries = (group.ring ? [middle] : group.points).map(point => point[0]).sort((a, b) => a - b);
+    group.wanted = Y(carries[carries.length >> 1]);
+  }
+  // Namnen flyttas isär så att de inte ligger på varandra, och en tunn linje visar var de hör hemma.
+  const order = [...groups].sort((a, b) => a.wanted - b.wanted), room = Math.min(17, (area.h + 10) / order.length);
+  order.forEach((group, i) => { group.y = Math.max(group.wanted, i ? order[i - 1].y + room : area.y); });
+  for (let i = order.length - 1, limit = area.y + area.h; i >= 0; i--, limit -= room) order[i].y = Math.min(order[i].y, limit);
+  p.font(Math.min(14, room - 1));
+  for (const group of order) {
+    c.strokeStyle = LINE; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(area.x + area.w, group.wanted); c.lineTo(area.x + area.w + 12, group.y); c.stroke();
+    dot(c, area.x + area.w + 19, group.y, group.hollow);
+    p.text(group.name, area.x + area.w + 27, group.y + 4.5, { room: 51 });
+  }
+  p.y = area.y + area.h + 26;
+}
+
+function draw(lines, view, mark, height) {
+  const p = new Paper(height);
+  const words = WORDS[lines[0][0]];
+  p.c.fillStyle = SHADE;
+  p.c.fillRect(0, 0, WIDTH, height);
+  drawTop(p, lines[0], view, words);
+  const after = (from, kinds) => { const out = []; while (kinds.includes(lines[from]?.[0])) out.push(lines[from++]); return out; };
+  for (let i = 1; i < lines.length; i++) {
+    const [kind, ...rest] = lines[i];
+    if (kind === "h") drawHeadline(p, rest[0]);
+    else if (kind === "x") drawNote(p, rest[0]);
+    else if (kind === "c") drawCard(p, lines[i], after(i + 1, "p"), words);
+    else if (kind === "t") drawTable(p, rest[0], rest.slice(1), after(i + 1, "rR").map(row => Object.assign(row.slice(1), { own: row[0] === "R" })));
+    else if (kind === "s") {
+      const clubs = after(i + 1, "de");
+      drawShots(p, lines[i], clubs, after(i + 2 + clubs.length, "rR").map(row => row[1]), words);
+    }
+  }
+  p.y += 24;
+  p.rule(p.y);
+  p.y += 34;
+  if (mark) p.c.drawImage(mark, SIDE, p.y - 19, 26, 26);
+  p.font(16);
+  p.text("Golfsimulator", SIDE + 35, p.y);
+  p.text(lines[0][1], SIDE + INNER, p.y, { color: MUTED, align: "right" });
+  p.y += 26;
+  return p;
+}
+
+const picture = source => new Promise(done => {
+  const image = new Image();
+  image.onload = () => done(image);
+  image.onerror = () => done(null);
+  image.src = source;
+});
+
+// ---- Sidan ----
+
+const $ = id => document.getElementById(id);
+let file, address;
+
+async function show() {
+  const code = location.hash.slice(1);
+  let words = WORDS[/^sv/i.test(navigator.language) ? "sv" : "en"];
+  for (const id of ["result", "hint", "copy", "message"]) $(id).hidden = true;
+  let lines;
+  try {
+    lines = code && read(code);
+  } catch (error) {
+    console.warn(error);
+  }
+  if (!lines) {
+    $("message").textContent = code ? words.bad : words.none;
+    $("message").hidden = false;
+    return;
+  }
+  words = WORDS[lines[0][0]];
+  document.documentElement.lang = lines[0][0];
+  document.title = `${lines[0][2]} – Golfsimulator`;
+  const [view, mark] = await Promise.all([picture("../vy.webp"), picture("../logga.svg"),
+    ...["Galleriet", '"Galleriet stor"'].map(name => document.fonts.load(`20px ${name}`, "Aå0").catch(() => 0))]);
+  const height = draw(lines, view, mark, 10).y;   // första gången bara för att mäta
+  const blob = await new Promise(done => draw(lines, view, mark, height).canvas.toBlob(done, "image/png"));
+  file = new File([blob], `${lines[0][2]} ${lines[0][1]}.png`.replace(/[\\/:*?"<>|]/g, "."), { type: "image/png" });
+  if (address) URL.revokeObjectURL(address);
+  address = URL.createObjectURL(blob);
+  $("picture").src = address;
+  $("picture").alt = lines.filter(line => !["s", "d", "e"].includes(line[0])).map((line, i) => line.slice(1).filter(Boolean).join(", ")).join(". ");
+  for (const id of ["save", "share", "copy", "hint"]) $(id).textContent = words[id];
+  $("share").hidden = !canShare();
+  for (const id of ["result", "hint", "copy"]) $(id).hidden = false;
+}
+
+const canShare = () => Boolean(navigator.canShare?.({ files: [file] }));
+const share = () => navigator.share({ files: [file] }).catch(error => { if (error.name !== "AbortError") console.warn(error); });
+
+$("share").onclick = share;
+$("save").onclick = () => {
+  // På iPhone och iPad är det bara delningsrutan som kan lägga bilden bland fotona.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    if (canShare()) return share();
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = file.name;
+  link.click();
+};
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText(location.href);
+  $("copy").textContent = WORDS[document.documentElement.lang].copied;
+};
+addEventListener("hashchange", show);
+show();
+</script>
+</body>
+</html>
