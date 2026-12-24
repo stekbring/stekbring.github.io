@@ -151,22 +151,25 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   <div class="wrap">
     <section id="banor">
       <h2>Banor</h2>
-      <!-- Räknat ur banor.dat i 0.8.3 och paketen i golfsimulator-releases/banor2. -->
+      <!-- Räknat ur banor.dat i 0.8.7 och paketen i golfsimulator-releases/banor2. -->
       <dl class="count">
         <div><dt>i hela världen</dt><dd>9 015</dd></div>
         <div><dt>länder</dt><dd>75</dd></div>
         <div><dt>i Sverige</dt><dd>112</dd></div>
       </dl>
-      <p class="how">503 kända och nordiska banor följer med programmet. Resten hämtar du gratis i banvalet, och sedan fungerar allt utan internet.</p>
+      <p class="how">503 kända och nordiska banor följer med programmet. Resten hämtar du gratis i banvalet, ett land i taget om du vill. Sedan fungerar allt utan internet.</p>
     </section>
 
     <section id="bilder">
       <h2>Bilder</h2>
       <div class="pictures">
-        <figure class="wide"><a href="i-luften.webp"><img src="i-luften.webp" width="1600" height="1000" loading="lazy" alt="Bollen i luften på väg mot greenen med ett gult spår efter sig, 89 meter bort och 17 meter upp."></a><figcaption>Bollen i luften</figcaption></figure>
+        <figure class="wide"><a href="i-luften.webp"><img src="i-luften.webp" width="1600" height="1000" loading="lazy" alt="Bollen i luften på väg mot greenen med ett gult spår efter sig."></a><figcaption>Bollen i luften</figcaption></figure>
         <figure><a href="fore-slaget.webp"><img src="fore-slaget.webp" width="1600" height="1000" loading="lazy" alt="Spelvyn före slaget: Olle på tee med längd till hålet och klubba till vänster och en karta över hålet till höger."></a><figcaption>Före slaget</figcaption></figure>
         <figure><a href="efter-slaget.webp"><img src="efter-slaget.webp" width="1600" height="1000" loading="lazy" alt="Spelvyn efter slaget, med carry, total längd, bollfart, spinn och andra värden till vänster."></a><figcaption>Efter slaget</figcaption></figure>
+        <figure class="wide"><a href="uppvidinge.webp"><img src="uppvidinge.webp" width="1600" height="1000" loading="lazy" alt="Klippta ränder på fairway mellan höga ekar, med en stenmur till vänster."></a><figcaption>Uppvidinge GK, hål 1</figcaption></figure>
+        <figure><a href="stenmur.webp"><img src="stenmur.webp" width="1600" height="1000" loading="lazy" alt="En mossig stenmur med öppning för en grusväg, och banan bakom."></a><figcaption>Stenmur på Uppvidinge GK</figcaption></figure>
         <figure><a href="flygtur.webp"><img src="flygtur.webp" width="1600" height="1000" loading="lazy" alt="Kameran flyger över hål 7 på Pebble Beach, med längden från varje tee och en ritning av greenen."></a><figcaption>Flygtur över hålet</figcaption></figure>
+        <figure><a href="ovanifran.webp"><img src="ovanifran.webp" width="1600" height="1000" loading="lazy" alt="Augusta National från luften med hålens nummer."></a><figcaption>Banan ovanifrån</figcaption></figure>
         <figure><a href="valj-bana.webp"><img src="valj-bana.webp" width="1600" height="1000" loading="lazy" alt="Banvalet med en lista över banor, en bild av banan från luften och spelarna Olle och Roger."></a><figcaption>Välj bana</figcaption></figure>
         <figure><a href="turnering.webp"><img src="turnering.webp" width="1600" height="1000" loading="lazy" alt="Ledartavlan i en turnering över fyra rundor, med Olle och Roger längst ner."></a><figcaption>Turnering</figcaption></figure>
         <figure><a href="boule.webp"><img src="boule.webp" width="1600" height="1000" loading="lazy" alt="Boule på rangen: bollarna ligger runt målbollen och avstånden är utmätta."></a><figcaption>Minispel</figcaption></figure>
@@ -201,6 +204,80 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
      så den här behöver inte uppdateras när en ny version släpps. -->
 <script type="application/json" id="fallback">
 [
+  {
+    "version": "0.8.7",
+    "label": "0.8.7 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.8.7.exe",
+    "size": 90356062,
+    "sha256": "61180830a978fd98714eea4c6221b6994a72c7769d35d8498c02d5b8521763f9",
+    "notes": [
+      "Ekarna har fått riktig ekbark och flikiga ekblad, på alla banor. De stora gamla ekarna på Uppvidinge ser mer ut som i verkligheten.",
+      "Stenmurarna på Uppvidinge är högre och byggda av många fler stenar, och vägen vid ettan är av grus och gräs."
+    ],
+    "notes_en": [
+      "Oaks now have real oak bark and lobed leaves on all courses. The big old oaks at Uppvidinge look more like the real ones.",
+      "The stone walls at Uppvidinge are taller and built from many more stones, and the track by the first tee is gravel and grass."
+    ]
+  },
+  {
+    "version": "0.8.6",
+    "label": "0.8.6 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.8.6.exe",
+    "size": 86174950,
+    "sha256": "91d9305706de0863842f7efe04fc0f0c5652144537e1e6e9998cfcd32ccba779",
+    "notes": [
+      "Hämta banor för ett land i taget. Välj landet i banvalet, eller tryck på Hämta fler banor för att se alla länder.",
+      "Sökningen visar även banor som inte finns på datorn. Tryck på Hämta banan så går den att spela direkt.",
+      "Uppvidinge har fått stenmurar som bollen studsar mot, damm och diken, de stora ekarna och häcken.",
+      "Klicka på banbilden för att öppna den stort. Banans namn står under bilden, och en sökning utan träffar visar ingen gammal bana.",
+      "Menyerna ligger still när man byter flik, turnering eller spelform. Siffrorna för bildhastighet täcker inte menyerna.",
+      "I en egen turnering räcker det att välja en bana när alla rundor spelas på samma."
+    ],
+    "notes_en": [
+      "Get courses for one country at a time. Choose the country in the course menu, or press Get more courses to see all countries.",
+      "The search also shows courses that are not on the computer. Press Get this course and you can play it right away.",
+      "Uppvidinge now has stone walls the ball bounces off, the pond and ditches, the big oaks and the hedge.",
+      "Click the course picture to open it large. The course name is shown below the picture, and a search without results no longer shows an old course.",
+      "The menus stay still when you change tab, tournament or format. The frame rate numbers no longer cover the menus.",
+      "In your own tournament you only choose one course when all rounds are played on the same one."
+    ]
+  },
+  {
+    "version": "0.8.5",
+    "label": "0.8.5 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.8.5.exe",
+    "size": 86109439,
+    "sha256": "38e7319c3d98d294a5f2f8689289a156f8b3409e344ae663ed72c145df7ea6e5",
+    "notes": [
+      "Banbilden i banvalet kommer mycket snabbare, och den enkla bilden visas inte längre först.",
+      "Hålens nummer täcker inte varandra på banor där hålen spelas två gånger, till exempel Uppvidinge.",
+      "Rutan med banans namn visas bara när namnet inte får plats i listan."
+    ],
+    "notes_en": [
+      "The course picture in the course menu appears much faster, and the simple picture is no longer shown first.",
+      "The hole numbers no longer cover each other on courses where the holes are played twice, such as Uppvidinge.",
+      "The box with the course name is only shown when the name does not fit in the list."
+    ]
+  },
+  {
+    "version": "0.8.4",
+    "label": "0.8.4 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.8.4.exe",
+    "size": 86110953,
+    "sha256": "6cb8d815d919c820a7f4a43c7f72d0029be929f36949af9d3e077afcf94f2f78",
+    "notes": [
+      "Klippränderna på fairway följer varje hål, även i svängar. Det syns också på kartan och i banöversikten, och varje green har rutor i en enda riktning.",
+      "Banbilden i banvalet fyller hela rutan, och hav och sjöar fortsätter utanför banan. Hålens nummer är mindre och sitter mitt på hålen."
+    ],
+    "notes_en": [
+      "The mowing stripes on the fairways follow each hole, also around bends. You can see it on the map and in the course overview too, and each green has its squares in a single direction.",
+      "The course picture in the course menu fills the whole frame, and seas and lakes continue outside the course. The hole numbers are smaller and sit in the middle of the holes."
+    ]
+  },
   {
     "version": "0.8.3",
     "label": "0.8.3 beta",
