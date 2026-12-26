@@ -41,7 +41,7 @@ a:hover { text-decoration-thickness: 2px; }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 0 var(--gutter); }
 
 /* Bilden står still bakom hela sidan, som bakom menyerna i spelet. */
-.view { position: fixed; inset: 0; z-index: -1; height: 100vh; height: 100lvh; background: url(vy.webp) 42% 100% / cover; }
+.view { position: fixed; inset: 0; z-index: -1; height: 100vh; height: 100lvh; background: url(vy.webp) 60% 60% / cover; }
 
 /* Tonen på startskärmen, med samma steg som i start_screen.gd. */
 .start { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column;
@@ -151,13 +151,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   <div class="wrap">
     <section id="banor">
       <h2>Banor</h2>
-      <!-- Räknat ur banor.dat i 0.8.7 och paketen i golfsimulator-releases/banor2. -->
+      <!-- Räknat ur banor.dat i 0.9.12 och paketen i golfsimulator-releases/banor2. -->
       <dl class="count">
-        <div><dt>i hela världen</dt><dd>9 015</dd></div>
+        <div><dt>i hela världen</dt><dd>9 016</dd></div>
         <div><dt>länder</dt><dd>75</dd></div>
-        <div><dt>i Sverige</dt><dd>112</dd></div>
+        <div><dt>i Sverige</dt><dd>113</dd></div>
       </dl>
-      <p class="how">503 kända och nordiska banor följer med programmet. Resten hämtar du gratis i banvalet, ett land i taget om du vill. Sedan fungerar allt utan internet.</p>
+      <p class="how">504 kända och nordiska banor följer med programmet. Resten hämtar du gratis i banvalet, ett land i taget om du vill. Sedan fungerar allt utan internet.</p>
     </section>
 
     <section id="bilder">
@@ -167,9 +167,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
         <figure><a href="fore-slaget.webp"><img src="fore-slaget.webp" width="1600" height="1000" loading="lazy" alt="Spelvyn före slaget: Olle på tee med längd till hålet och klubba till vänster och en karta över hålet till höger."></a><figcaption>Före slaget</figcaption></figure>
         <figure><a href="efter-slaget.webp"><img src="efter-slaget.webp" width="1600" height="1000" loading="lazy" alt="Spelvyn efter slaget, med carry, total längd, bollfart, spinn och andra värden till vänster."></a><figcaption>Efter slaget</figcaption></figure>
         <figure class="wide"><a href="uppvidinge.webp"><img src="uppvidinge.webp" width="1600" height="1000" loading="lazy" alt="Klippta ränder på fairway mellan höga ekar, med en stenmur till vänster."></a><figcaption>Uppvidinge GK, hål 1</figcaption></figure>
-        <figure><a href="stenmur.webp"><img src="stenmur.webp" width="1600" height="1000" loading="lazy" alt="En mossig stenmur med öppning för en grusväg, och banan bakom."></a><figcaption>Stenmur på Uppvidinge GK</figcaption></figure>
+        <figure><a href="ramkvilla.webp"><img src="ramkvilla.webp" width="1600" height="1000" loading="lazy" alt="Inspelet mot åttans green, med en damm till höger där granarna speglar sig."></a><figcaption>Ramkvilla GK, hål 8</figcaption></figure>
+        <figure><a href="mot-datorn.webp"><img src="mot-datorn.webp" width="1600" height="1000" loading="lazy" alt="Olle på andra tee, med ställningen mot datorn efter ett hål nere till vänster."></a><figcaption>Mot datorn</figcaption></figure>
+        <figure><a href="datorns-slag.webp"><img src="datorns-slag.webp" width="1600" height="1000" loading="lazy" alt="Datorns boll landar på en green där pilar visar hur den lutar."></a><figcaption>Datorns slag</figcaption></figure>
         <figure><a href="flygtur.webp"><img src="flygtur.webp" width="1600" height="1000" loading="lazy" alt="Kameran flyger över hål 7 på Pebble Beach, med längden från varje tee och en ritning av greenen."></a><figcaption>Flygtur över hålet</figcaption></figure>
-        <figure><a href="ovanifran.webp"><img src="ovanifran.webp" width="1600" height="1000" loading="lazy" alt="Augusta National från luften med hålens nummer."></a><figcaption>Banan ovanifrån</figcaption></figure>
+        <figure><a href="ovanifran.webp"><img src="ovanifran.webp" width="1600" height="1000" loading="lazy" alt="Ramkvilla GK från luften med hålens nummer."></a><figcaption>Banan ovanifrån</figcaption></figure>
         <figure><a href="valj-bana.webp"><img src="valj-bana.webp" width="1600" height="1000" loading="lazy" alt="Banvalet med en lista över banor, en bild av banan från luften och spelarna Olle och Roger."></a><figcaption>Välj bana</figcaption></figure>
         <figure><a href="turnering.webp"><img src="turnering.webp" width="1600" height="1000" loading="lazy" alt="Ledartavlan i en turnering över fyra rundor, med Olle och Roger längst ner."></a><figcaption>Turnering</figcaption></figure>
         <figure><a href="boule.webp"><img src="boule.webp" width="1600" height="1000" loading="lazy" alt="Boule på rangen: bollarna ligger runt målbollen och avstånden är utmätta."></a><figcaption>Minispel</figcaption></figure>
@@ -204,6 +206,280 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
      så den här behöver inte uppdateras när en ny version släpps. -->
 <script type="application/json" id="fallback">
 [
+  {
+    "version": "0.9.12",
+    "label": "0.9.12 beta",
+    "date": "2026-12-27",
+    "file": "Golfsimulator-Setup-0.9.12.exe",
+    "size": 90553041,
+    "sha256": "fc1037d6076a5ce9f525a923c78cc1ebd812344391f98d866c1a0ceb9e614243",
+    "notes": [
+      "Mot datorn ser du slutet av varje slag och vad det gav. Slår du under tiden går ditt slag före. Går att ändra till hela slaget eller bara texten i inställningarna under Banspel.",
+      "Kartan har rundade hörn och en rad överst med namnet på banan, spelet eller turneringen. Båda går att ändra i inställningarna under Skärm.",
+      "Ny bakgrund på startskärmen: en golfbana med sjö, skogsklädda höjder och gamla ekar. Går att byta tillbaka till rangen i inställningarna under Skärm.",
+      "Träd svävar inte längre i luften på startskärmen och rangen när man har öppnat en bana."
+    ],
+    "notes_en": [
+      "Against the computer you see the end of each shot and what it gave. If you hit meanwhile, your shot goes first. Change it to the whole shot or only the text in the settings under Course play.",
+      "The map has rounded corners and a line at the top with the name of the course, game or tournament. Both can be changed in the settings under Screen.",
+      "New start screen background: a golf course with a lake, wooded hills and old oaks. Switch back to the range in the settings under Screen.",
+      "Trees no longer float in the air on the start screen and the range after a course has been opened."
+    ]
+  },
+  {
+    "version": "0.9.11",
+    "label": "0.9.11 beta",
+    "date": "2026-12-26",
+    "file": "Golfsimulator-Setup-0.9.11.exe",
+    "size": 90531125,
+    "sha256": "60e05fdf79c1204b30d23f5c67cfadfc7183a5f14060ac3adb4b42adf1975e2f",
+    "notes": [
+      "Startskärmen säger till när banor har lagts till eller rättats i arkivet. Det går att stänga av i inställningarna under Banspel.",
+      "En rättad bana hämtas med en knapp under Spela bana och ersätter den gamla. Det behövs ingen ny version av programmet.",
+      "Ramkvilla GK följer med.",
+      "Alla tees har markeringar i sin egen färg, en på varsin sida av bollen. De går att stänga av i inställningarna under Banspel."
+    ],
+    "notes_en": [
+      "The start screen tells you when courses have been added or corrected in the archive. You can turn it off in the settings under Course play.",
+      "Get a corrected course with one button under Play a course. It replaces the old one, and no new version of the program is needed.",
+      "Ramkvilla GK is included.",
+      "Every tee has markers in its own colour, one on each side of the ball. You can turn them off in the settings under Course play."
+    ]
+  },
+  {
+    "version": "0.9.10",
+    "label": "0.9.10 beta",
+    "date": "2026-12-26",
+    "file": "Golfsimulator-Setup-0.9.10.exe",
+    "size": 90451556,
+    "sha256": "2058d1128d8f487396fbef3ed9b59cfd7c2bee8607b62a45f36b90439f721f01",
+    "notes": [
+      "Siktet går mot flaggan när du är inom 40 m från greenen. Avståndet ändras med ett reglage i inställningarna under Banspel, och det går att stänga av."
+    ],
+    "notes_en": [
+      "The aim goes to the flag when you are within 40 m of the green. Change the distance with a slider in the settings under Course play, or turn it off."
+    ]
+  },
+  {
+    "version": "0.9.9",
+    "label": "0.9.9 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.9.exe",
+    "size": 90447405,
+    "sha256": "5ba64c4a29aa66d7ab2075db1c694db29998d28bb323d85785f43ec327f39a43",
+    "notes": [
+      "Windows visar namn och version på programmets alla delar."
+    ],
+    "notes_en": [
+      "Windows shows the name and version of every part of the program."
+    ]
+  },
+  {
+    "version": "0.9.8",
+    "label": "0.9.8 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.8.exe",
+    "size": 90450516,
+    "sha256": "da082ec2ba4ecf1818719e0bf9562f480e8746af8294d86e9eec95841a3451b8",
+    "notes": [
+      "Kameran är lugnare bland träden, och slår du innan infoskärmen är borta glider den mjukt in i det nya slaget.",
+      "Låga slag ur branta bunkerkanter flyger, i stället för att rulla iväg.",
+      "Mindre hack första gången infon efter slaget och boule visas.",
+      "Projektorläget börjar på värden som är utprovade på duk. Dina egna värden ändras inte."
+    ],
+    "notes_en": [
+      "The camera is calmer among the trees, and if you hit before the shot info is gone it glides smoothly into the new shot.",
+      "Low shots from steep bunker edges fly instead of rolling away.",
+      "Less stutter the first time the shot info and boule are shown.",
+      "Projector mode starts with values tried out on a real screen. Your own values are not changed."
+    ]
+  },
+  {
+    "version": "0.9.7",
+    "label": "0.9.7 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.7.exe",
+    "size": 90438889,
+    "sha256": "458ea9e6bf7e02c02b897d8343da13077768018986606aa811fb66d01cbf947a",
+    "notes": [
+      "Infon efter slaget kan visas olika länge på banan och på rangen. Det ställs in under Efter slaget.",
+      "I boule zoomar kartan in till bollen och målbollen, och allas bollar syns.",
+      "Namnen från boule ligger inte kvar på skärmen när man går vidare.",
+      "Startas programmet en gång till kommer fönstret som redan är öppet fram, i stället för att ett till öppnas."
+    ],
+    "notes_en": [
+      "The info after a shot can stay up for different lengths of time on the course and on the range. Set it under After the shot.",
+      "In boule the map zooms in on the ball and the target ball, and everyone's balls are shown.",
+      "Names from boule no longer stay on the screen when you move on.",
+      "Starting the program again brings up the window that is already open instead of opening a second one."
+    ]
+  },
+  {
+    "version": "0.9.6",
+    "label": "0.9.6 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.6.exe",
+    "size": 90433100,
+    "sha256": "bdd7617eaa1c6a84673b52fcbd83381cc4321809f7d8b01c10a734d34a6a276e",
+    "notes": [
+      "Ställningen på banan visar resultatet med handicap i en vit ruta, med röd text för minus, och slagen mot par bredvid.",
+      "Wedgar efter gradtal, 46° till 64°, går att lägga i bagen tillsammans med PW, GW, SW och LW.",
+      "Välj svenska eller engelska redan när du installerar.",
+      "Valen på startskärmen står tydligare isär.",
+      "Fortsätt på startskärmen byter språk direkt."
+    ],
+    "notes_en": [
+      "The standings on the course show the score with handicap in a white box, with red figures under par, and strokes against par beside it.",
+      "Wedges by loft, 46° to 64°, can be added to the bag alongside PW, GW, SW and LW.",
+      "Choose Swedish or English when you install.",
+      "The choices on the start screen are spaced further apart.",
+      "Continue on the start screen changes language at once."
+    ]
+  },
+  {
+    "version": "0.9.5",
+    "label": "0.9.5 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.5.exe",
+    "size": 90427688,
+    "sha256": "a69d55a7afe7ab376ff3ee9956b143d7136cbc2a038695b501f5d7ba05c72cad",
+    "notes": [
+      "Uppvidinge är ännu mer likt verkligheten: gångvägar på alla hål, bunkrar vid femmans, sjuans och nians green och rättade fairways på ettan, trean och sexan.",
+      "Testslag med mellanslag blir lika långa även när infon om förra slaget visas."
+    ],
+    "notes_en": [
+      "Uppvidinge is even closer to the real course: mown walkways on every hole, bunkers by the 5th, 7th and 9th greens, and corrected fairways on holes 1, 3 and 6.",
+      "Test shots with the space bar are the same length even while the info about the last shot is showing."
+    ]
+  },
+  {
+    "version": "0.9.4",
+    "label": "0.9.4 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.4.exe",
+    "size": 90426985,
+    "sha256": "6ef7bf1d450ccec336c40fca88b3da2845f394f48be090dedba08f612352b74f",
+    "notes": [
+      "Programmet vilar när du använder något annat, så att datorn inte arbetar i onödan. Ett slag väcker det direkt. Det går att stänga av i inställningarna under Bild.",
+      "Säger till vid start om datorns grafikkort inte används.",
+      "Uppvidinge: sjuans och nians tees och fairways ligger rätt, med gångvägar, björken som siktmärke och skyddsnätet vid åttans tee. Alla tees ligger på sina riktiga platser, på båda varven.",
+      "Loggan visas även när du söker efter Golfsimulator i Windows."
+    ],
+    "notes_en": [
+      "The program rests while you use something else, so the computer does not work for nothing. A shot wakes it at once. You can turn it off in the settings under Picture.",
+      "Tells you at start if the computer's graphics card is not being used.",
+      "Uppvidinge: tees and fairways on holes 7 and 9 are in the right place, with walkways, the aiming birch and the safety net by the 8th tee. All tees are in their real positions, on both rounds of nine.",
+      "The logo also shows when you search for Golfsimulator in Windows."
+    ]
+  },
+  {
+    "version": "0.9.3",
+    "label": "0.9.3 beta",
+    "date": "2026-12-25",
+    "file": "Golfsimulator-Setup-0.9.3.exe",
+    "size": 90406205,
+    "sha256": "d98ae32a5ea9f75f92c55cadbde4943edccda6196c1866b581b90153fad201ed",
+    "notes": [
+      "Avsluta en pågående runda från menyn på banan eller direkt från startskärmen. Då ligger den inte kvar under Fortsätt.",
+      "Hål 5 och 6 på Uppvidinge spelas från den bakre gula tee på första varvet."
+    ],
+    "notes_en": [
+      "End a round in progress from the menu on the course or straight from the start screen, so it no longer shows under Continue.",
+      "Holes 5 and 6 at Uppvidinge are played from the back yellow tee on the first lap."
+    ]
+  },
+  {
+    "version": "0.9.2",
+    "label": "0.9.2 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.9.2.exe",
+    "size": 90409415,
+    "sha256": "e17f3feda15b26b35a5c37f18c0df1ac2bcb86968b238b6750962250adf0d1ae",
+    "notes": [
+      "Knapparna under en runda går att trycka på överallt. Förut låg en osynlig text från flygturen i vägen för Meny, Scorekort och Till mobilen.",
+      "Alla knappar är lättare att träffa: det räcker att klicka strax utanför texten."
+    ],
+    "notes_en": [
+      "Buttons during a round respond wherever you click them. Before, invisible text from the flyover blocked Menu, Scorecard and To phone.",
+      "All buttons are easier to hit: clicking just outside the text is enough."
+    ]
+  },
+  {
+    "version": "0.9.1",
+    "label": "0.9.1 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.9.1.exe",
+    "size": 90413615,
+    "sha256": "1fa1f07cd41a3bcc38fef2d1155f3087aa7cf7d8f872d4c303f0574113dab2af",
+    "notes": [
+      "Projektorläget är ombyggt efter foton av en riktig duk: himlen bränner inte ut, och gräs, klippränder och kartan är tydligare. Slå på det i inställningarna under Bild.",
+      "Projektorläget har egna reglage för ljusstyrka, kontrast och färgmättnad, så bilden på datorn ändras inte.",
+      "Resultat under par står i vitt på en röd platta i ställningen, och pilarna på greenen är ljusare."
+    ],
+    "notes_en": [
+      "Projector mode is rebuilt from photos of a real screen: the sky no longer washes out, and grass, mowing stripes and the map are clearer. Turn it on in the settings under Picture.",
+      "Projector mode has its own brightness, contrast and saturation, so the picture on the computer does not change.",
+      "Scores under par are white on a red plate in the standings, and the arrows on the green are brighter."
+    ]
+  },
+  {
+    "version": "0.9.0",
+    "label": "0.9 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.9.0.exe",
+    "size": 90405361,
+    "sha256": "c6f4bc03be0cf9c75156131c7d660378468a4e3b4b6ded718efb84a276e11162",
+    "notes": [
+      "Lampan för R10 visar rätt läge. Förut kunde den visa Mäter eller Räknar fast ingen hade slagit.",
+      "R10:s batterinivå syns bredvid Redo. Den går att stänga av i inställningarna under Bollmätare.",
+      "Före slaget står det hur mycket bollfart och spinn du får behålla från ruff, bunker och andra underlag. Det går att stänga av i inställningarna under Underlag.",
+      "Den föreslagna klubban från djup ruff och greenbunker är inte längre för kort.",
+      "Bollen följer lutningen på greenerna som i verkligheten: den bryter mer och rullar längre nedför.",
+      "Bollen är vit från början och skild från spelarens färg. Bollens färg väljs på spelarsidan. Spelare som hade vit färg får en ledig färg första gången.",
+      "Uppvidinge har fairway hela vägen på hål 2, 6, 8 och 9, och runt alla greener."
+    ],
+    "notes_en": [
+      "The R10 light shows the right status. Before, it could show Measuring or Calculating when nobody had hit a shot.",
+      "The battery level of the R10 is shown next to Ready. You can turn it off in the settings under Launch monitor.",
+      "Before the shot you can see how much ball speed and spin you keep from rough, bunkers and other lies. You can turn it off in the settings under Lie.",
+      "The suggested club from deep rough and greenside bunkers is no longer too short.",
+      "The ball follows the slope of the greens as in real life: it breaks more and rolls further downhill.",
+      "The ball is white by default and separate from the player's colour. Choose the ball colour on the player page. Players who were white get a free colour the first time.",
+      "Uppvidinge now has fairway all the way on holes 2, 6, 8 and 9, and around every green."
+    ]
+  },
+  {
+    "version": "0.8.9",
+    "label": "0.8.9 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.8.9.exe",
+    "size": 90391162,
+    "sha256": "7a7dc3f53100e875a816de83ed3a0ec521b813634bdee7fb7942ff65a05623fe",
+    "notes": [
+      "Slaget tar slut direkt när bollen har stannat på en lutande green. Förut kunde det ta upp till 25 sekunder.",
+      "Bilden hackar inte till när banor blir klara att spela medan en runda pågår."
+    ],
+    "notes_en": [
+      "The shot now ends as soon as the ball stops on a sloping green. Before, it could take up to 25 seconds.",
+      "The picture no longer stutters when courses finish downloading during a round."
+    ]
+  },
+  {
+    "version": "0.8.8",
+    "label": "0.8.8 beta",
+    "date": "2026-12-24",
+    "file": "Golfsimulator-Setup-0.8.8.exe",
+    "size": 90387889,
+    "sha256": "d8c1c307cbae79b875becdcaf662d1ce571032828590136376a93b5c880052b1",
+    "notes": [
+      "Skanna en QR-kod för att få resultatet i mobilen och spara det som en bild. Tryck på Till mobilen på scorekortet, i en turnering, efter ett minispel eller på rangen (M).",
+      "Uppvidinge är lättare att rita, så att det flyter bättre på en laptop."
+    ],
+    "notes_en": [
+      "Scan a QR code to get the result on your phone and save it as a picture. Press To phone on the scorecard, in a tournament, after a mini game or on the range (M).",
+      "Uppvidinge is lighter to draw, so it runs more smoothly on a laptop."
+    ]
+  },
   {
     "version": "0.8.7",
     "label": "0.8.7 beta",
