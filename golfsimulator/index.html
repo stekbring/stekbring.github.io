@@ -3,8 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Golfsimulator – ladda ner</title>
-<meta name="description" content="Spela riktiga golfbanor hemma i Windows, med Garmin R10 eller bara mus och tangentbord. Ladda ner den senaste versionen och läs vad som är nytt.">
+<script>
+/* Språket: det besökaren har valt, annars det första av webbläsarens språk som är svenska eller engelska, annars engelska. */
+const LANGS = ["sv", "en"];
+let lang = (() => {
+  let saved;
+  try { saved = localStorage.getItem("golfsimulator-språk"); } catch { /* Webbläsaren sparar inget. */ }
+  return LANGS.includes(saved) ? saved : (navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase()).find(l => LANGS.includes(l)) || "en";
+})();
+if (lang !== "sv") document.documentElement.classList.add("wait");
+</script>
+<title data-en="Golfsimulator – download">Golfsimulator – ladda ner</title>
+<meta name="description" data-en-content="Play real golf courses at home on Windows, with a Garmin R10 or just mouse and keyboard. Download the latest version and read what is new." content="Spela riktiga golfbanor hemma i Windows, med Garmin R10 eller bara mus och tangentbord. Ladda ner den senaste versionen och läs vad som är nytt.">
 <meta property="og:title" content="Golfsimulator">
 <meta property="og:description" content="Spela riktiga golfbanor hemma i Windows, med Garmin R10 eller bara mus och tangentbord.">
 <meta property="og:type" content="website">
@@ -34,6 +44,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.wait body { visibility: hidden; }
 body { margin: 0; background: rgb(var(--shade)); color: var(--text); font: 400 1.1875rem/1.55 Galleriet, Georgia, serif; }
 h1, h2, h3, p, ol, ul { margin: 0; padding: 0; font-weight: 400; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 5px; }
@@ -48,6 +59,9 @@ a:hover { text-decoration-thickness: 2px; }
 .start { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column;
   background: linear-gradient(rgb(var(--shade) / .62), rgb(var(--shade) / .3) 40%, rgb(var(--shade) / .66) 66%, rgb(var(--shade) / .88));
   text-shadow: 0 1px 6px rgb(0 0 0 / .55); }
+.language { position: absolute; top: 0; right: 0; display: flex; gap: 20px; padding: 18px clamp(18px, 3vw, 36px); }
+.language button { padding: 6px 0 3px; border: 0; border-bottom: 2px solid transparent; background: none; color: #fff; font: inherit; font-size: 1.0625rem; text-shadow: inherit; cursor: pointer; }
+.language button:hover, .language [aria-pressed=true] { border-color: #fff; }
 .name { padding-top: clamp(40px, 8vh, 84px); text-align: center; }
 .name img { display: block; width: clamp(68px, 9vw, 104px); height: auto; margin: 0 auto; }
 h1 { margin-top: 22px; padding-left: .13em; font-size: clamp(1.75rem, 6.6vw, 4.75rem); line-height: 1.1; letter-spacing: .13em; text-transform: uppercase; }
@@ -78,10 +92,12 @@ h2 { padding-bottom: 20px; border-bottom: 2px solid var(--line); font-size: clam
 .count dd { margin: 0; font: clamp(3.25rem, 8vw, 5.5rem)/1.1 "Galleriet stor", Georgia, serif; white-space: nowrap; }
 .how { max-width: 62ch; padding-top: 24px; }
 
-.needs { margin: 0; }
-.needs div { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 62ch); gap: 4px 36px; padding: 18px 0 17px; border-bottom: 2px solid rgb(255 255 255 / .2); }
-.needs dt { font-size: 1.375rem; line-height: 1.35; }
-.needs dd { margin: 0; }
+.needs { width: 100%; border-collapse: collapse; }
+.needs th, .needs td { padding: 15px 36px 14px 0; border-bottom: 2px solid rgb(255 255 255 / .2); font-weight: 400; text-align: left; vertical-align: top; }
+.needs thead th { font-size: 1.375rem; }
+.needs tbody th { width: 11em; color: var(--muted); }
+.needs td { width: 40%; }
+.needs thead td { width: auto; }
 
 /* Banarkivet, med fälten som i banvalet i programmet: en linje under och inga rutor. */
 #archive { padding-top: clamp(40px, 6vw, 64px); }
@@ -165,8 +181,15 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 }
 @media (max-width: 620px) {
   body { font-size: 1.125rem; }
-  .links { gap: 6px 18px; }
-  .needs div, .find, .about { grid-template-columns: minmax(0, 1fr); }
+  .links { justify-content: space-between; gap: 6px 12px; font-size: 1rem; }
+  .find, .about { grid-template-columns: minmax(0, 1fr); }
+  .needs, .needs thead, .needs tbody { display: block; }
+  .needs tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; padding: 13px 0 12px; border-bottom: 2px solid rgb(255 255 255 / .2); }
+  .needs th, .needs td, .needs tbody th { width: auto; padding: 0; border: 0; }
+  .needs tbody th { grid-column: 1 / -1; font-size: 1rem; }
+  .needs thead td { display: none; }
+  .needs thead th { font-size: clamp(1rem, 5vw, 1.25rem); }
+  .name { padding-top: 76px; }
   .fold.course > summary { grid-template-columns: auto auto minmax(0, 1fr) 14px; gap: 0 14px; }
   .large-top { flex-wrap: wrap; }
   .large-top p { order: 3; width: 100%; }
@@ -179,23 +202,27 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   .steps li { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
   .steps span { font-size: 3rem; line-height: 1; }
 }
-@media (max-width: 359px) { .links { gap: 6px 12px; font-size: 1.0625rem; } }
+@media (max-width: 359px) { .links { font-size: .9375rem; } }
 </style>
 </head>
 <body>
 <div class="view"></div>
 
 <header class="start">
+  <div class="language" role="group" aria-label="Språk / Language">
+    <button type="button" lang="sv" value="sv">Svenska</button>
+    <button type="button" lang="en" value="en">English</button>
+  </div>
   <div class="wrap name">
     <img src="logga.svg" width="256" height="256" alt="">
     <h1>Golfsimulator</h1>
-    <p class="lead">Spela över 9&nbsp;000 riktiga banor hemma, själv eller med kompisar. Med Garmin R10, eller bara mus och tangentbord.</p>
+    <p class="lead" data-en="Play more than 9,000 real courses at home, alone or with friends. With a Garmin R10, or just mouse and keyboard.">Spela över 9&nbsp;000 riktiga banor hemma, själv eller med kompisar. Med Garmin R10, eller bara mus och tangentbord.</p>
   </div>
   <div class="wrap bottom" style="width:100%">
     <div class="latest">
       <div class="buttons">
         <a class="get" id="get" href="https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/Golfsimulator-Setup-0.9.14.exe">Ladda ner</a>
-        <a class="get" id="usb" hidden>Portabel för USB-minne</a>
+        <a class="get" id="usb" hidden></a>
       </div>
       <div class="right">
         <p id="facts">För Windows</p>
@@ -203,10 +230,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
       </div>
     </div>
     <nav class="links">
-      <a href="#banor">Banor</a>
-      <a href="#kom-igang">Kom igång</a>
-      <a href="#krav">Krav</a>
-      <a href="#versioner">Versioner</a>
+      <a href="#banor" data-en="Courses">Banor</a>
+      <a href="#kom-igang" data-en="Get started">Kom igång</a>
+      <a href="#krav" data-en="Requirements">Systemkrav</a>
+      <a href="#versioner" data-en="Versions">Versioner</a>
     </nav>
   </div>
 </header>
@@ -214,69 +241,76 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 <main class="sheet">
   <div class="wrap">
     <section id="banor">
-      <h2>Banor</h2>
+      <h2 data-en="Courses">Banor</h2>
       <!-- Räknat ur banor.dat i 0.9.12 och paketen i golfsimulator-releases/banor2. banarkiv.js räknar om när listan är hämtad. -->
       <dl class="count">
-        <div><dt>i hela världen</dt><dd id="n-all">9 016</dd></div>
-        <div><dt>länder</dt><dd id="n-countries">75</dd></div>
-        <div><dt>i Sverige</dt><dd id="n-sweden">113</dd></div>
+        <div><dt data-en="worldwide">i hela världen</dt><dd id="n-all" data-en="9,016">9 016</dd></div>
+        <div><dt data-en="countries">länder</dt><dd id="n-countries">75</dd></div>
+        <div><dt data-en="in Sweden">i Sverige</dt><dd id="n-sweden">113</dd></div>
       </dl>
-      <p class="how">504 kända och nordiska banor följer med programmet. Resten hämtar du gratis ur banarkivet inne i programmet, en bana eller ett land i taget. Sedan fungerar allt utan internet.</p>
+      <p class="how" data-en="504 well-known and Nordic courses are included. You download the rest for free from the course archive inside the program, one course or one country at a time. After that everything works without internet.">504 kända och nordiska banor följer med programmet. Resten hämtar du gratis ur banarkivet inne i programmet, en bana eller ett land i taget. Sedan fungerar allt utan internet.</p>
 
       <div id="archive" hidden>
-        <h3>Banarkivet</h3>
+        <h3 data-en="Course archive">Banarkivet</h3>
         <form class="find" role="search" onsubmit="return false">
-          <input id="search" type="search" placeholder="Sök bana eller klubb" aria-label="Sök bana eller klubb" autocomplete="off" spellcheck="false">
-          <select id="country" aria-label="Land"><option value="">Alla länder</option></select>
+          <input id="search" type="search" placeholder="Sök bana eller klubb" aria-label="Sök bana eller klubb" data-en-placeholder="Search course or club" data-en-aria-label="Search course or club" autocomplete="off" spellcheck="false">
+          <select id="country" aria-label="Land" data-en-aria-label="Country"><option value="" data-en="All countries">Alla länder</option></select>
         </form>
-        <p id="found" class="found" aria-live="polite">Hämtar listan …</p>
-        <p id="part" class="found" hidden>En del av listan gick inte att hämta just nu.</p>
+        <p id="found" class="found" aria-live="polite" data-en="Loading the list …">Hämtar listan …</p>
+        <p id="part" class="found" hidden data-en="Part of the list could not be loaded right now.">En del av listan gick inte att hämta just nu.</p>
         <div id="courses"></div>
-        <button id="more" class="get" type="button" hidden>Visa fler</button>
+        <button id="more" class="get" type="button" hidden data-en="Show more">Visa fler</button>
       </div>
     </section>
 
     <section id="bilder">
-      <h2>Bilder</h2>
+      <h2 data-en="Pictures">Bilder</h2>
       <div class="pictures">
-        <figure class="wide"><a href="i-luften.webp"><img src="i-luften.webp" width="1600" height="1000" loading="lazy" alt="Bollen i luften på väg mot greenen med ett gult spår efter sig."></a><figcaption>Bollen i luften</figcaption></figure>
-        <figure><a href="fore-slaget.webp"><img src="fore-slaget.webp" width="1600" height="1000" loading="lazy" alt="Spelvyn före slaget: Olle på tee med längd till hålet och klubba till vänster och en karta över hålet till höger."></a><figcaption>Före slaget</figcaption></figure>
-        <figure><a href="efter-slaget.webp"><img src="efter-slaget.webp" width="1600" height="1000" loading="lazy" alt="Spelvyn efter slaget, med carry, total längd, bollfart, spinn och andra värden till vänster."></a><figcaption>Efter slaget</figcaption></figure>
-        <figure class="wide"><a href="uppvidinge.webp"><img src="uppvidinge.webp" width="1600" height="1000" loading="lazy" alt="Klippta ränder på fairway mellan höga ekar, med en stenmur till vänster."></a><figcaption>Uppvidinge GK, hål 1</figcaption></figure>
-        <figure><a href="ramkvilla.webp"><img src="ramkvilla.webp" width="1600" height="1000" loading="lazy" alt="Inspelet mot åttans green, med en damm till höger där granarna speglar sig."></a><figcaption>Ramkvilla GK, hål 8</figcaption></figure>
-        <figure><a href="mot-datorn.webp"><img src="mot-datorn.webp" width="1600" height="1000" loading="lazy" alt="Olle på andra tee, med ställningen mot datorn efter ett hål nere till vänster."></a><figcaption>Mot datorn</figcaption></figure>
-        <figure><a href="datorns-slag.webp"><img src="datorns-slag.webp" width="1600" height="1000" loading="lazy" alt="Datorns boll landar på en green där pilar visar hur den lutar."></a><figcaption>Datorns slag</figcaption></figure>
-        <figure><a href="flygtur.webp"><img src="flygtur.webp" width="1600" height="1000" loading="lazy" alt="Kameran flyger över hål 7 på Pebble Beach, med längden från varje tee och en ritning av greenen."></a><figcaption>Flygtur över hålet</figcaption></figure>
-        <figure><a href="ovanifran.webp"><img src="ovanifran.webp" width="1600" height="1000" loading="lazy" alt="Ramkvilla GK från luften med hålens nummer."></a><figcaption>Banan ovanifrån</figcaption></figure>
-        <figure><a href="valj-bana.webp"><img src="valj-bana.webp" width="1600" height="1000" loading="lazy" alt="Banvalet med en lista över banor, en bild av banan från luften och spelarna Olle och Roger."></a><figcaption>Välj bana</figcaption></figure>
-        <figure><a href="turnering.webp"><img src="turnering.webp" width="1600" height="1000" loading="lazy" alt="Ledartavlan i en turnering över fyra rundor, med Olle och Roger längst ner."></a><figcaption>Turnering</figcaption></figure>
-        <figure><a href="boule.webp"><img src="boule.webp" width="1600" height="1000" loading="lazy" alt="Boule på rangen: bollarna ligger runt målbollen och avstånden är utmätta."></a><figcaption>Minispel</figcaption></figure>
+        <figure class="wide"><a href="i-luften.webp"><img src="i-luften.webp" data-en-alt="The ball in the air on its way to the green, leaving a yellow trail." width="1600" height="1000" loading="lazy" alt="Bollen i luften på väg mot greenen med ett gult spår efter sig."></a><figcaption data-en="Ball in the air">Bollen i luften</figcaption></figure>
+        <figure><a href="fore-slaget.webp"><img src="fore-slaget.webp" data-en-alt="The view before the shot: Olle on the tee, with distance to the hole and club on the left and a map of the hole on the right." width="1600" height="1000" loading="lazy" alt="Spelvyn före slaget: Olle på tee med längd till hålet och klubba till vänster och en karta över hålet till höger."></a><figcaption data-en="Before the shot">Före slaget</figcaption></figure>
+        <figure><a href="efter-slaget.webp"><img src="efter-slaget.webp" data-en-alt="The view after the shot, with carry, total distance, ball speed, spin and other values on the left." width="1600" height="1000" loading="lazy" alt="Spelvyn efter slaget, med carry, total längd, bollfart, spinn och andra värden till vänster."></a><figcaption data-en="After the shot">Efter slaget</figcaption></figure>
+        <figure class="wide"><a href="uppvidinge.webp"><img src="uppvidinge.webp" data-en-alt="Mowed stripes on a fairway between tall oaks, with a stone wall on the left." width="1600" height="1000" loading="lazy" alt="Klippta ränder på fairway mellan höga ekar, med en stenmur till vänster."></a><figcaption data-en="Uppvidinge GK, hole 1">Uppvidinge GK, hål 1</figcaption></figure>
+        <figure><a href="ramkvilla.webp"><img src="ramkvilla.webp" data-en-alt="The approach to the eighth green, with spruces reflected in a pond on the right." width="1600" height="1000" loading="lazy" alt="Inspelet mot åttans green, med en damm till höger där granarna speglar sig."></a><figcaption data-en="Ramkvilla GK, hole 8">Ramkvilla GK, hål 8</figcaption></figure>
+        <figure><a href="mot-datorn.webp"><img src="mot-datorn.webp" data-en-alt="Olle on the second tee, with the score against the computer after one hole at the bottom left." width="1600" height="1000" loading="lazy" alt="Olle på andra tee, med ställningen mot datorn efter ett hål nere till vänster."></a><figcaption data-en="Against the computer">Mot datorn</figcaption></figure>
+        <figure><a href="datorns-slag.webp"><img src="datorns-slag.webp" data-en-alt="The computer’s ball lands on a green where arrows show the slope." width="1600" height="1000" loading="lazy" alt="Datorns boll landar på en green där pilar visar hur den lutar."></a><figcaption data-en="The computer’s shot">Datorns slag</figcaption></figure>
+        <figure><a href="flygtur.webp"><img src="flygtur.webp" data-en-alt="The camera flies over hole 7 at Pebble Beach, with the distance from every tee and a drawing of the green." width="1600" height="1000" loading="lazy" alt="Kameran flyger över hål 7 på Pebble Beach, med längden från varje tee och en ritning av greenen."></a><figcaption data-en="Flyover of the hole">Flygtur över hålet</figcaption></figure>
+        <figure><a href="ovanifran.webp"><img src="ovanifran.webp" data-en-alt="Ramkvilla GK from the air with hole numbers." width="1600" height="1000" loading="lazy" alt="Ramkvilla GK från luften med hålens nummer."></a><figcaption data-en="The course from above">Banan ovanifrån</figcaption></figure>
+        <figure><a href="valj-bana.webp"><img src="valj-bana.webp" data-en-alt="The course archive with a list of courses, a picture of the course from the air and the players Olle and Roger." width="1600" height="1000" loading="lazy" alt="Banarkivet med en lista över banor, en bild av banan från luften och spelarna Olle och Roger."></a><figcaption data-en="Choose a course">Välj bana</figcaption></figure>
+        <figure><a href="turnering.webp"><img src="turnering.webp" data-en-alt="The leaderboard in a four-round tournament, with Olle and Roger at the bottom." width="1600" height="1000" loading="lazy" alt="Ledartavlan i en turnering över fyra rundor, med Olle och Roger längst ner."></a><figcaption data-en="Tournament">Turnering</figcaption></figure>
+        <figure><a href="boule.webp"><img src="boule.webp" data-en-alt="Boules on the range: the balls lie around the jack and the distances are measured." width="1600" height="1000" loading="lazy" alt="Boule på rangen: bollarna ligger runt målbollen och avstånden är utmätta."></a><figcaption data-en="Minigames">Minispel</figcaption></figure>
       </div>
     </section>
 
     <section id="kom-igang">
-      <h2>Kom igång</h2>
+      <h2 data-en="Get started">Kom igång</h2>
       <ol class="steps">
-        <li><span>1</span><p>Kör filen du laddade ner. Du får en genväg på skrivbordet.</p></li>
-        <li><span>2</span><p>Varnar Windows för okänd utgivare? Välj <b>Mer information</b> och sedan <b>Kör ändå</b>.</p></li>
-        <li><span>3</span><p>Stäng Garmin Golf på mobilen. Håll in knappen på R10 tills lampan lyser fast blått och klicka på den i programmets lista. Tryck <kbd>B</kbd> om listan inte syns.</p></li>
-        <li><span>4</span><p>Lägg till spelare och välj <b>Spela bana</b>. Programmet säger till när det finns en ny version.</p></li>
+        <li><span>1</span><p data-en="Run the file you downloaded. You get a shortcut on the desktop.">Kör filen du laddade ner. Du får en genväg på skrivbordet.</p></li>
+        <li><span>2</span><p data-en="Does Windows warn about an unknown publisher? Choose <b>More info</b> and then <b>Run anyway</b>.">Varnar Windows för okänd utgivare? Välj <b>Mer information</b> och sedan <b>Kör ändå</b>.</p></li>
+        <li><span>3</span><p data-en="Close Garmin Golf on your phone. Hold the button on the R10 until the light is solid blue, then click it in the list in the program. Press <kbd>B</kbd> if you don’t see the list.">Stäng Garmin Golf på mobilen. Håll in knappen på R10 tills lampan lyser fast blått och klicka på den i programmets lista. Tryck <kbd>B</kbd> om listan inte syns.</p></li>
+        <li><span>4</span><p data-en="Add players and choose <b>Play course</b>. The program tells you when there is a new version.">Lägg till spelare och välj <b>Spela bana</b>. Programmet säger till när det finns en ny version.</p></li>
       </ol>
     </section>
 
     <section id="krav">
-      <h2>Det här behövs</h2>
-      <dl class="needs">
-        <div><dt>Windows</dt><dd>Windows 10 eller 11, 64 bitar.</dd></div>
-        <div><dt>Dator</dt><dd>En vanlig laptop med inbyggd grafik räcker. 8 GB minne är lagom. Programmet anpassar grafiken efter datorn, så ett starkare grafikkort ger finare gräs, träd och vatten.</dd></div>
-        <div><dt>Diskutrymme</dt><dd>210 MB. Hämtar du alla banor blir det ungefär 650 MB.</dd></div>
-        <div><dt>Bluetooth</dt><dd>Bara om du har en Garmin R10. Saknar datorn Bluetooth går det bra med en USB-adapter, helst Bluetooth 5.</dd></div>
-        <div><dt>Utan R10</dt><dd>Allt går att spela ändå. Sikta med musen, välj klubba med piltangenterna och slå med mellanslag. Datorn slår slaget med klubbans normala längd och lite slumpmässig spridning.</dd></div>
-      </dl>
+      <h2 data-en="System requirements">Systemkrav</h2>
+      <table class="needs">
+        <thead><tr><td></td><th scope="col">Minimum</th><th scope="col" data-en="Recommended">Rekommenderat</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-en="Operating system">Operativsystem</th><td data-en="Windows 10, 64-bit">Windows 10, 64 bitar</td><td data-en="Windows 11, 64-bit">Windows 11, 64 bitar</td></tr>
+          <tr><th scope="row">Processor</th><td data-en="64-bit with SSE4.2">64 bitar med SSE4.2</td><td data-en="Four cores or more">Fyra kärnor eller fler</td></tr>
+          <tr><th scope="row" data-en="Memory">Minne</th><td>8 GB RAM</td><td>16 GB RAM</td></tr>
+          <tr><th scope="row" data-en="Graphics">Grafik</th><td data-en="Integrated graphics with OpenGL 3.3">Integrerad grafik med OpenGL 3.3</td><td data-en="Dedicated graphics card, such as a GeForce RTX 3060">Dedikerat grafikkort, till exempel GeForce RTX 3060</td></tr>
+          <tr><th scope="row" data-en="Storage">Lagring</th><td>210 MB</td><td data-en="650 MB, with every course downloaded">650 MB, med alla banor hämtade</td></tr>
+          <tr><th scope="row" data-en="Display">Skärm</th><td>1280 × 800</td><td data-en="1920 × 1080 or higher">1920 × 1080 eller högre</td></tr>
+          <tr><th scope="row" data-en="Input">Styrning</th><td data-en="Mouse and keyboard">Mus och tangentbord</td><td data-en="Garmin Approach R10 over Bluetooth 5">Garmin Approach R10 via Bluetooth 5</td></tr>
+        </tbody>
+      </table>
+      <p class="how" data-en="The graphics adapt to your computer automatically. Internet is only needed to download courses and updates.">Grafiken anpassas automatiskt efter datorn. Internet behövs bara för att hämta banor och uppdateringar.</p>
+      <p class="how" data-en="Everything can be played without an R10. Aim with the mouse, choose a club and hit with the space bar. The shot is simulated with the normal distance of the club and a little random spread.">Allt går att spela utan R10. Sikta med musen, välj klubba och slå med mellanslag. Slaget simuleras med klubbans normala längd och lite slumpmässig spridning.</p>
     </section>
 
     <section id="versioner">
-      <h2>Versioner</h2>
+      <h2 data-en="Versions">Versioner</h2>
       <div id="versions">
         <noscript><p style="padding:24px 0">Listan behöver JavaScript. Alla filer finns också på <a href="https://github.com/stekbring/golfsimulator-releases">GitHub</a>.</p></noscript>
       </div>
@@ -284,10 +318,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   </div>
   <footer><div class="wrap">
     <span>Olle Ekbring</span>
-    <a href="https://github.com/stekbring/golfsimulator-releases">Filerna på GitHub</a>
-    <span>Kartdata © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
+    <a href="https://github.com/stekbring/golfsimulator-releases" data-en="Files on GitHub">Filerna på GitHub</a>
+    <span><span data-en="Map data">Kartdata</span> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
   </div>
-  <div class="wrap" id="counting" hidden><p>Sidan räknar nedladdningar och programmet räknar antal användare, utan namn. I programmet går det att stänga av under Om.</p></div></footer>
+  <div class="wrap" id="counting" hidden><p data-en="This page counts downloads and the program counts users, without names. In the program you can turn it off under About.">Sidan räknar nedladdningar och programmet räknar antal användare, utan namn. I programmet går det att stänga av under Om.</p></div></footer>
 </main>
 
 <!-- Reservlista. Sidan hämtar alltid den aktuella listan från golfsimulator-releases,
@@ -1061,12 +1095,119 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 ]
 </script>
 
+<!-- De äldsta versionernas nyheter på engelska. Från 0.6.2 står de i versions.json. -->
+<script type="application/json" id="old-notes">
+{
+ "0.6.1": [
+  "The ball flies, bounces and rolls more like in real life. It is compared with measurements from Trackman, wind tunnels and filmed landings on real grass.",
+  "A lot of backspin can pull the ball back on the green. Green speed follows the stimpmeter: 8, 10 or 12 feet.",
+  "The shot card shows whether the R10 measured the spin or only estimated it.",
+  "Softer shading behind the text during play. The info after a shot is larger and sits to the side. You can move it to the middle in the settings.",
+  "Brighter forest, for dim projectors."
+ ],
+ "0.6.0": [
+  "A new, more classic look and a start screen where you choose game mode and players. Esc pauses instead of closing the program. Backspin and sidespin are shown after the shot.",
+  "More than 8,500 new courses from all over the world. Press Download in the course archive, and then they work without internet.",
+  "Play a single hole together: closest to pin, longest drive or stroke play, for example on the twelfth at Augusta. Choose One hole in the course archive.",
+  "The ball can land on a neighbouring hole and be played from there. If it ends up on the wrong green you get a free drop beside it.",
+  "Out of bounds follows the real boundary of the course, with white stakes.",
+  "A clearer difference between fairway, rough and wild grass. The ball lies among real blades of grass, and the sand gets tracks and pits.",
+  "Rocks in the forest and along the water that the ball bounces hard off. Better bark and new bounce sounds.",
+  "Front 9 and back 9 have clearer buttons, and the handicap is calculated for those nine holes."
+ ],
+ "0.5.1": [
+  "Replays! Holes in one, eagles and shots close to the hole are saved automatically, and V saves any shot. T opens the list.",
+  "Watch the shots again with five cameras and in slow motion, make a video or save a file that a friend can open in their program.",
+  "The ball behaves more like a real one after landing: the small bounces are gone and it starts to roll. The rough grabs the ball, and in sand it sinks in. High shots can bury themselves completely.",
+  "The program now writes a log of everything that happens, all by itself. If something goes wrong, press L to open the folder with a file ready to send. The log is only on your computer.",
+  "Choose Swedish or English under Language in the settings (I)."
+ ],
+ "0.5.0": [
+  "Play real courses! 492 well-known and Nordic 18-hole courses are included, such as Augusta National, Pebble Beach, the Old Course at St Andrews and Falsterbo. More parts of the world are downloaded from inside the program when they are ready.",
+  "The courses are built from real maps: greens, bunkers, water, elevation and forest where it stands in real life. Branches slow the ball down and trunks bounce it.",
+  "Sounds for impact, bounces, branches, trunks, sand, water, holes and crowd. You can change them under the Sound tab.",
+  "All new graphics, ball trails, a camera that follows the ball and an info screen after every shot.",
+  "Play with up to six people, each with their own ball colour, tee, handicap, mulligans and scorecard. It is clear whose turn it is, who is next and which club fits.",
+  "Game formats: stroke play, Stableford, match play, skins, best ball and team scramble.",
+  "Pause a round and continue later. It is saved after every shot.",
+  "Practise a hole: right-click the map to move the ball and hit the same shot again and again.",
+  "Players are saved with club distances, spread, progress and rounds, and can be shared as a file. Leaderboards for every course.",
+  "Wind, temperature and different speeds for greens and fairways.",
+  "Settings (I) for graphics, display, camera, putting, surfaces and units. All shots can be saved to Excel (E)."
+ ],
+ "0.4.1": [
+  "A more reliable connection to the R10: the program notices when the R10 is turned off or loses contact, and reconnects by itself.",
+  "Also finds an R10 that is already connected to the computer but does not show up in the search.",
+  "If an old pairing causes trouble you can redo it from the menu (B)."
+ ],
+ "0.4.0": [
+  "The R10 is connected from inside the program. Press B, see the Bluetooth devices nearby and click your R10 to pair and connect.",
+  "A small light always shows whether the R10 is ready for a shot, or why it is not.",
+  "Shorter delay from shot to picture: the measurements are used as soon as they arrive, and Windows is asked for a faster Bluetooth link.",
+  "The ball physics now handles slopes, different surfaces, water and trees. You will notice it when the courses arrive in the next version.",
+  "More clubs to choose from: 5-wood, 4-iron, GW and LW.",
+  "The connection is tested with a simulated R10, but not yet with a real one. Please tell us how it goes."
+ ],
+ "0.3.1": [
+  "The update check now reads the versions from the right place. From this version on the program can update itself."
+ ],
+ "0.3.0": [
+  "Minigames for up to six players: closest to pin, longest drive and golf darts.",
+  "A clear display of who is hitting and who is next, with distance to the pin.",
+  "Map from above: hover for distances and click to aim.",
+  "Undo the last shot in a game.",
+  "Installer with a desktop shortcut.",
+  "The automatic update does not work in this version. Install 0.3.1 or later by hand."
+ ],
+ "0.2.0": [
+  "Connection to the Garmin R10 over Bluetooth.",
+  "The line at the bottom shows whether the R10 is connected and ready for a shot.",
+  "The connection is only tested with a simulated R10, not with a real one.",
+  "Metric units by default, chosen separately for distance, side, height, ball speed and club speed."
+ ],
+ "0.1.0": [
+  "The first version: a 3D driving range with calculated ball flight, bounce and roll.",
+  "Flags and greens at 50 to 250 metres.",
+  "Shows carry, total distance, side, height, ball speed, club speed, smash, launch angle, launch direction, spin, spin axis and landing angle.",
+  "The camera can follow the ball.",
+  "Simulated shots with ten clubs and a list of the latest shots."
+ ]
+}
+</script>
+
 <script>
 const FILES = "https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/";
 
 const fileUrl = v => FILES + v.file.split("/").map(encodeURIComponent).join("/");
-const size = v => (v.size / 1e6).toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB";
-const date = v => new Date(v.date + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" }).replace(/ /g, "\u00a0");
+const say = (sv, en) => lang === "en" ? en : sv;
+const region = () => say("sv-SE", "en-GB");
+const size = v => (v.size / 1e6).toLocaleString(region(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MB";
+const date = v => new Date(v.date + "T12:00:00").toLocaleDateString(region(), { day: "numeric", month: "long", year: "numeric" }).replace(/ /g, "\u00a0");
+
+/* Den svenska texten står i sidan och den engelska i data-en, eller data-en-alt och liknande för attribut. */
+const texts = [];
+for (const node of document.querySelectorAll("*")) for (const { name, value } of node.attributes) {
+  if (name === "data-en") texts.push([node, "", node.innerHTML, value]);
+  else if (name.startsWith("data-en-")) texts.push([node, name.slice(8), node.getAttribute(name.slice(8)), value]);
+}
+
+function translate() {
+  document.documentElement.lang = lang;
+  for (const [node, attribute, sv, en] of texts) {
+    if (attribute) node.setAttribute(attribute, say(sv, en)); else node.innerHTML = say(sv, en);
+  }
+  for (const button of document.querySelectorAll(".language button")) button.setAttribute("aria-pressed", button.value === lang);
+}
+
+for (const button of document.querySelectorAll(".language button")) button.addEventListener("click", () => {
+  if (lang === button.value) return;
+  lang = button.value;
+  try { localStorage.setItem("golfsimulator-språk", lang); } catch { /* Gäller bara det här besöket. */ }
+  translate();
+  show(current);
+  showCount();
+  dispatchEvent(new Event("newlanguage"));
+});
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -1077,7 +1218,8 @@ function el(tag, text, className) {
 
 function noteList(v) {
   const notes = el("ul", "", "notes");
-  for (const note of v.notes) notes.append(el("li", note));
+  const english = v.notes_en?.length ? v.notes_en : oldNotes[v.version];
+  for (const note of say(v.notes, english || v.notes)) notes.append(el("li", note));
   return notes;
 }
 
@@ -1109,20 +1251,22 @@ function download(link, v, file) {
   link.onclick = () => count(v, file);
 }
 
+const portableName = v => v.label + " portable version";
+
 function newest(v) {
   const article = el("article", "", "newest");
   const title = el("div");
-  title.append(el("h3", v.label), el("p", "Senaste versionen · " + date(v), "date"));
-  const link = el("a", "Ladda ner", "get");
+  title.append(el("h3", v.label), el("p", say("Senaste versionen", "Latest version") + " · " + date(v), "date"));
+  const link = el("a", say("Ladda ner", "Download"), "get");
   download(link, v, "setup");
   article.append(title, link, noteList(v));
   if (v.portable) {
     const portable = el("div", "", "portable");
     const about = el("div");
-    about.append(el("h4", "Portabel version"),
+    about.append(el("h4", portableName(v)),
       el("p", "zip" + (v.portable_size ? " · " + size({ size: v.portable_size }) : ""), "date"),
-      el("p", "Packa upp zip-filen på ett USB-minne eller i en mapp och starta Golfsimulator.exe. Inget installeras, och spelare, rundor och banor följer med.", "notes"));
-    const usb = el("a", "Ladda ner zip", "get");
+      el("p", say("Kräver ingen installation. Packa upp zip-filen i valfri mapp eller på ett USB-minne och starta Golfsimulator.exe. Spelare, rundor och banor sparas i samma mapp.", "No installation needed. Unpack the zip file in any folder or on a USB drive and start Golfsimulator.exe. Players, rounds and courses are saved in the same folder."), "notes"));
+    const usb = el("a", say("Ladda ner zip", "Download zip"), "get");
     download(usb, v, "usb");
     portable.append(about, usb);
     article.append(portable);
@@ -1133,32 +1277,40 @@ function newest(v) {
 function older(v) {
   const details = fold("", el("span", v.label, "label"), el("span", date(v), "date"));
   const file = el("p", "", "file");
-  const link = el("a", "Ladda ner " + v.label);
+  const link = el("a", say("Ladda ner ", "Download ") + v.label);
   download(link, v, "setup");
   file.append(link, " (" + size(v) + (v.file.endsWith(".zip") ? ", zip" : "") + ")");
   details.append(noteList(v), file);
   return details;
 }
 
+const oldNotes = JSON.parse(document.getElementById("old-notes").textContent);
+let current;
+
 function show(versions) {
+  current = versions;
   const latest = versions[0];
   const get = document.getElementById("get");
   download(get, latest, "setup");
-  get.textContent = "Ladda ner " + latest.label;
+  get.textContent = say("Ladda ner ", "Download ") + latest.label;
   const usb = document.getElementById("usb");
   usb.hidden = !latest.portable;
-  if (latest.portable) download(usb, latest, "usb");
+  if (latest.portable) { download(usb, latest, "usb"); usb.textContent = portableName(latest); }
   document.getElementById("facts").textContent = "Windows · " + size(latest) + " · " + date(latest);
-  const rest = fold("older", el("span", "Äldre versioner (" + (versions.length - 1) + ")", "label"));
+  const rest = fold("older", el("span", say("Äldre versioner (", "Older versions (") + (versions.length - 1) + ")", "label"));
   rest.append(...versions.slice(1).map(older));
   document.getElementById("versions").replaceChildren(newest(latest), rest);
 }
 
+translate();
 show(JSON.parse(document.getElementById("fallback").textContent));
+document.documentElement.classList.remove("wait");
 fetch(FILES + "versions.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : Promise.reject(r.status))
   .then(show)
   .catch(e => console.warn("Kunde inte hämta versionslistan, visar den sparade.", e));
+
+let counted;
 
 async function showDownloads() {
   const address = await fetch(FILES + "inkorg.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : {});
@@ -1167,9 +1319,15 @@ async function showDownloads() {
   document.getElementById("counting").hidden = false;
   const { downloads } = await fetch(inbox + "?count").then(r => r.json());
   if (!(Number.isInteger(downloads) && downloads > 0)) return;
-  const line = document.getElementById("downloads");
-  line.textContent = downloads.toLocaleString("sv-SE") + (downloads === 1 ? " nedladdning" : " nedladdningar")
-    + (address.since ? " sedan " + date({ date: address.since }).replace("\u00a0" + new Date().getFullYear(), "") : "");
+  counted = { downloads, since: address.since };
+  showCount();
+}
+
+function showCount() {
+  if (!counted) return;
+  const { downloads, since } = counted, line = document.getElementById("downloads");
+  line.textContent = downloads.toLocaleString(region()) + (downloads === 1 ? say(" nedladdning", " download") : say(" nedladdningar", " downloads"))
+    + (since ? say(" sedan ", " since ") + date({ date: since }).replace("\u00a0" + new Date().getFullYear(), "") : "");
   line.hidden = false;
 }
 showDownloads().catch(e => console.warn("Kunde inte hämta antalet nedladdningar.", e));
@@ -1178,7 +1336,7 @@ showDownloads().catch(e => console.warn("Kunde inte hämta antalet nedladdningar
   <div class="large-top">
     <h3 id="large-name"></h3>
     <p id="large-facts"></p>
-    <button type="button" aria-label="Stäng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l16 16M20 4L4 20"/></svg></button>
+    <button type="button" aria-label="Stäng" data-en-aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l16 16M20 4L4 20"/></svg></button>
   </div>
   <div id="large-room"><canvas id="large-map" role="img" aria-labelledby="large-name"></canvas></div>
   <small>© OpenStreetMap contributors</small>

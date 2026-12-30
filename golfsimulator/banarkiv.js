@@ -10,10 +10,27 @@
   const FEW = 10, MORE = 30;
   const $ = id => document.getElementById(id);
   const plain = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/ß/g, "ss");
-  const whole = n => n.toLocaleString("sv-SE");
-  const by = new Intl.Collator("sv").compare;
+  const whole = n => n.toLocaleString(region());
+  const by = (a, b) => new Intl.Collator(lang).compare(a, b);
 
-  let courses = [], found = [], shown = 0, loading;
+  // Länderna står på svenska i listorna. De som heter likadant på engelska är inte med.
+  const ENGLISH = {
+    "Amerikanska Jungfruöarna": "US Virgin Islands", Australien: "Australia", Belgien: "Belgium", Brasilien: "Brazil",
+    Bulgarien: "Bulgaria", Cypern: "Cyprus", Danmark: "Denmark", "Dominikanska republiken": "Dominican Republic",
+    Estland: "Estonia", Filippinerna: "Philippines", Frankrike: "France", "Franska Polynesien": "French Polynesia",
+    "Förenade Arabemiraten": "United Arab Emirates", Indien: "India", Indonesien: "Indonesia", Irland: "Ireland",
+    Island: "Iceland", Italien: "Italy", Kanada: "Canada", Kina: "China", Kroatien: "Croatia", Lettland: "Latvia",
+    Litauen: "Lithuania", Luxemburg: "Luxembourg", Mexiko: "Mexico", Nederländerna: "Netherlands",
+    Nordcypern: "Northern Cyprus", Nordkorea: "North Korea", Norge: "Norway", "Nya Kaledonien": "New Caledonia",
+    "Nya Zeeland": "New Zealand", "Papua Nya Guinea": "Papua New Guinea", Polen: "Poland", Ryssland: "Russia",
+    Schweiz: "Switzerland", Slovakien: "Slovakia", Slovenien: "Slovenia", Spanien: "Spain",
+    Storbritannien: "United Kingdom", Sverige: "Sweden", Sydafrika: "South Africa", Sydkorea: "South Korea",
+    Tjeckien: "Czechia", "Trinidad och Tobago": "Trinidad and Tobago", Turkiet: "Turkey", Tyskland: "Germany",
+    Ungern: "Hungary", Österrike: "Austria",
+  };
+  const landName = one => say(one, ENGLISH[one] || one);
+
+  let courses = [], found = [], shown = 0, loading, complete = false;
 
   function make(tag, text, className) {
     const node = document.createElement(tag);
@@ -46,25 +63,33 @@
     courses = [...all.values()];
     if (!courses.length) throw new Error("inga banor");
     for (const one of courses) {
-      one.words = " " + plain(`${one.name} ${one.club} ${one.country}`).replace(/[^a-z0-9]+/g, " ") + " ";
+      one.words = " " + plain(`${one.name} ${one.club} ${one.country} ${ENGLISH[one.country] || ""}`).replace(/[^a-z0-9]+/g, " ") + " ";
       one.title = plain(one.name);
     }
     courses.sort((a, b) => !!b.known - !!a.known || by(a.name, b.name));
-    const countries = new Map();
+    complete = !!(own.value && archive.value);
+    $("part").hidden = complete;
+    showCountries();
+  }
+
+  /** Länderna i listan och siffrorna överst, på det valda språket. */
+  function showCountries() {
+    const countries = new Map(), select = $("country"), chosen = select.value;
     for (const one of courses) countries.set(one.country, (countries.get(one.country) || 0) + 1);
-    $("country").append(...[...countries].sort((a, b) => by(a[0], b[0])).map(([name, n]) => Object.assign(make("option", `${name} (${whole(n)})`), { value: name })));
-    if (own.value && archive.value) {
-      $("n-all").textContent = whole(courses.length);
-      $("n-countries").textContent = countries.size;
-      $("n-sweden").textContent = whole(countries.get("Sverige") || 0);
-    } else $("part").hidden = false;
+    select.replaceChildren(select.options[0], ...[...countries].sort((a, b) => by(landName(a[0]), landName(b[0])))
+      .map(([name, n]) => Object.assign(make("option", `${landName(name)} (${whole(n)})`), { value: name })));
+    select.value = chosen;
+    if (!complete) return;
+    $("n-all").textContent = whole(courses.length);
+    $("n-countries").textContent = countries.size;
+    $("n-sweden").textContent = whole(countries.get("Sverige") || 0);
   }
 
   /** Hämtar listan en gång, när man närmar sig den. */
   function start() {
     loading ??= load().then(search, error => {
       console.warn("Banarkivet:", error);
-      $("found").textContent = "Listan gick inte att hämta just nu. Ladda om sidan för att försöka igen.";
+      $("found").textContent = say("Listan gick inte att hämta just nu. Ladda om sidan för att försöka igen.", "The list could not be loaded right now. Reload the page to try again.");
     });
   }
 
@@ -77,7 +102,9 @@
       const rank = one => one.title.startsWith(words) ? 0 : parts.every(part => one.words.includes(" " + part)) ? 1 : 2;
       found = found.map(one => [rank(one), one]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
     }
-    $("found").textContent = found.length ? `${whole(found.length)} av ${whole(courses.length)} banor` : "Ingen bana hittades. Prova en del av namnet eller ett annat land. Banor vars hål inte är ritade på OpenStreetMap finns inte med.";
+    $("found").textContent = found.length ? `${whole(found.length)} ${say("av", "of")} ${whole(courses.length)} ${say("banor", "courses")}`
+      : say("Ingen bana hittades. Prova en del av namnet eller ett annat land. Banor vars hål inte är ritade på OpenStreetMap finns inte med.",
+        "No course found. Try part of the name or another country. Courses whose holes are not drawn on OpenStreetMap are not included.");
     shown = 0;
     $("courses").replaceChildren();
     more(FEW);
@@ -93,7 +120,7 @@
 
   function row(one) {
     const details = make("details", "", "fold course"), head = make("summary");
-    head.append(make("span", one.name, "label"), make("span", one.country, "land"), make("span", `Par ${one.par}`, "par"), make("span", `${whole(one.length)} m`, "length"));
+    head.append(make("span", one.name, "label"), make("span", landName(one.country), "land"), make("span", `Par ${one.par}`, "par"), make("span", `${whole(one.length)} m`, "length"));
     details.append(head);
     details.addEventListener("toggle", () => { if (details.open && details.children.length === 1) details.append(about(one)); });
     return details;
@@ -102,32 +129,32 @@
   function about(one) {
     const box = make("div", "", "about"), picture = make("div", "", "map"), facts = make("dl");
     const fact = (name, value) => { const line = make("div"), dd = make("dd"); dd.append(value); line.append(make("dt", name), dd); facts.append(line); return line; };
-    if (one.club && one.club !== one.name) fact("Klubb", one.club);
-    fact("Land", one.country);
+    if (one.club && one.club !== one.name) fact(say("Klubb", "Club"), one.club);
+    fact(say("Land", "Country"), landName(one.country));
     fact("Par", String(one.par));
-    fact("Längd", `${whole(one.length)} m`);
-    const holes = fact("Hål", "18");
-    fact("I programmet", one.included ? "Följer med" : `Hämtas gratis, ${one.size < 1e6 ? whole(Math.max(1, Math.round(one.size / 1000))) + " kB" : (one.size / 1e6).toLocaleString("sv-SE", { maximumFractionDigits: 1 }) + " MB"}`);
-    const link = make("a", "Visa på karta");
+    fact(say("Längd", "Length"), `${whole(one.length)} m`);
+    const holes = fact(say("Hål", "Holes"), "18");
+    fact(say("I programmet", "In the program"), one.included ? say("Följer med", "Included") : `${say("Hämtas gratis", "Free download")}, ${one.size < 1e6 ? whole(Math.max(1, Math.round(one.size / 1000))) + " kB" : (one.size / 1e6).toLocaleString(region(), { maximumFractionDigits: 1 }) + " MB"}`);
+    const link = make("a", say("Visa på karta", "Show on map"));
     link.href = `https://www.openstreetmap.org/?mlat=${one.lat}&mlon=${one.lon}#map=15/${one.lat}/${one.lon}`;
     link.target = "_blank";
     link.rel = "noopener";
-    fact("Plats", link);
+    fact(say("Plats", "Location"), link);
     const canvas = make("canvas");
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", `${one.name} ovanifrån med hålens nummer`);
+    canvas.setAttribute("aria-label", say(`${one.name} ovanifrån med hålens nummer`, `${one.name} from above with hole numbers`));
     const open = make("button", "", "open");
     open.type = "button";
-    open.setAttribute("aria-label", `Visa ${one.name} i stor bild`);
+    open.setAttribute("aria-label", say(`Visa ${one.name} i stor bild`, `Show a large picture of ${one.name}`));
     open.append(canvas);
     picture.append(open);
     box.append(picture, facts);
     Promise.all([loadLand(one), loadPicture(one)]).then(([land, photo]) => {
       const greens = greensOf(land);
-      if (greens.length === 9) holes.lastChild.textContent = "9, spelas två varv";
+      if (greens.length === 9) holes.lastChild.textContent = say("9, spelas två varv", "9, played twice");
       drawCourse(canvas, land, greens, photo, canvas.clientWidth);
       open.addEventListener("click", () => showLarge(one, land, greens, photo));
-      picture.append(make("small", photo ? "© OpenStreetMap contributors" : "Förenklad karta. I programmet visas banan med riktig grafik. © OpenStreetMap contributors"));
+      picture.append(make("small", photo ? "© OpenStreetMap contributors" : say("Förenklad karta. I programmet visas banan med riktig grafik.", "Simplified map. The program shows the course with real graphics.") + " © OpenStreetMap contributors"));
     }).catch(error => { console.warn("Kartan:", error); picture.remove(); holes.remove(); });
     return box;
   }
@@ -293,6 +320,7 @@
   // ---- Sidan ----
 
   $("archive").hidden = false;
+  addEventListener("newlanguage", () => { if (courses.length) { showCountries(); search(); } });
   $("search").addEventListener("input", () => { start(); search(); });
   $("country").addEventListener("change", search);
   $("more").addEventListener("click", () => more(MORE)?.querySelector("summary").focus({ preventScroll: true }));
