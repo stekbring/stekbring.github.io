@@ -83,6 +83,31 @@ h2 { padding-bottom: 20px; border-bottom: 2px solid var(--line); font-size: clam
 .needs dt { font-size: 1.375rem; line-height: 1.35; }
 .needs dd { margin: 0; }
 
+/* Banarkivet, med fälten som i banvalet i programmet: en linje under och inga rutor. */
+#archive { padding-top: clamp(40px, 6vw, 64px); }
+#archive h3 { font-size: clamp(1.75rem, 3.4vw, 2.375rem); line-height: 1.2; }
+.find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17em); gap: 14px 36px; padding-top: 16px; }
+.find input, .find select { width: 100%; min-width: 0; height: 52px; padding: 0 2px; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: none; color: #fff; font: inherit; font-size: 1.25rem; appearance: none; }
+.find input::placeholder { color: var(--muted); opacity: 1; }
+.find input:focus, .find select:focus { outline: none; border-color: #fff; }
+.find select { padding-right: 28px; cursor: pointer; background: linear-gradient(45deg, transparent 50%, #fff 50%) right 9px center / 7px 7px no-repeat, linear-gradient(-45deg, transparent 50%, #fff 50%) right 2px center / 7px 7px no-repeat; }
+.find option { background: rgb(var(--shade)); color: #fff; }
+.found { padding: 14px 0 12px; color: var(--muted); }
+.course { border-top: 2px solid rgb(255 255 255 / .2); }
+.course:last-child { border-bottom: 2px solid rgb(255 255 255 / .2); }
+.fold.course > summary { display: grid; grid-template-columns: minmax(0, 1fr) 10em 4em 5em 14px; gap: 0 20px; padding: 11px 0; }
+.course .land, .course .par, .course .length { color: var(--muted); white-space: nowrap; }
+.course .length { text-align: right; }
+.about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20em); gap: 24px clamp(24px, 3.5vw, 48px); align-items: start; padding: 12px 0 34px; }
+.map canvas { display: block; width: 100%; aspect-ratio: 760 / 480; border: 2px solid rgb(255 255 255 / .7); }
+.map small { display: block; padding-top: 8px; color: var(--muted); font-size: .9375rem; }
+.about dl { margin: 0; }
+.about dl div { display: flex; justify-content: space-between; gap: 20px; padding: 7px 0; border-bottom: 1px solid rgb(255 255 255 / .2); }
+.about dt { color: var(--muted); }
+.about dd { margin: 0; text-align: right; }
+#more { margin-top: 26px; background: none; color: #fff; cursor: pointer; }
+#more:hover { background: #fff; color: rgb(var(--shade)); }
+
 .pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 3.5vw, 48px); padding-top: 36px; }
 figure { margin: 0; }
 .wide { grid-column: 1 / -1; }
@@ -128,7 +153,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 @media (max-width: 620px) {
   body { font-size: 1.125rem; }
   .links { gap: 6px 18px; }
-  .needs div { grid-template-columns: minmax(0, 1fr); }
+  .needs div, .find, .about { grid-template-columns: minmax(0, 1fr); }
+  .fold.course > summary { grid-template-columns: auto auto minmax(0, 1fr) 14px; gap: 0 14px; }
+  .course .label { grid-column: 1 / 4; }
+  .course .land { grid-area: 2 / 1; } .course .par { grid-area: 2 / 2; } .course .length { grid-area: 2 / 3; text-align: left; }
+  .fold.course > summary::after { grid-area: 1 / 4 / 3 / 5; align-self: center; }
   .steps, .pictures, .newest, .newest .portable { grid-template-columns: minmax(0, 1fr); }
   .newest .get { margin-top: 18px; justify-self: start; }
   .steps { gap: 20px; }
@@ -171,13 +200,25 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   <div class="wrap">
     <section id="banor">
       <h2>Banor</h2>
-      <!-- Räknat ur banor.dat i 0.9.12 och paketen i golfsimulator-releases/banor2. -->
+      <!-- Räknat ur banor.dat i 0.9.12 och paketen i golfsimulator-releases/banor2. banarkiv.js räknar om när listan är hämtad. -->
       <dl class="count">
-        <div><dt>i hela världen</dt><dd>9 016</dd></div>
-        <div><dt>länder</dt><dd>75</dd></div>
-        <div><dt>i Sverige</dt><dd>113</dd></div>
+        <div><dt>i hela världen</dt><dd id="n-all">9 016</dd></div>
+        <div><dt>länder</dt><dd id="n-countries">75</dd></div>
+        <div><dt>i Sverige</dt><dd id="n-sweden">113</dd></div>
       </dl>
-      <p class="how">504 kända och nordiska banor följer med programmet. Resten hämtar du gratis i banvalet, ett land i taget om du vill. Sedan fungerar allt utan internet.</p>
+      <p class="how">504 kända och nordiska banor följer med programmet. Resten hämtar du gratis ur banarkivet inne i programmet, en bana eller ett land i taget. Sedan fungerar allt utan internet.</p>
+
+      <div id="archive" hidden>
+        <h3>Banarkivet</h3>
+        <form class="find" role="search" onsubmit="return false">
+          <input id="search" type="search" placeholder="Sök bana eller klubb" aria-label="Sök bana eller klubb" autocomplete="off" spellcheck="false">
+          <select id="country" aria-label="Land"><option value="">Alla länder</option></select>
+        </form>
+        <p id="found" class="found" aria-live="polite">Hämtar listan …</p>
+        <p id="part" class="found" hidden>En del av listan gick inte att hämta just nu.</p>
+        <div id="courses"></div>
+        <button id="more" class="get" type="button" hidden>Visa fler</button>
+      </div>
     </section>
 
     <section id="bilder">
@@ -1058,5 +1099,6 @@ async function showDownloads() {
 }
 showDownloads().catch(e => console.warn("Kunde inte hämta antalet nedladdningar.", e));
 </script>
+<script src="banarkiv.js"></script>
 </body>
 </html>
