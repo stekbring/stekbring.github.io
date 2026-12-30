@@ -314,7 +314,7 @@ function read(code) {
   return lines;
 }
 
-/** Länkar från före 0.9.14 har handicapet som en mening per spelare. De görs om till samma rader som i de nya. */
+/** Länkar från 0.9.14 och äldre har handicapet som en mening per spelare. De görs om till samma rader som i de nya. */
 function tidy(lines) {
   const players = lines.filter(line => line[0] === "p");
   const found = new Map();
@@ -387,7 +387,7 @@ class ShotReader {
   tree(about, bits) { let out = 1; for (let i = 0; i < bits; i++) out = out << 1 | this.bit(about + out); return out - (1 << bits); }
   spot(from, toward, cell, guess, along, aside) {
     const far = Math.max(Math.sqrt((toward[0] - from[0]) ** 2 + (toward[1] - from[1]) ** 2), 1);
-    const x = (toward[0] - from[0]) / far, z = (toward[1] - from[1]) / far;
+    const x = toward[0] === from[0] && toward[1] === from[1] ? 1 : (toward[0] - from[0]) / far, z = (toward[1] - from[1]) / far;
     const ahead = this.number(along) + Math.floor(guess / cell), side = this.number(aside);
     return [from[0] + Math.floor((ahead * x - side * z) * cell + .5), from[1] + Math.floor((ahead * z + side * x) * cell + .5)];
   }
@@ -404,7 +404,7 @@ class ShotReader {
   /** {holes: [null eller {pin, shots: [spelare][{from, to, end, club, putts}]}]}. Lägena är i decimeter. */
   all(players, holes) {
     if (this.plain(2) !== 0) throw new Error("okänd version av slagen");
-    const clubs = this.plain(1), coarse = this.plain(1) + 1;
+    const clubs = this.plain(1), coarse = 1 << this.plain(2);
     const length = (a, b) => Math.floor(Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2));
     const out = [];
     let pin = [0, 0], usual = 1900;
@@ -799,7 +799,7 @@ const picture = source => new Promise(done => {
 
 // ---- Kartan. Formatet står i tools/courses/maps.py. ----
 
-const FAIRWAY = 3, PUTTING = 5, TEE = 6, BUNKER = 7, LAKE = 8, PATH = 9;
+const FAIRWAY = 3, PUTTING = 5, TEE = 6, BUNKER = 7, LAKE = 8, PATH = 9, HOUSE = 10;
 
 class Land {
   constructor(bytes) {
@@ -924,9 +924,12 @@ function drawLand(c, land, f, fine) {
     seen.sort((a, b) => a[1] - b[1]);
     const dots = (list, color, dx, dy, share) => { c.fillStyle = color; c.beginPath(); for (const [x, y, r] of list) { c.moveTo(x + dx * r + r * share, y + dy * r); c.arc(x + dx * r, y + dy * r, r * share, 0, 7); } c.fill(); };
     if (fine) dots(seen, "rgb(6 20 12 / .3)", .5, .55, 1.05);
-    dots(seen.filter(tree => tree[3]), "#1a3a24", 0, 0, 1);
+    dots(seen.filter(tree => tree[3] === 1), "#1a3a24", 0, 0, 1);
     dots(seen.filter(tree => !tree[3]), "#234b29", 0, 0, 1);
-    if (fine) { dots(seen.filter(tree => tree[3]), "#26502f", -.25, -.28, .55); dots(seen.filter(tree => !tree[3]), "#33663a", -.25, -.28, .55); }
+    if (fine) { dots(seen.filter(tree => tree[3] === 1), "#26502f", -.25, -.28, .55); dots(seen.filter(tree => !tree[3]), "#33663a", -.25, -.28, .55); }
+    dots(seen.filter(tree => tree[3] === 2), "#b9b6ab", 0, 0, 1);
+    each([HOUSE], edge("rgb(6 20 12 / .55)", 1.2));
+    each([HOUSE], fill("#a8503f"));
     for (const line of land.lines) {
       if (!line.kind) continue;
       c.beginPath(); line.points.forEach((point, i) => c[i ? "lineTo" : "moveTo"](...place(point)));
