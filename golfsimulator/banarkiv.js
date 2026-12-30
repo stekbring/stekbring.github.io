@@ -176,26 +176,30 @@
   function scorecard(card) {
     const box = make("section", "", card.tees.length > 3 ? "card many" : "card"), halves = make("div", "", "halves");
     const sum = (list, from, to) => list.slice(from, to).reduce((a, b) => a + b, 0);
+    const tint = (cell, tee) => {   // kolumnen har teens färg
+      if (tee) { cell.className = "tee"; cell.style.setProperty("--tee", (TEES[tee.name] || ["transparent"])[0]); }
+      return cell;
+    };
     const line = (tag, name, values, className) => {
       const tr = make("tr", "", className), th = make("th", name);
       th.scope = "row";
-      tr.append(th, ...values.map(value => make(tag, value)));
+      tr.append(th, ...values.map((value, i) => tint(make(tag, value), card.tees[i])));
       return tr;
     };
     const half = from => {
       const table = make("table"), head = make("thead"), body = make("tbody"), foot = make("tfoot"), titles = make("tr");
-      const column = (text, more) => { const th = make("th"); th.scope = "col"; if (more) th.append(more); th.append(text); titles.append(th); };
+      const column = (text, more) => { const th = make("th"); th.scope = "col"; if (more) th.append(more); th.append(text); titles.append(th); return th; };
       column(say("Hål", "Hole"));
       for (const tee of card.tees) {
         const [color, english] = TEES[tee.name] || ["transparent", tee.name], dot = make("i");
         dot.style.background = color;
-        column(say(tee.name, english), dot);
+        tint(column(say(tee.name, english), dot), tee);
       }
       column("Par");
       column("Index");
       head.append(titles);
       for (let i = from; i < from + 9; i++) body.append(line("td", String(i + 1), [...card.tees.map(tee => String(tee.lengths[i])), String(card.par[i]), String(card.index[i])]));
-      const total = (name, a, b) => line("td", name, [...card.tees.map(tee => whole(sum(tee.lengths, a, b))), String(sum(card.par, a, b)), ""]);
+      const total = (name, a, b) => line("td", name, [...card.tees.map(tee => String(sum(tee.lengths, a, b))), String(sum(card.par, a, b)), ""]);
       foot.append(from ? total(say("In", "In"), 9, 18) : total(say("Ut", "Out"), 0, 9));
       if (from) {
         foot.append(total(say("Totalt", "Total"), 0, 18));
