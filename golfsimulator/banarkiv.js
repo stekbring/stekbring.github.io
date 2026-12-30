@@ -116,16 +116,42 @@
     const canvas = make("canvas");
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", `${one.name} ovanifrån med hålens nummer`);
-    picture.append(canvas);
+    const open = make("button", "", "open");
+    open.type = "button";
+    open.setAttribute("aria-label", `Visa ${one.name} i stor bild`);
+    open.append(canvas);
+    picture.append(open);
     box.append(picture, facts);
     Promise.all([loadLand(one), loadPicture(one)]).then(([land, photo]) => {
       const greens = greensOf(land);
       if (greens.length === 9) holes.lastChild.textContent = "9, spelas två varv";
-      drawCourse(canvas, land, greens, photo);
+      drawCourse(canvas, land, greens, photo, canvas.clientWidth);
+      open.addEventListener("click", () => showLarge(one, land, greens, photo));
       picture.append(make("small", photo ? "© OpenStreetMap contributors" : "Förenklad karta. I programmet visas banan med riktig grafik. © OpenStreetMap contributors"));
     }).catch(error => { console.warn("Kartan:", error); picture.remove(); holes.remove(); });
     return box;
   }
+
+  // ---- Stor bild ----
+
+  /** Kartan så stor som skärmen tillåter. Klick, kryss och Esc stänger. */
+  function showLarge(one, land, greens, photo) {
+    const dialog = $("large"), canvas = $("large-map");
+    $("large-name").textContent = one.name;
+    $("large-facts").textContent = `Par ${one.par} · ${whole(one.length)} m`;
+    dialog.showModal();
+    document.documentElement.style.overflow = "hidden";
+    const fit = () => {
+      const room = $("large-room"), tall = shapeOf(land).tall;
+      drawCourse(canvas, land, greens, photo, Math.floor(Math.min(room.clientWidth * (room.clientHeight > room.clientWidth ? 2 : 1), room.clientHeight / tall)));
+      room.scrollLeft = (room.scrollWidth - room.clientWidth) / 2;   // på en stående mobil fyller kartan höjden och dras i sidled
+    };
+    fit();
+    addEventListener("resize", fit);
+    dialog.addEventListener("close", () => { removeEventListener("resize", fit); document.documentElement.style.overflow = ""; }, { once: true });
+  }
+
+  $("large").addEventListener("click", () => $("large").close());
 
   // ---- Kartan ----
 
@@ -204,16 +230,22 @@
     return points[0];
   }
 
-  function drawCourse(canvas, land, greens, photo) {
-    // Rutan är densamma som i bilder_alla.gd, så att hålens nummer hamnar rätt på bilden.
+  /** Rutan runt hålen: mitten, bredden i meter och höjden i andel av bredden. Densamma som i bilder_alla.gd. */
+  function shapeOf(land) {
     const spots = land.holes.flat(), xs = spots.map(p => p[0]), zs = spots.map(p => p[1]), edge = 60;
-    const box = [Math.min(...xs) - edge, Math.min(...zs) - edge, Math.max(...xs) + edge, Math.max(...zs) + edge];
-    const wide = box[2] - box[0], tall = box[3] - box[1];
-    const w = Math.max(270, canvas.clientWidth), h = Math.round(w * Math.max(.55, Math.min(1.15, tall / wide))), scale = Math.min(w / wide, h / tall), sharp = 2;
+    const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...zs), bottom = Math.max(...zs);
+    const wide = right - left + 2 * edge, high = bottom - top + 2 * edge, tall = Math.max(.55, Math.min(1.15, high / wide));
+    return { x: (left + right) / 2, z: (top + bottom) / 2, tall, wide: Math.max(wide, high / tall) };
+  }
+
+  function drawCourse(canvas, land, greens, photo, width) {
+    const shape = shapeOf(land), w = Math.max(240, width), h = Math.round(w * shape.tall), scale = w / shape.wide, sharp = 2;
     canvas.width = w * sharp; canvas.height = h * sharp;
     canvas.style.aspectRatio = `${w} / ${h}`;
-    const c = canvas.getContext("2d"), place = ([x, z]) => [w / 2 + (x - (box[0] + box[2]) / 2) * scale, h / 2 + (z - (box[1] + box[3]) / 2) * scale];
+    if (canvas.id) canvas.style.width = `${w}px`;
+    const c = canvas.getContext("2d"), place = ([x, z]) => [w / 2 + (x - shape.x) * scale, h / 2 + (z - shape.z) * scale];
     c.scale(sharp, sharp);
+    c.imageSmoothingQuality = "high";
     if (photo) c.drawImage(photo, 0, 0, w, h);
     else drawMap(c, land, place, scale, w, h);
     drawNumbers(c, greens, place, w);
@@ -246,7 +278,7 @@
   }
 
   function drawNumbers(c, greens, place, w) {
-    const size = w < 480 ? 9 : 13;   // skyltarnas radie
+    const size = w < 480 ? 9 : w < 800 ? 13 : 16;   // skyltarnas radie
     c.font = `${size * 1.45}px "Galleriet stor", Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle";
     const taken = [];
     for (const green of greens) {

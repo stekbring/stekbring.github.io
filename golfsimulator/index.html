@@ -99,6 +99,19 @@ h2 { padding-bottom: 20px; border-bottom: 2px solid var(--line); font-size: clam
 .course .land, .course .par, .course .length { color: var(--muted); white-space: nowrap; }
 .course .length { text-align: right; }
 .about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20em); gap: 24px clamp(24px, 3.5vw, 48px); align-items: start; padding: 12px 0 34px; }
+.open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+/* Samma pilar som på banbilden i programmet. */
+.open::after { content: ""; position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; background: rgb(var(--shade) / .72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'/%3E%3C/svg%3E") center / 22px no-repeat; }
+#large { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: clamp(12px, 2.5vh, 28px) clamp(12px, 3vw, 44px); border: 0; background: rgb(var(--shade)); color: #fff; cursor: zoom-out; }
+#large[open] { display: flex; flex-direction: column; gap: 14px; }
+.large-top { display: flex; align-items: center; gap: 6px 28px; }
+.large-top h3 { flex: 1; min-width: 0; font-size: clamp(1.375rem, 3vw, 2.125rem); line-height: 1.2; }
+.large-top p { color: var(--muted); white-space: nowrap; }
+.large-top button { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.large-top svg { display: block; width: 26px; height: 26px; margin: auto; }
+#large-room { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scrollbar-width: none; }
+#large-map { display: block; flex: none; margin: auto; }
+#large small { color: var(--muted); font-size: .9375rem; text-align: center; }
 .map canvas { display: block; width: 100%; aspect-ratio: 760 / 480; border: 2px solid rgb(255 255 255 / .7); }
 .map small { display: block; padding-top: 8px; color: var(--muted); font-size: .9375rem; }
 .about dl { margin: 0; }
@@ -155,6 +168,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   .links { gap: 6px 18px; }
   .needs div, .find, .about { grid-template-columns: minmax(0, 1fr); }
   .fold.course > summary { grid-template-columns: auto auto minmax(0, 1fr) 14px; gap: 0 14px; }
+  .large-top { flex-wrap: wrap; }
+  .large-top p { order: 3; width: 100%; }
   .course .label { grid-column: 1 / 4; }
   .course .land { grid-area: 2 / 1; } .course .par { grid-area: 2 / 2; } .course .length { grid-area: 2 / 3; text-align: left; }
   .fold.course > summary::after { grid-area: 1 / 4 / 3 / 5; align-self: center; }
@@ -1099,6 +1114,15 @@ async function showDownloads() {
 }
 showDownloads().catch(e => console.warn("Kunde inte hämta antalet nedladdningar.", e));
 </script>
+<dialog id="large" aria-labelledby="large-name">
+  <div class="large-top">
+    <h3 id="large-name"></h3>
+    <p id="large-facts"></p>
+    <button type="button" aria-label="Stäng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l16 16M20 4L4 20"/></svg></button>
+  </div>
+  <div id="large-room"><canvas id="large-map" role="img" aria-labelledby="large-name"></canvas></div>
+  <small>© OpenStreetMap contributors</small>
+</dialog>
 <script src="banarkiv.js"></script>
 </body>
 </html>
