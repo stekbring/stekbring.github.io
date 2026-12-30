@@ -974,14 +974,17 @@ function fold(className, ...summary) {
 }
 
 /* Nedladdningarna räknas i ett eget kalkylark. Adressen står i inkorg.json, och saknas den visas ingen siffra.
-   Samma fil räknas en gång per webbläsare. */
+   Samma fil skickas en gång per webbläsare, och `again` säger att den har hämtat programmet förut, så att totalen
+   räknar varje webbläsare en gång. */
 let inbox = "";
 
 function count(v, file) {
-  const key = "golfsimulator-hämtad-" + v.version + "-" + file;
+  const mark = "golfsimulator-hämtad-";
+  const key = mark + v.version + "-" + file;
   try {
     if (!inbox || localStorage.getItem(key)) return;
-    if (navigator.sendBeacon(inbox, JSON.stringify({ kind: "download", version: v.version, file }))) localStorage.setItem(key, "1");
+    const again = Object.keys(localStorage).some(k => k.startsWith(mark));
+    if (navigator.sendBeacon(inbox, JSON.stringify({ kind: "download", version: v.version, file, again }))) localStorage.setItem(key, "1");
   } catch { /* Webbläsaren sparar inget. Hellre oräknat än räknat flera gånger. */ }
 }
 
