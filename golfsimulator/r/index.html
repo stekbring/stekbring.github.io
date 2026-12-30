@@ -85,6 +85,7 @@ button.link { display: block; min-height: 44px; margin: 0 auto; padding: 4px 8px
     <p id="hint" hidden></p>
     <button class="link" id="copy" type="button" hidden></button>
     <p><a href="../">Golfsimulator</a></p>
+    <p id="sources" hidden>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://overturemaps.org">Overture Maps</a>, Meta/WRI</p>
   </div>
 </main>
 <dialog id="hole" aria-labelledby="hole-title">
@@ -1055,6 +1056,13 @@ function drawHole(lines, index, only, land, mark, height) {
     });
   });
   drawGreen(c, land, hole, f, colors, only);
+  if (land) {   // villkoret för kartorna, även på bilden som sparas
+    c.save();
+    c.translate(5, 5); c.rotate(Math.PI / 2);
+    c.font = "8px sans-serif"; c.textAlign = "left"; c.textBaseline = "bottom"; c.fillStyle = "rgb(255 255 255 / .6)";
+    c.fillText("© OpenStreetMap", 0, 0);
+    c.restore();
+  }
   p.y = tall + 4;
   if (!land) { p.font(13); p.y += 18; p.text(words.noMap, SIDE, p.y, { color: MUTED, room: INNER }); }
   about.people.forEach((person, n) => {
@@ -1150,7 +1158,7 @@ async function show() {
   $("share").hidden = $("share-hole").hidden = !canShare();
   for (const id of ["result", "hint", "copy"]) $(id).hidden = false;
   if (played.length) $("hint").textContent = words.kept;
-  $("rest").hidden = $("holes").hidden = !played.length;
+  $("rest").hidden = $("holes").hidden = $("sources").hidden = !played.length;
   showHoles(paper, played, words);
   if (!played.length) return;
   land = await waiting;
