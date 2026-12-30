@@ -149,6 +149,7 @@
     open.append(canvas);
     picture.append(open);
     box.append(picture, facts);
+    loadCard(one).then(card => { if (card) box.append(scorecard(card)); }).catch(error => console.warn("Scorekortet:", error));
     Promise.all([loadLand(one), loadPicture(one)]).then(([land, photo]) => {
       const greens = greensOf(land);
       if (greens.length === 9) holes.lastChild.textContent = say("9, spelas två varv", "9, played twice");
@@ -157,6 +158,75 @@
       picture.append(make("small", photo ? "© OpenStreetMap contributors" : say("Förenklad karta. I programmet visas banan med riktig grafik.", "Simplified map. The program shows the course with real graphics.") + " © OpenStreetMap contributors"));
     }).catch(error => { console.warn("Kartan:", error); picture.remove(); holes.remove(); });
     return box;
+  }
+
+  // ---- Scorekortet ----
+
+  const TEES = { Svart: ["#0b0f10", "Black"], Vit: ["#fff", "White"], Gul: ["#f3cf3f", "Yellow"], Blå: ["#4f8fdc", "Blue"], Röd: ["#d8483c", "Red"], Orange: ["#ee8b32", "Orange"], Grön: ["#4fa04c", "Green"] };
+
+  /** Programmets egna längder, index, banvärde och slope, från tests/scorekort_alla.gd. Null när banan har rättats men inte scorekortet. */
+  async function loadCard(one) {
+    const name = numberOf(one).toString(16).padStart(8, "0"), row = (await read(`kort/${name.slice(0, 2)}.json`))[name];
+    if (!row || row[0] < one.date) return null;
+    const [, par, index, ownIndex, ownTees, tees, major] = row;
+    return { par: [...par].map(Number), index, ownIndex, ownTees, major, tees: tees.map(([name, lengths, rating, slope, real]) => ({ name, lengths, rating, slope, real })) };
+  }
+
+  /** Som ett tryckt scorekort: första nio och sista nio bredvid varandra, med banvärde och slope sist. */
+  function scorecard(card) {
+    const box = make("section", "", card.tees.length > 3 ? "card many" : "card"), halves = make("div", "", "halves");
+    const sum = (list, from, to) => list.slice(from, to).reduce((a, b) => a + b, 0);
+    const line = (tag, name, values, className) => {
+      const tr = make("tr", "", className), th = make("th", name);
+      th.scope = "row";
+      tr.append(th, ...values.map(value => make(tag, value)));
+      return tr;
+    };
+    const half = from => {
+      const table = make("table"), head = make("thead"), body = make("tbody"), foot = make("tfoot"), titles = make("tr");
+      const column = (text, more) => { const th = make("th"); th.scope = "col"; if (more) th.append(more); th.append(text); titles.append(th); };
+      column(say("Hål", "Hole"));
+      for (const tee of card.tees) {
+        const [color, english] = TEES[tee.name] || ["transparent", tee.name], dot = make("i");
+        dot.style.background = color;
+        column(say(tee.name, english), dot);
+      }
+      column("Par");
+      column("Index");
+      head.append(titles);
+      for (let i = from; i < from + 9; i++) body.append(line("td", String(i + 1), [...card.tees.map(tee => String(tee.lengths[i])), String(card.par[i]), String(card.index[i])]));
+      const total = (name, a, b) => line("td", name, [...card.tees.map(tee => whole(sum(tee.lengths, a, b))), String(sum(card.par, a, b)), ""]);
+      foot.append(from ? total(say("In", "In"), 9, 18) : total(say("Ut", "Out"), 0, 9));
+      if (from) {
+        foot.append(total(say("Totalt", "Total"), 0, 18));
+        foot.append(line("td", say("Banvärde", "Rating"), [...card.tees.map(tee => tee.rating.toLocaleString(region(), { minimumFractionDigits: 1 })), "", ""], "rating"));
+        foot.append(line("td", "Slope", [...card.tees.map(tee => String(tee.slope)), "", ""], "rating"));
+      }
+      table.append(head, body, foot);
+      table.setAttribute("aria-label", from ? say("Scorekort, hål 10 till 18", "Scorecard, holes 10 to 18") : say("Scorekort, hål 1 till 9", "Scorecard, holes 1 to 9"));
+      return table;
+    };
+    halves.append(half(0), half(9));
+    box.append(make("h4", say("Scorekort, meter", "Scorecard, metres")), halves, make("small", cardNote(card)));
+    return box;
+  }
+
+  /** Var uppgifterna kommer ifrån, med samma rader som under kortet i programmet. */
+  function cardNote(card) {
+    const names = tees => tees.map(tee => say(tee.name, (TEES[tee.name] || [, tee.name])[1])).join("/");
+    const rating = [say("banvärde", "rating"), "slope"], lines = [];
+    const line = (title, parts) => lines.push(`${title}: ${parts.length > 1 ? parts.slice(0, -1).join(", ") + say(" och ", " and ") + parts.at(-1) : parts[0]}`);
+    if (card.ownTees) {
+      const guessed = card.tees.filter(tee => !tee.real);
+      line(say("Från klubben", "From the club"), [say("längder", "lengths"), "par", "index", ...rating]);
+      if (guessed.length) line(say("Uppskattat", "Estimated"), [say("banvärde och slope från ", "rating and slope from ") + names(guessed)]);
+      return lines.join("\n");
+    }
+    const known = ["par", say("längden från ", "the length from ") + names(card.tees.slice(0, 1))], index = card.ownIndex ? ["index"] : [];
+    if (card.major) line(say("Från tävlingen ", "From the tournament in ") + card.major, known);
+    if (!card.major || index.length) line(say("Från kartan", "From the map"), [...(card.major ? [] : known), ...index]);
+    line(say("Uppskattat", "Estimated"), [say("längden från ", "the length from ") + names(card.tees.slice(1)), ...(index.length ? [] : ["index"]), ...rating]);
+    return lines.join("\n");
   }
 
   // ---- Stor bild ----

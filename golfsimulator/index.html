@@ -134,6 +134,23 @@ h2 { padding-bottom: 20px; border-bottom: 2px solid var(--line); font-size: clam
 .about dl div { display: flex; justify-content: space-between; gap: 20px; padding: 7px 0; border-bottom: 1px solid rgb(255 255 255 / .2); }
 .about dt { color: var(--muted); }
 .about dd { margin: 0; text-align: right; }
+/* Scorekortet: linjer som på ett tryckt kort, första nio och sista nio bredvid varandra. */
+.card { grid-column: 1 / -1; padding: 0; }
+.card h4 { margin: 0; padding-bottom: 6px; font-size: 1.375rem; font-weight: 400; line-height: 1.3; }
+.halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px clamp(24px, 3.5vw, 48px); align-items: start; }
+.halves { overflow-x: auto; }
+.card table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 1.0625rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.card th, .card td { padding: 6px 4px 5px; border-bottom: 1px solid rgb(255 255 255 / .2); font-weight: 400; text-align: right; }
+.card tr > :first-child { width: 5em; padding-left: 0; text-align: left; }
+.card thead tr > :nth-last-child(2) { width: 2.6em; }
+.card thead tr > :last-child { width: 3.4em; }
+.card thead th { color: var(--muted); font-size: .9375rem; vertical-align: bottom; }
+.card thead th, .card tbody tr:last-child > * { border-bottom: 2px solid var(--line); }
+.card tr > :nth-last-child(-n+2) { color: var(--muted); }
+.card tfoot .rating > * { color: var(--muted); }
+.card i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid rgb(255 255 255 / .6); border-radius: 50%; }
+.card.many i { display: block; margin: 0 0 3px auto; }
+.card small { display: block; white-space: pre-line; padding-top: 10px; color: var(--muted); font-size: .9375rem; }
 #more { margin-top: 26px; background: none; color: #fff; cursor: pointer; }
 #more:hover { background: #fff; color: rgb(var(--shade)); }
 
@@ -177,12 +194,19 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 
 @media (max-width: 1100px) { .latest .right { text-align: left; } }
 @media (max-width: 900px) {
+  .halves { grid-template-columns: minmax(0, 1fr); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
   body { font-size: 1.125rem; }
   .links { justify-content: space-between; gap: 6px 12px; font-size: 1rem; }
   .find, .about { grid-template-columns: minmax(0, 1fr); }
+  .card table { font-size: 1rem; }
+  .card thead th { font-size: .875rem; }
+  .card i { display: block; margin: 0 0 3px auto; }
+  .card.many table { min-width: 330px; font-size: .875rem; }
+  .card.many thead th { font-size: .75rem; }
+  .card.many th, .card.many td { padding-left: 1px; padding-right: 1px; }
   .needs, .needs thead, .needs tbody { display: block; }
   .needs tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; padding: 13px 0 12px; border-bottom: 2px solid rgb(255 255 255 / .2); }
   .needs th, .needs td, .needs tbody th { width: auto; padding: 0; border: 0; }
@@ -221,7 +245,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   <div class="wrap bottom" style="width:100%">
     <div class="latest">
       <div class="buttons">
-        <a class="get" id="get" href="https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/Golfsimulator-Setup-0.9.14.exe" data-en="Download for Windows">Ladda ner för Windows</a>
+        <a class="get" id="get" href="https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/Golfsimulator-Setup-0.9.17.exe" data-en="Download for Windows">Ladda ner för Windows</a>
         <a class="get" id="usb" hidden data-en="Portable (.zip)">Portabel (.zip)</a>
       </div>
       <div class="right">
@@ -329,8 +353,80 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 <script type="application/json" id="fallback">
 [
   {
+    "version": "0.9.17",
+    "label": "0.9.17 beta",
+    "beta": true,
+    "date": "2026-12-30",
+    "file": "Golfsimulator-Setup-0.9.17.exe",
+    "size": 92443249,
+    "sha256": "5721e46b9e87f521d28db70512f8c1638a2d196b71a8d50d047226ad7b9dfb5e",
+    "notes": [
+      "Topplistorna har fått en prispall för de tre bästa och visar topp 10, med Visa fler. Konstiga slag går att ta bort och lägga tillbaka: tryck på Redigera. Slag där R10 inte såg höjdvinkeln blir inte längre rekord av sig själva.",
+      "Slagen på topplistorna går att se igen: tryck på pilen vid resultatet.",
+      "Slag från tangentbordet räknas inte längre för handicap och topplistor. Vill du räkna rundan ändå slår du på den i historiken, under Handicap.",
+      "Musik på startskärmen. Under Ljud väljer du mellan musiken och fågelkvittret och ställer in musikens volym. Den börjar när nyårsskärmen är borta, den 2 januari."
+    ],
+    "notes_en": [
+      "The leaderboards now have a podium for the top three and show the top 10, with Show more. Odd shots can be removed and put back: press Edit. Shots where the R10 did not see the launch angle no longer become records on their own.",
+      "The shots on the leaderboards can be watched again: press the arrow next to the result.",
+      "Shots from the keyboard no longer count for the handicap and leaderboards. To count the round anyway, turn it on in the history, under Handicap.",
+      "Music on the start screen. Under Sound you choose between the music and birdsong, and set the music volume. It starts once the New Year screen is gone, on January 2."
+    ],
+    "portable": "Golfsimulator-Portable.zip",
+    "portable_size": 104513629
+  },
+  {
+    "version": "0.9.16",
+    "label": "0.9.16 beta",
+    "beta": true,
+    "date": "2026-12-30",
+    "file": "Golfsimulator-Setup-0.9.16.exe",
+    "size": 91474772,
+    "sha256": "b4f2dacd1c92a1d042c79072d5eb3e4ecab1cf6ababdf9324700262e5fba2511",
+    "notes": [
+      "En spelad runda går att ta bort från handicapet i efterhand, för en spelare i taget: öppna rundan i historiken och välj Handicap. Handicapet räknas om direkt, och valet går att ändra tillbaka.",
+      "Bilden av klubban och bollträffen går att visa även på banan. Slå på den i inställningarna under Efter slaget.",
+      "En hög infoskärm på banan täcker inte längre R10-lampan i hörnet.",
+      "Startskärmen vid nyår har svaga smällar och knaster i stället för fågelkvitter så länge fyrverkerierna visas."
+    ],
+    "notes_en": [
+      "A played round can be left out of the handicap afterwards, one player at a time: open the round in the history and choose Handicap. The handicap is recalculated at once, and you can change it back.",
+      "The picture of the club and the impact can now be shown on the course too. Turn it on in the settings under After the shot.",
+      "A tall info card on the course no longer covers the R10 light in the corner.",
+      "The New Year start screen has faint bangs and crackle instead of birdsong while the fireworks are shown."
+    ]
+  },
+  {
+    "version": "0.9.15",
+    "label": "0.9.15 beta",
+    "beta": true,
+    "date": "2026-12-30",
+    "file": "Golfsimulator-Setup-0.9.15.exe",
+    "size": 91323185,
+    "sha256": "e63cde40cb3e5512c6d6ded26d95e4faf4250a1feba2e6a1125d1bbfe7ede0d4",
+    "notes": [
+      "Rangen visar klubban och bollträffen efter slaget: klubblad, svingbana, träffvinkel och tempo. På banan står de som siffror.",
+      "Kontrollfönster på datorskärmen medan spelet visas på projektorn: stor karta att sikta i, klubbor och knappar, eller en spegling av hela spelbilden. Slås på under Inställningar, Skärm.",
+      "Fler kommandon i konsolen: r10 data visar allt som R10 skickar, replay spelar upp slaget igen även i ultrarapid, och trace följer bollen hela vägen. Lägg egna kommandon på en tangent med bind, eller gör egna med alias.",
+      "Skriv report och vad som hände i konsolen, så skickas en felrapport direkt med bild och logg. Utan internet sparas den och skickas av sig själv. Rapporten säger också var i spelet du var.",
+      "Kommandot undo tar bort ett felmätt slag även på rangen, och export sparar alla slag i en fil för Excel, nu med klubbans vinklar.",
+      "Betauppdateringar går att välja under Utvecklare i inställningarna. På säger till även om betor, av ger bara stabila versioner. Före 1.0 är alla versioner betor och kommer till alla.",
+      "Vinklar under en grad visar höger eller vänster även på svenska, och övningssidan får plats på engelska."
+    ],
+    "notes_en": [
+      "The range shows the club and the impact after each shot: club face, club path, attack angle and tempo. On the course they are shown as numbers.",
+      "Control window on the computer screen while the game is on the projector: a large map to aim on, clubs and buttons, or a mirror of the whole game. Turn it on under Settings, Screen.",
+      "More console commands: r10 data shows everything the R10 sends, replay plays the shot again, in slow motion too, and trace follows the ball all the way. Put your own commands on a key with bind, or make your own with alias.",
+      "Type report and what happened in the console, and a bug report is sent right away with a picture and the log. Without internet it is saved and sent by itself. The report also says where in the game you were.",
+      "The undo command removes a misread shot on the range too, and export saves all shots in a file for Excel, now with the club angles.",
+      "Beta updates can be chosen under Developer in the settings. On also tells you about betas, off gives only stable versions. Before 1.0 all versions are betas and go to everyone.",
+      "Angles below one degree show right or left in Swedish too, and the practice page fits in English."
+    ]
+  },
+  {
     "version": "0.9.14",
     "label": "0.9.14 beta",
+    "beta": true,
     "date": "2026-12-30",
     "file": "Golfsimulator-Setup-0.9.14.exe",
     "size": 91228550,
@@ -384,13 +480,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
       "New names are saved as soon as you click on, and only shots that stop within a metre are saved as close to the hole.",
       "Uppvidinge now has the big rock on the ninth, the moose sign behind the fifth green, the clubhouse and the car park, and the ball bounces off them. The greens are slower and the fairways slightly faster.",
       "Ramkvilla has new trees, ditches and a new out of bounds line on the ninth. Red stakes show the penalty areas on the second, fifth and seventh, and if you end up in the water you drop inside them."
-    ],
-    "portable": "Golfsimulator-Portable.zip",
-    "portable_size": 103289762
+    ]
   },
   {
     "version": "0.9.13",
     "label": "0.9.13 beta",
+    "beta": true,
     "date": "2026-12-27",
     "file": "Golfsimulator-Setup-0.9.13.exe",
     "size": 90554472,
@@ -405,6 +500,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.12",
     "label": "0.9.12 beta",
+    "beta": true,
     "date": "2026-12-27",
     "file": "Golfsimulator-Setup-0.9.12.exe",
     "size": 90553041,
@@ -425,6 +521,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.11",
     "label": "0.9.11 beta",
+    "beta": true,
     "date": "2026-12-26",
     "file": "Golfsimulator-Setup-0.9.11.exe",
     "size": 90531125,
@@ -445,6 +542,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.10",
     "label": "0.9.10 beta",
+    "beta": true,
     "date": "2026-12-26",
     "file": "Golfsimulator-Setup-0.9.10.exe",
     "size": 90451556,
@@ -459,6 +557,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.9",
     "label": "0.9.9 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.9.exe",
     "size": 90447405,
@@ -473,6 +572,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.8",
     "label": "0.9.8 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.8.exe",
     "size": 90450516,
@@ -493,6 +593,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.7",
     "label": "0.9.7 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.7.exe",
     "size": 90438889,
@@ -513,6 +614,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.6",
     "label": "0.9.6 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.6.exe",
     "size": 90433100,
@@ -535,6 +637,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.5",
     "label": "0.9.5 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.5.exe",
     "size": 90427688,
@@ -551,6 +654,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.4",
     "label": "0.9.4 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.4.exe",
     "size": 90426985,
@@ -571,6 +675,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.3",
     "label": "0.9.3 beta",
+    "beta": true,
     "date": "2026-12-25",
     "file": "Golfsimulator-Setup-0.9.3.exe",
     "size": 90406205,
@@ -587,6 +692,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.2",
     "label": "0.9.2 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.9.2.exe",
     "size": 90409415,
@@ -603,6 +709,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.1",
     "label": "0.9.1 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.9.1.exe",
     "size": 90413615,
@@ -621,6 +728,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.9.0",
     "label": "0.9 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.9.0.exe",
     "size": 90405361,
@@ -647,6 +755,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.9",
     "label": "0.8.9 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.9.exe",
     "size": 90391162,
@@ -663,6 +772,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.8",
     "label": "0.8.8 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.8.exe",
     "size": 90387889,
@@ -679,6 +789,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.7",
     "label": "0.8.7 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.7.exe",
     "size": 90356062,
@@ -695,6 +806,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.6",
     "label": "0.8.6 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.6.exe",
     "size": 86174950,
@@ -719,6 +831,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.5",
     "label": "0.8.5 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.5.exe",
     "size": 86109439,
@@ -737,6 +850,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.4",
     "label": "0.8.4 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.4.exe",
     "size": 86110953,
@@ -753,6 +867,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.3",
     "label": "0.8.3 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.3.exe",
     "size": 86096899,
@@ -769,6 +884,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.2",
     "label": "0.8.2 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.2.exe",
     "size": 86097434,
@@ -785,6 +901,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.1",
     "label": "0.8.1 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.1.exe",
     "size": 86089999,
@@ -801,6 +918,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.8.0",
     "label": "0.8 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.8.0.exe",
     "size": 86074559,
@@ -829,6 +947,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.7.1",
     "label": "0.7.1 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.7.1.exe",
     "size": 85558644,
@@ -863,6 +982,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.7.0",
     "label": "0.7 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.7.0.exe",
     "size": 79472563,
@@ -895,6 +1015,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.6.3",
     "label": "0.6.3 beta",
+    "beta": true,
     "date": "2026-12-24",
     "file": "Golfsimulator-Setup-0.6.3.exe",
     "size": 79242299,
@@ -923,6 +1044,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.6.2",
     "label": "0.6.2 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.6.2.exe",
     "size": 64105888,
@@ -941,6 +1063,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.6.1",
     "label": "0.6.1 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.6.1.exe",
     "size": 64100910,
@@ -956,6 +1079,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.6.0",
     "label": "0.6 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.6.0.exe",
     "size": 64094989,
@@ -974,6 +1098,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.5.1",
     "label": "0.5.1 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.5.1.exe",
     "size": 58718155,
@@ -989,6 +1114,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.5.0",
     "label": "0.5 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.5.0.exe",
     "size": 58573791,
@@ -1010,6 +1136,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.4.1",
     "label": "0.4.1 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.4.1.exe",
     "size": 25035588,
@@ -1023,6 +1150,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.4.0",
     "label": "0.4 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.4.0.exe",
     "size": 25030327,
@@ -1039,6 +1167,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.3.1",
     "label": "0.3.1 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.3.1.exe",
     "size": 24922164,
@@ -1050,6 +1179,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.3.0",
     "label": "0.3 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-Setup-0.3.0.exe",
     "size": 24922689,
@@ -1066,6 +1196,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.2.0",
     "label": "0.2 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-0.2.zip",
     "size": 34390035,
@@ -1080,6 +1211,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   {
     "version": "0.1.0",
     "label": "0.1 beta",
+    "beta": true,
     "date": "2026-12-23",
     "file": "Golfsimulator-0.1.zip",
     "size": 33981782,
