@@ -221,8 +221,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   <div class="wrap bottom" style="width:100%">
     <div class="latest">
       <div class="buttons">
-        <a class="get" id="get" href="https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/Golfsimulator-Setup-0.9.14.exe">Ladda ner</a>
-        <a class="get" id="usb" hidden></a>
+        <a class="get" id="get" href="https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/Golfsimulator-Setup-0.9.14.exe" data-en="Download for Windows">Ladda ner för Windows</a>
+        <a class="get" id="usb" hidden data-en="Portable (.zip)">Portabel (.zip)</a>
       </div>
       <div class="right">
         <p id="facts">För Windows</p>
@@ -1251,22 +1251,20 @@ function download(link, v, file) {
   link.onclick = () => count(v, file);
 }
 
-const portableName = v => v.label + " portable version";
-
 function newest(v) {
   const article = el("article", "", "newest");
   const title = el("div");
-  title.append(el("h3", v.label), el("p", say("Senaste versionen", "Latest version") + " · " + date(v), "date"));
+  title.append(el("h3", v.label), el("p", say("Senaste versionen", "Latest version") + " · " + date(v) + " · " + size(v), "date"));
   const link = el("a", say("Ladda ner", "Download"), "get");
   download(link, v, "setup");
   article.append(title, link, noteList(v));
   if (v.portable) {
     const portable = el("div", "", "portable");
     const about = el("div");
-    about.append(el("h4", portableName(v)),
+    about.append(el("h4", say("Portabel version", "Portable version")),
       el("p", "zip" + (v.portable_size ? " · " + size({ size: v.portable_size }) : ""), "date"),
       el("p", say("Kräver ingen installation. Packa upp zip-filen i valfri mapp eller på ett USB-minne och starta Golfsimulator.exe. Spelare, rundor och banor sparas i samma mapp.", "No installation needed. Unpack the zip file in any folder or on a USB drive and start Golfsimulator.exe. Players, rounds and courses are saved in the same folder."), "notes"));
-    const usb = el("a", say("Ladda ner zip", "Download zip"), "get");
+    const usb = el("a", say("Ladda ner .zip", "Download .zip"), "get");
     download(usb, v, "usb");
     portable.append(about, usb);
     article.append(portable);
@@ -1292,11 +1290,10 @@ function show(versions) {
   const latest = versions[0];
   const get = document.getElementById("get");
   download(get, latest, "setup");
-  get.textContent = say("Ladda ner ", "Download ") + latest.label;
   const usb = document.getElementById("usb");
   usb.hidden = !latest.portable;
-  if (latest.portable) { download(usb, latest, "usb"); usb.textContent = portableName(latest); }
-  document.getElementById("facts").textContent = "Windows · " + size(latest) + " · " + date(latest);
+  if (latest.portable) download(usb, latest, "usb");
+  document.getElementById("facts").textContent = "Version " + latest.label + " · " + date(latest);
   const rest = fold("older", el("span", say("Äldre versioner (", "Older versions (") + (versions.length - 1) + ")", "label"));
   rest.append(...versions.slice(1).map(older));
   document.getElementById("versions").replaceChildren(newest(latest), rest);
