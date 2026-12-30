@@ -1,10 +1,12 @@
 /* Banarkivet på nedladdningssidan: sök bland alla banor och se en liten karta över dem.
 
    Banorna som hämtas i programmet läses ur lander.json i golfsimulator-releases, så nya och rättade banor kommer med
-   av sig själva. De som följer med installationsfilen står i foljer-med.json. Kartorna är samma som mobilsidan
-   använder, r/banor, och formatet står i tools/courses/maps.py i kodrepot. */
+   av sig själva. De som följer med installationsfilen står i foljer-med.json. Bilderna är programmets egna och ligger
+   för sig i grenen banbilder, ritade av tests/bilder_alla.gd. Hålens lägen kommer från mobilsidans kartor, r/banor, vars
+   format står i tools/courses/maps.py i kodrepot. En bana utan bild får en enklare karta, ritad ur samma fil. */
 (() => {
   const ARCHIVE = "https://raw.githubusercontent.com/stekbring/golfsimulator-releases/main/banor2/lander.json";
+  const PICTURES = "https://raw.githubusercontent.com/stekbring/stekbring.github.io/banbilder/";
   const FEW = 10, MORE = 30;
   const $ = id => document.getElementById(id);
   const plain = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/g, "o").replace(/æ/g, "ae").replace(/ß/g, "ss");
@@ -116,11 +118,11 @@
     canvas.setAttribute("aria-label", `${one.name} ovanifrån med hålens nummer`);
     picture.append(canvas);
     box.append(picture, facts);
-    loadLand(one).then(land => {
+    Promise.all([loadLand(one), loadPicture(one)]).then(([land, photo]) => {
       const greens = greensOf(land);
       if (greens.length === 9) holes.lastChild.textContent = "9, spelas två varv";
-      drawCourse(canvas, land, greens);
-      picture.append(make("small", "© OpenStreetMap contributors"));
+      drawCourse(canvas, land, greens, photo);
+      picture.append(make("small", photo ? "© OpenStreetMap contributors" : "Förenklad karta. I programmet visas banan med riktig grafik. © OpenStreetMap contributors"));
     }).catch(error => { console.warn("Kartan:", error); picture.remove(); holes.remove(); });
     return box;
   }
@@ -135,6 +137,16 @@
     let out = 0x811C9DC5;
     for (const byte of new TextEncoder().encode(`${one.name}|${Math.floor(one.lat * 1000 + .5)}|${Math.floor(one.lon * 1000 + .5)}`)) out = Math.imul(out ^ byte, 0x01000193) >>> 0;
     return out;
+  }
+
+  /** Programmets bild av banan, eller null om den inte finns. */
+  function loadPicture(one) {
+    return new Promise(done => {
+      const name = numberOf(one).toString(16).padStart(8, "0"), image = new Image();
+      image.onload = () => done(image);
+      image.onerror = () => done(null);
+      image.src = `${PICTURES}${name.slice(0, 2)}/${name}.webp`;
+    });
   }
 
   async function loadLand(one) {
@@ -192,7 +204,8 @@
     return points[0];
   }
 
-  function drawCourse(canvas, land, greens) {
+  function drawCourse(canvas, land, greens, photo) {
+    // Rutan är densamma som i bilder_alla.gd, så att hålens nummer hamnar rätt på bilden.
     const spots = land.holes.flat(), xs = spots.map(p => p[0]), zs = spots.map(p => p[1]), edge = 60;
     const box = [Math.min(...xs) - edge, Math.min(...zs) - edge, Math.max(...xs) + edge, Math.max(...zs) + edge];
     const wide = box[2] - box[0], tall = box[3] - box[1];
@@ -201,6 +214,12 @@
     canvas.style.aspectRatio = `${w} / ${h}`;
     const c = canvas.getContext("2d"), place = ([x, z]) => [w / 2 + (x - (box[0] + box[2]) / 2) * scale, h / 2 + (z - (box[1] + box[3]) / 2) * scale];
     c.scale(sharp, sharp);
+    if (photo) c.drawImage(photo, 0, 0, w, h);
+    else drawMap(c, land, place, scale, w, h);
+    drawNumbers(c, greens, place, w);
+  }
+
+  function drawMap(c, land, place, scale, w, h) {
     c.lineJoin = c.lineCap = "round";
     c.fillStyle = "#315838"; c.fillRect(0, 0, w, h);
     const trace = points => points.forEach((point, i) => c[i ? "lineTo" : "moveTo"](...place(point)));
@@ -224,6 +243,9 @@
       c.fill();
     }
     each(HOUSE, fill("#a8503f"));
+  }
+
+  function drawNumbers(c, greens, place, w) {
     const size = w < 480 ? 9 : 13;   // skyltarnas radie
     c.font = `${size * 1.45}px "Galleriet stor", Georgia, serif`; c.textAlign = "center"; c.textBaseline = "middle";
     const taken = [];
