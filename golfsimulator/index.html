@@ -33,6 +33,7 @@
   --gutter: clamp(22px, 6vw, 72px);
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: rgb(var(--shade)); color: var(--text); font: 400 1.1875rem/1.55 Galleriet, Georgia, serif; }
 h1, h2, h3, p, ol, ul { margin: 0; padding: 0; font-weight: 400; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 5px; }
@@ -115,7 +116,6 @@ figcaption { padding-top: 12px; color: var(--muted); }
 .older .file { padding: 10px 0 24px; }
 
 footer { padding: clamp(56px, 8vw, 100px) 0 44px; color: var(--muted); }
-footer .wrap[hidden] { display: none; }
 footer .wrap + .wrap { padding-top: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
 
@@ -134,6 +134,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   .steps li { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
   .steps span { font-size: 3rem; line-height: 1; }
 }
+@media (max-width: 359px) { .links { gap: 6px 12px; font-size: 1.0625rem; } }
 </style>
 </head>
 <body>
