@@ -192,7 +192,14 @@ ul.items .it{flex:1 1 auto;min-width:0;line-height:1.25}
 @media (max-width:520px){.camrow #camBtn{flex:1 1 150px}}
 .camdel{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .camdel[hidden]{display:none}
-#camBox .msg:empty{display:none}
+#camBox .msg:empty,#showBox .msg:empty{display:none}
+#showBox{margin-top:12px}
+.shrow{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px}
+.shrow.btns{gap:6px}
+.shrow .filepick{flex:1 1 240px;min-width:0;margin:0}
+.shrow .cap{flex:1 1 260px;display:flex;align-items:center;gap:6px;min-width:0}
+.shrow .cap input{flex:1;min-width:0}
+@media (max-width:520px){.shrow .cap{flex-basis:100%}.shrow.btns button{flex:1 1 100%}}
 #camBox{margin-top:12px}
 .camfig figcaption{font-size:15px;color:var(--muted);margin-top:3px}
 .camthumbs{min-width:0;max-width:100%;display:flex;gap:6px;overflow-x:auto;margin-top:6px}
@@ -449,8 +456,24 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
       <div class="msg" id="camMsg"></div>
       <figure class="camfig" id="camFig" hidden><button type="button" id="camLink" aria-label="Visa bilden i helskärm"><img id="camImg" alt="Bild"></button><figcaption id="camCap"></figcaption></figure>
       <div class="camthumbs" id="camThumbs"></div>
-      <div class="camdel" id="camDel" hidden><button type="button" id="camDelOne">Ta bort bilden</button><button type="button" id="camDelAll">Ta bort alla</button></div>
+      <div class="camdel" id="camDel" hidden><button type="button" id="camShow" hidden>Visa på skärmen</button><button type="button" id="camDelOne">Ta bort bilden</button><button type="button" id="camDelAll">Ta bort alla</button></div>
       <p class="help" id="camHelp"></p>
+    </fieldset>
+    <fieldset id="showBox" hidden>
+      <legend>Visa bild på skärmen</legend>
+      <div class="shrow">
+        <label class="chk"><input type="checkbox" id="shFull" checked> Helskärm</label>
+        <label class="chk"><input type="checkbox" id="shSound"> Ljud</label>
+        <label class="chk">Tid <select id="shDur"><option value="5">5 s</option><option value="15" selected>15 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="0">tills den stängs</option></select></label>
+        <label class="cap"><span>Bildtext</span><input type="text" id="shCap" maxlength="200" placeholder="valfri" autocomplete="off"></label>
+      </div>
+      <div class="shrow">
+        <label class="filepick"><input type="file" id="shFile" accept="image/*" aria-label="Välj en bild att visa"></label>
+        <button type="button" id="shSend" class="default" disabled>Visa vald bild</button>
+      </div>
+      <div class="shrow btns"><button type="button" id="shCam" hidden>Ta kamerabild och visa direkt</button><button type="button" id="shClose">Stäng bild på skärmen</button></div>
+      <div class="msg" id="shMsg" role="status"></div>
+      <p class="help">Inställningarna gäller även knappen <b>Visa på skärmen</b> under bilderna ovan. Kräver att någon är inloggad på datorn. En vald bild skalas ner och ligger kvar i databasen tills nästa bild skickas.</p>
     </fieldset>
     <fieldset id="pcAdmin" hidden>
       <legend>Den här datorn</legend>
@@ -1043,7 +1066,7 @@ function renderCam(dataChanged) {
   if (c && c.state === 'done' && c.id !== snapCmdId && c.slot) { snapCmdId = c.id; snapSel[camMode] = c.slot; dataChanged = true; }
   const sel = list.find(x => x.k === snapSel[camMode]) || list[0];
   $('camFig').hidden = !sel;
-  $('camDel').hidden = !sel; $('camDelAll').hidden = list.length < 2; $('camDelAll').textContent = `Ta bort alla ${list.length}`;
+  $('camDel').hidden = !sel; $('camShow').hidden = !pcinfo?.show; $('camShow').disabled = !showReady(); $('camDelAll').hidden = list.length < 2; $('camDelAll').textContent = `Ta bort alla ${list.length}`;
   $('camDelOne').disabled = $('camDelAll').disabled = $('bigDel').disabled = camDeleting;
   if (!sel) { $('camImg').removeAttribute('src'); delete $('camImg').dataset.k; $('camCap').textContent = ''; }   // inget kvar av en borttagen bild
   if (sel && (dataChanged || $('camImg').dataset.k !== camMode + sel.k + sel.at)) {
@@ -1155,6 +1178,96 @@ $('camBtn').addEventListener('click', async () => {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   try { await set(ref(db, `${pcBase()}/pcCommand`), { id, action: SNAP[camMode].action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '' }); }
   catch (err) { setBanner('Kunde inte skicka: ' + esc(err.message), true); renderCam(); }
+});
+
+/* ---------- Visa bild på datorns skärm (agent 2.10) ---------- */
+let showNote = null, showNoteT = 0, showSending = false, showDoneId = null;
+const showWhy = () => !agentOnline() ? 'Datorn är av, så ingen bild kan visas.' : pcinfo.mode === 'system' ? 'Ingen är inloggad, så ingen bild kan visas.' : '';
+// pcCommand rymmer ett kommando: skriv inte över en nedräkning eller en bild som just tas
+function cmdFree() {
+  const c = pcCmd;
+  if (pcCmdActive()) return false;
+  return !(c && ['snapshot', 'screenshot', 'show_image'].includes(c.action) && nowServer() - (c.at || 0) < 20000 && ['pending', 'executing'].includes(c.state));
+}
+const showReady = () => !!pcinfo?.show && !showWhy() && !showSending && cmdFree();
+function showSay(t, cls = '') {
+  clearTimeout(showNoteT); showNote = t ? { t, cls } : null; renderShow();
+  if (t && !showSending) showNoteT = setTimeout(() => { showNote = null; renderShow(); }, 8000);
+}
+function renderShow() {
+  $('showBox').hidden = !pcinfo?.show;
+  if (!pcinfo?.show) return;
+  const ready = showReady(), c = ['show_image', 'close_image'].includes(pcCmd?.action) ? pcCmd : null;
+  $('shSend').disabled = !ready || !$('shFile').files.length;
+  $('shCam').hidden = !pcinfo.cam; $('shCam').disabled = !ready;
+  $('shClose').disabled = !!showWhy() || showSending || pcCmdActive();
+  let m = showWhy(), cls = '';
+  if (!m && c && nowServer() - (c.at || 0) < RESULT_SHOW_MS) {
+    const show = c.action === 'show_image', t = when(c.updatedAt || c.at);
+    if (c.state === 'pending') m = nowServer() - c.at > 15000 ? 'Agenten svarar inte…' : 'Skickat…';
+    else if (c.state === 'executing') m = !show ? 'Stänger bilden…' : c.source === 'cam' ? 'Tar och visar bilden…' : 'Visar bilden…';
+    else if (c.state === 'done') { m = show ? `Bilden visades på skärmen ${t}.${c.durationS === 0 ? ' Den ligger kvar tills någon stänger den.' : ''}` : `Bilden stängdes ${t}.`; cls = 'ok'; }
+    else if (c.state === 'no_user') { m = 'Ingen är inloggad på datorn.'; cls = 'bad'; }
+    else if (c.state === 'failed') { m = 'Gick inte: ' + esc(c.error || 'okänt fel'); cls = 'bad'; }
+    else if (c.state === 'stale') { m = 'Kommandot var för gammalt.'; cls = 'bad'; }
+  }
+  if (showNote) { m = showNote.t; cls = showNote.cls; }
+  msgEl($('shMsg'), cls, m);
+  // En ny kamerabild sparades också bland webbkamerabilderna: visa den där
+  if (c?.source === 'cam' && c.state === 'done' && c.id !== showDoneId) { showDoneId = c.id; snapSel.webcam = null; renderCam(true); }
+}
+async function showSend(base, action, extra = {}) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  await set(ref(db, `${base}/pcCommand`), { id, action, by: 'webb', state: 'pending', at: serverTimestamp(), user: auth.currentUser?.email?.split('@')[0] || '', ...extra });
+}
+function showOpts() {
+  const cap = $('shCap').value.trim().slice(0, 200);
+  return { fullscreen: $('shFull').checked, durationS: Number($('shDur').value), sound: $('shSound').checked, ...(cap ? { caption: cap } : {}) };
+}
+async function showRun(work, busyText) {
+  if (showSending) return;
+  showSending = true; showSay(busyText); renderCam();
+  try { await work(); showSending = false; showSay(''); }
+  catch (e) { showSending = false; showSay('Gick inte: ' + esc(e.message), 'bad'); }
+  renderCam();
+}
+/* Skalas till högst 1920 px. Webbläsaren vrider mobilbilder rätt (EXIF) när de ritas på en canvas. */
+async function showScale(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const i = new Image(); i.src = url;
+    try { await i.decode(); } catch (e) { throw new Error('webbläsaren kan inte läsa bilden. Prova en JPEG eller PNG.'); }
+    const k = Math.min(1, 1920 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8).split(',')[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+$('shFile').addEventListener('change', () => { showSay(''); });
+$('shSend').addEventListener('click', () => {
+  const f = $('shFile').files[0], pid = curPc, base = pcBase(), o = showOpts();
+  if (!f || !showReady()) return;
+  showRun(async () => {
+    const img = await showScale(f);
+    await set(ref(db, `${ROOT}/pcShow/${pid}`), { img, at: serverTimestamp(), by: 'webb' });
+    if (curPc === pid && !cmdFree()) throw new Error('ett annat kommando hann före. Försök igen.');
+    await showSend(base, 'show_image', { path: `/pcShow/${pid}`, ...o });
+  }, 'Laddar upp bilden…');
+});
+$('shCam').addEventListener('click', () => { if (showReady()) showRun(() => showSend(pcBase(), 'show_image', { source: 'cam', save: true, ...showOpts() }), 'Skickar…'); });
+$('shClose').addEventListener('click', () => { if (!$('shClose').disabled) showRun(() => showSend(pcBase(), 'close_image'), 'Skickar…'); });
+$('camShow').addEventListener('click', () => {
+  const x = camShown();
+  if (x && showReady()) showRun(() => showSend(pcBase(), 'show_image', { path: `/${SNAP[camMode].node}/${curPc}/${x.k}`, ...showOpts() }), 'Skickar…');
+});
+try {
+  const o = JSON.parse(localStorage.getItem('showOpts') || '{}');
+  if (typeof o.full === 'boolean') $('shFull').checked = o.full;
+  if (typeof o.sound === 'boolean') $('shSound').checked = o.sound;
+  if (['5', '15', '30', '60', '0'].includes(o.dur)) $('shDur').value = o.dur;
+} catch (e) {}
+for (const k of ['shFull', 'shSound', 'shDur']) $(k).addEventListener('change', () => {
+  try { localStorage.setItem('showOpts', JSON.stringify({ full: $('shFull').checked, sound: $('shSound').checked, dur: $('shDur').value })); } catch (e) {}
 });
 
 /* ---------- Agenterna: uppdatering och avinstallation från webben ---------- */
@@ -1366,11 +1479,11 @@ $('pcRemove').addEventListener('click', async () => {
   if (isMain()) return;
   const id = curPc, name = pcLabel(id);
   if (infoFresh(pcinfo) && !confirm(`Agenten på ${name} är igång och lägger till datorn igen inom en halv minut. Kör avinstallera.bat på datorn först (i C:\\ProgramData\\OllesDator).\n\nTa bort ändå?`)) return;
-  if (!confirm(`Ta bort ${name} från sidan? Statistiken för datorn raderas också (händelserna i loggen finns kvar).`)) return;
+  if (!confirm(`Ta bort ${name} från sidan? Statistiken och bilderna för datorn raderas också (händelserna i loggen finns kvar).`)) return;
   try {
     selectPc('main');
     await remove(ref(db, `${ROOT}/pcs/${id}`));
-    await remove(ref(db, `${ROOT}/pcStats/${id}`));
+    for (const n of ['pcStats', 'pcBattery', 'pcSnaps', 'pcShots', 'pcShow']) await remove(ref(db, `${ROOT}/${n}/${id}`));
   } catch (err) { setBanner('Kunde inte ta bort: ' + esc(err.message), true); }
 });
 
@@ -1502,7 +1615,7 @@ function meter(pct, warn) { pct = Math.max(0, Math.min(100, pct || 0)); return `
 
 function renderPcInfo() {
   const i = pcinfo, on = agentOnline();
-  batSubscribe(); renderBattery(); snapSubscribe(); renderCam();
+  batSubscribe(); renderBattery(); snapSubscribe(); renderCam(); renderShow();
   $('infoPc').textContent = Object.keys(pcs).length ? '· ' + pcLabel(curPc) : '';
   $('infoHelp').hidden = on;
   $('infoHelp').textContent = isMain() ? 'Agenten på datorn skickar ingen info. Den är avstängd eller inte installerad (se guiden, steg 7).' : 'Agenten på datorn skickar ingen info just nu. Datorn är av, sover eller saknar nätverk.';
@@ -1581,7 +1694,7 @@ function renderPcButtons() {
 }
 
 function renderPcCmd() {
-  renderCam();
+  renderCam(); renderShow();
   const c = pcCmd, box = $('cmdBox'), prog = $('cmdProg'), msg = $('cmdMsg'), cancel = $('btnCmdCancel');
   const finished = !['pending', 'countdown'].includes(c?.state);
   if (!c || !ACT[c.action] || !c.at || nowServer() - c.at > RESULT_SHOW_MS
@@ -2071,6 +2184,11 @@ function logText(l) {
       if (l.action === 'uninstall') return 'Agenten avinstallerades';
       if (l.action === 'snapshot') return l.result === 'done' ? `Bild med webbkameran ${byText(l.by)}` : `Bilden med webbkameran gick inte${l.error ? ' – ' + esc(l.error) : ''}`;
       if (l.action === 'screenshot') return l.result === 'done' ? `Skärmbild togs ${byText(l.by)}` : `Skärmbilden gick inte${l.error ? ' – ' + esc(l.error) : ''}`;
+      if (l.action === 'show_image' || l.action === 'close_image') {
+        const show = l.action === 'show_image';
+        if (l.result === 'failed' || l.result === 'no_user') return `${show ? 'Bilden kunde inte visas på skärmen' : 'Bilden på skärmen kunde inte stängas'}${l.error ? ' – ' + esc(l.error) : l.result === 'no_user' ? ' – ingen var inloggad' : ''}`;
+        return `${show ? 'En bild visades på skärmen' : 'Bilden på skärmen stängdes'} ${byText(l.by)}`;
+      }
       const a = ACT[l.action] || { noun: esc(l.action) }, who = byText(l.by);
       if (l.result === 'executing' || l.result === 'done') {
         const did = { shutdown: 'Datorn stängdes av', restart: 'Datorn startades om', sleep: 'Datorn försattes i vila', lock: 'Datorn låstes', screen_off: 'Skärmen släcktes' }[l.action];
