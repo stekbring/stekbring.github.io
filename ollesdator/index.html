@@ -590,7 +590,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
   <section class="panel" aria-labelledby="hOta">
     <h2 class="panel-title" id="hOta">Uppdatera ESP32:an <small id="otaRunning"></small></h2>
     <p class="help" style="margin-top:0">Välj <code>.pio\build\esp32dev\firmware.bin</code> i WoL-mappen. ESP32:an hämtar filen via internet inom en halv minut, installerar och startar om. Är den offline ligger uppdateringen i kö tills den ansluter igen, även om den här sidan är stängd. Fungerar den nya versionen inte går den tillbaka till den förra.</p>
-    <label class="filepick"><input type="file" id="otaFile" accept=".bin,application/octet-stream"></label>
+    <label class="filepick"><input type="file" id="otaFile"></label>
     <div class="msg" id="otaFileInfo"></div>
     <div class="btnrow"><button id="btnOtaSend" class="default" disabled>Skicka till ESP32:an</button><button id="btnOtaCancel">Avbryt beställd</button></div>
     <div class="msg" id="otaMsg"></div>
@@ -602,7 +602,7 @@ footer{color:var(--muted);font-size:14px;text-align:center;padding:6px 10px calc
     <h2 class="panel-title" id="hAgents">Agenterna på datorerna <small id="agSrv"></small></h2>
     <ul class="items" id="agList"><li class="empty">–</li></ul>
     <div class="agup">
-      <label class="filepick"><input type="file" id="agFile" accept=".pyw,.py,text/x-python"></label>
+      <label class="filepick"><input type="file" id="agFile"></label>
       <button id="agUpload" class="default" disabled>Ladda upp</button>
       <button id="agAll" disabled>Uppdatera alla</button>
     </div>
