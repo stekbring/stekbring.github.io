@@ -29,6 +29,10 @@ export function swapLayer() {
 }
 
 const canvas = L.canvas({ padding: 0.4 });
+map.createPane('land').style.zIndex = 250;
+map.getPane('land').style.pointerEvents = 'none';
+const landCanvas = L.canvas({ padding: 0.4, pane: 'land' });
+const landLayer = L.layerGroup().addTo(map);
 const others = L.layerGroup().addTo(map);
 const shapes = L.layerGroup().addTo(map);
 const handles = L.layerGroup().addTo(map);
@@ -62,6 +66,13 @@ export function drawList(missions, open) {
     const tip = document.createElement('span'); tip.textContent = m.name;
     shape.bindTooltip(tip, { sticky: true, className: 'tip' }).on('click', () => open(id)).addTo(others);
   }
+}
+
+/** Höjdkurvor eller träd, under rutten. */
+export function drawLand(lines, trees) {
+  landLayer.clearLayers();
+  if (lines) L.polyline(lines, { renderer: landCanvas, pane: 'land', color: '#cfe3ea', weight: 1, opacity: 0.6, interactive: false, smoothFactor: 0 }).addTo(landLayer);
+  if (trees) L.imageOverlay(trees.url, trees.bounds, { pane: 'land', interactive: false }).addTo(landLayer);
 }
 
 /** Ytan eller rutten. plan har flyglinjen och fotoplatserna. */
