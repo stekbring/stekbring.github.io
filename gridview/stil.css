@@ -26,7 +26,8 @@ svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColo
 /* Kartan */
 #map { position: fixed; inset: 0; background: #0d171b; font: inherit; }
 .leaflet-tile-pane { filter: brightness(.8) saturate(.85); }
-.piece { overflow: hidden; }
+/* En punkt överlapp döljer skarvarna när kartan är zoomad mellan två nivåer. */
+.leaflet-container .piece { overflow: hidden; width: 257px !important; height: 257px !important; }
 .piece img { position: absolute; max-width: none; }
 .roads { filter: invert(.9) hue-rotate(180deg) saturate(.6) brightness(1.1); }
 .leaflet-container .leaflet-control-attribution { background: none; color: rgb(255 255 255 / .75); font: .8125rem/1.3 Galleriet, Georgia, serif; text-shadow: 0 1px 3px #000; padding: 4px 12px; }

@@ -33,7 +33,7 @@ export const Tiles = L.GridLayer.extend({
         try {
           const img = await picture(L.Util.template(this.url, { x, y, z: at.z - up }));
           if (placeholder(img)) continue;
-          Object.assign(img.style, { width: `${size * f}px`, height: `${size * f}px`, left: `${-(at.x - x * f) * size}px`, top: `${-(at.y - y * f) * size}px` });
+          Object.assign(img.style, { width: `${size * f + 1}px`, height: `${size * f + 1}px`, left: `${-(at.x - x * f) * size}px`, top: `${-(at.y - y * f) * size}px` });
           box.append(img); break;
         } catch { /* Prova nivån under. */ }
       }

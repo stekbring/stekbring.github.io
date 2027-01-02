@@ -450,7 +450,7 @@ document.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); (e.shiftKey ? redo : undo)(); }
   else if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected !== null) { e.preventDefault(); edit.removePoint(state.selected); }
-  else if (e.key === 'Escape' || (e.key === 'Enter' && e.target === document.body)) { if (state.home) does['home-stop'](); else if (state.drawing && ready(m)) edit.finish(); else if (state.selected !== null) edit.select(state.selected); }
+  else if (e.key === 'Escape' || (e.key === 'Enter' && !e.target.closest?.('button, summary, a, .pin'))) { if (state.home) does['home-stop'](); else if (state.drawing && ready(m)) edit.finish(); else if (state.selected !== null) edit.select(state.selected); }
 });
 
 // ---------- Panelen på telefon ----------
