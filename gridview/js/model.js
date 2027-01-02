@@ -4,7 +4,9 @@
 //   {v: 1, name, area: [[lat, lon], ...], settings: {mode: "orto" | "3d", altitude, front, side, ...}}
 // Version 2 är en rutt med egna punkter. Ett hus är en rutt som också har kvar varven den räknades ur:
 //   {v: 2, type: "route", name, waypoints: [{lat, lon, alt, heading, pitch, photo, hover}], settings, orbit?}
-// Höjder är meter över startplatsen. heading är null när nosen ska peka längs rutten.
+// Version 3 är en yta som följer marken: som version 1, med settings.follow "ground" eller "trees" och höjderna sparade
+// i terrain (se terrain.js), så att den går att flyga utan nät. altitude är då meter över marken eller trädtopparna.
+// Annars är höjder meter över startplatsen. heading är null när nosen ska peka längs rutten.
 // home är valfri: platsen där man tänker starta. Appen använder den riktiga startplatsen.
 import { clamp, plane, bearing } from './geo.js';
 
@@ -32,8 +34,19 @@ function settings(given, base) {
   }
   if ('mode' in base) out.mode = s.mode === '3d' ? '3d' : 'orto';
   if ('angle' in base) out.angle = num(s.angle) === null ? null : ((s.angle % 180) + 180) % 180;
+  if (!('mode' in base) || !['ground', 'trees'].includes(s.follow)) delete out.follow;
   out.finish = s.finish === 'hover' ? 'hover' : 'home';
   return out;
+}
+
+/** Höjderna i ett uppdrag, eller null om de inte håller ihop. */
+function terrain(t) {
+  if (!t || typeof t !== 'object') return null;
+  const { lat0, lon0, dLat, dLon, rows, cols, ground, canopy } = t;
+  if (![lat0, lon0, dLat, dLon].every((v) => num(v) !== null) || !(dLat > 0 && dLon > 0) || !Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2 || rows * cols > 20000) return null;
+  const whole = (a) => Array.isArray(a) && a.length === rows * cols && a.every(Number.isInteger);
+  if (!whole(ground) || (canopy && !whole(canopy))) return null;
+  return { lat0, lon0, dLat, dLon, rows, cols, ground, canopy: canopy || null, source: String(t.source ?? '').slice(0, 200) };
 }
 
 export function point(p) {
@@ -65,7 +78,9 @@ export function clean(m) {
     return out;
   }
   if (!Array.isArray(m.area)) return null;
-  return { v: 1, ...base, area: m.area.slice(0, 500).map(spot).filter(Boolean), settings: settings(m.settings, DEFAULTS) };
+  const out = { v: 1, ...base, area: m.area.slice(0, 500).map(spot).filter(Boolean), settings: settings(m.settings, DEFAULTS) };
+  if (out.settings.follow) { out.v = 3; const land = terrain(m.terrain); if (land) out.terrain = land; }
+  return out;
 }
 
 const ORBIT_START = { radius: 20, low: 10, high: 25, rings: 3, shots: 24, aim: 3 };

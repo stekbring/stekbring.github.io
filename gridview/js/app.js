@@ -4,6 +4,7 @@ import * as cloud from './cloud.js';
 import * as files from './files.js';
 import * as view from './map.js';
 import { heights } from './terrain.js';
+import * as lands from './land.js';
 import { plan, farthest } from './plan.js';
 import { KINDS, LIMITS, LEGAL, CEILING, MAX_POINTS, kind, clean, ready, points, orbit, point } from './model.js';
 import { clamp, length, size, bearing } from './geo.js';
@@ -12,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const use = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const small = matchMedia('(max-width: 820px)');
-const GUEST = 'gridview:utan-konto';
+const GUEST = 'gridview:utan-konto'; const SHOWN = 'gridview:höjdlager';
 const memory = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* Sparas inte. */ } } };
 
 let screen = 'list';          // list, new, edit
@@ -22,7 +23,9 @@ let now = null;               // uträkningen av det
 let fault = '';               // varför det inte går att räkna ut
 let past = []; let future = [];
 let state = { drawing: false, selected: null, home: false, more: false, about: false };
-let ground = null;            // markhöjden längs rutten
+let land = null;              // höjderna runt uppdraget, från terrain.js
+let landText = '';            // varför de saknas, eller att de hämtas
+let ground = null;            // rutten, marken och träden i genomskärning
 
 // ---------- Små hjälpare ----------
 
@@ -47,7 +50,9 @@ function ask(title, text, yes, action) {
 
 // ---------- Ändringar, ångra och spara ----------
 
-const snapshot = () => JSON.stringify(m);
+// Höjderna är stora och går att hämta igen, så de är inte med i ångra-listan.
+const bare = (d) => JSON.stringify({ ...d, terrain: undefined });
+const snapshot = () => bare(m);
 /** Ropas när en ändring är klar: sparar, och gör den möjlig att ångra. */
 function commit(redraw = true) {
   const text = snapshot();
@@ -61,7 +66,7 @@ function store_() {
 function step(from, to) {
   if (from === past ? past.length < 2 : !future.length) return;
   to.push(from.pop());
-  m = JSON.parse(past.at(-1));
+  m = JSON.parse(past.at(-1)); useLand();
   state.selected = null;
   if (!points(m).length) state.drawing = true;
   store_(); refresh(); renderPanel();
@@ -82,7 +87,7 @@ function openList(push = true) {
 function open(newId, data, { fit = true, push = true } = {}) {
   screen = 'edit'; id = newId; m = structuredClone(data);
   if (m.home === undefined) delete m.home;
-  past = [snapshot()]; future = []; ground = null; now = null;
+  past = [snapshot()]; future = []; ground = null; now = null; land = m.terrain?.canopy ? m.terrain : null; landText = '';
   state = { drawing: !points(m).length, selected: null, home: false, more: false, about: false };
   if (push) history.pushState(null, '', `#/${id}`);
   render();
@@ -140,7 +145,7 @@ function renderPanel(fresh = false) {
   if (small.matches && screen === 'edit') panel.querySelector('.name').after($('facts')); 
   panel.scrollTop = fresh ? 0 : scroll;
   if (!fresh && active) $(active)?.focus();
-  if (screen === 'edit') details();
+  if (screen === 'edit') { details(); landNote(); }
   paintSliders(); renderHint();
   document.body.classList.toggle('drawing', screen === 'edit' && (state.drawing || state.home));
   measure();
@@ -162,6 +167,11 @@ const chooser = () => `<div class="top"><button class="back" data-do="list">${us
   <div class="kinds">${Object.entries(KINDS).map(([k, v]) => `<button data-create="${k}"><b>${v.name}</b><span class="muted">${v.text}</span></button>`).join('')}
   <button data-do="file"><b>Öppna fil</b><span class="muted">KMZ, KML, GeoJSON eller Litchis CSV</span></button></div>`;
 
+const HEIGHT = {
+  '': ['Flyghöjd', 'Räknas från startplatsen, även om marken lutar.'],
+  ground: ['Höjd över marken', 'Drönaren går aldrig lägre än så. I branta backar kan det bli lite mer. Träd och hus är inte inräknade.'],
+  trees: ['Höjd över träden', 'Räknas från trädtopparna, och från marken där det är öppet. Laserdata kan vara flera år gammal och missar ofta den högsta toppen, så ha god marginal. Hus och ledningar kan saknas.'],
+};
 const slider = (key, label, value, lo, hi, unit, by = 1) => `<div class="slide"><label for="f-${key}">${label}</label>
   <span class="value"><input type="number" inputmode="decimal" data-key="${key}" id="n-${key}" aria-label="${label}" min="${lo}" max="${hi}" step="${by}" value="${+(+value).toFixed(1)}"> ${unit}</span>
   <input type="range" id="f-${key}" data-key="${key}" min="${lo}" max="${hi}" step="${by}" value="${value}"></div>`;
@@ -175,7 +185,8 @@ function editor() {
   if (what === 'orto' || what === '3d') {
     parts.push(pick('mode', [['orto', 'Ortofoto'], ['3d', '3D']], s.mode)
       + `<p class="note">${what === '3d' ? 'Ett rutnät rakt ner och två korsande med lutad kamera.' : 'Ett rutnät med kameran rakt ner, för en karta.'}</p>`
-      + range('altitude', 'Flyghöjd', 'm') + '<p class="note">Räknas från startplatsen. Drönaren följer inte marken och väjer inte för hinder.</p>');
+      + range('altitude', HEIGHT[s.follow ?? ''][0], 'm') + pick('follow', [['', 'Samma höjd'], ['ground', 'Följ marken'], ['trees', 'Följ träden']], s.follow ?? '')
+      + `<p class="note">${HEIGHT[s.follow ?? ''][1]} Drönaren väjer inte för hinder.</p>`);
     if (state.selected !== null) parts.push(`<div class="step"><h2>Hörn ${state.selected + 1} av ${m.area.length}</h2><button class="word" data-do="point-remove">Ta bort</button></div>`);
   }
   if (what === 'house') {
@@ -205,6 +216,7 @@ function editor() {
     <input class="name" id="name" value="${esc(m.name)}" maxlength="80" aria-label="Uppdragets namn" autocomplete="off" spellcheck="false">
     ${parts.map((p) => `<section class="group">${p}</section>`).join('')}
     <details class="group" id="about" ${state.about ? 'open' : ''}><summary>Om flygningen${use('i-next')}</summary><dl id="details"></dl></details>
+    <section class="group"><div class="small">Visa på kartan</div>${pick('shown', [['', 'Inget'], ['soil', 'Höjdkurvor'], ['trees', 'Trädhöjd']], shown)}<p class="note" id="landnote"></p></section>
     <details class="group" id="more" ${state.more ? 'open' : ''}><summary>Fler val${use('i-next')}</summary>${more}</details>
     <section class="group words"><button class="word" data-do="home">${m.home ? 'Ta bort startplatsen' : 'Sätt ut startplatsen'}</button>${what === 'house' && m.orbit.center ? '<button class="word" data-do="free">Gör om till egen rutt</button>' : ''}<button class="word" data-do="save">Spara som fil</button><button class="word" data-do="copy">Kopiera</button><button class="word" data-do="remove">Ta bort</button></section>
     <div class="foot"><p>${ready(m) ? sync() : '<span class="sync off">Sparas när du har ritat klart</span>'}</p></div>`;
@@ -228,12 +240,13 @@ function paintSliders() { for (const r of document.querySelectorAll('input[type=
 // ---------- Rutten, siffrorna och höjden ----------
 
 function refresh(whole = true) {
-  if (screen !== 'edit') { now = null; $('facts').hidden = true; view.drawList(store.list().filter((r) => ready(r.data)), (x) => open(x, store.get(x).data)); return; }
+  if (screen !== 'edit') { now = null; $('facts').hidden = true; showLand(); view.drawList(store.list().filter((r) => ready(r.data)), (x) => open(x, store.get(x).data)); return; }
+  if (m.settings.follow && m.terrain && !lands.covers(m.terrain, reach())) useLand();
   now = ready(m) ? plan(m) : null;
   fault = now?.error ?? ''; if (fault) now = null;
   view.drawShape(m, now, state.drawing);
   if (whole) view.drawHandles(m, state, edit);
-  facts(); measureGround();
+  facts(); showLand(); measureGround();
 }
 let frame = 0;
 /** Medan man drar räknas rutten om högst en gång per bild. */
@@ -243,8 +256,14 @@ function warnings() {
   const out = [];
   if (fault) out.push(fault);
   if (!now) return out;
+  if (m.settings.follow) {
+    if (now.waiting) out.push(landText === WAIT ? 'Hämtar markens höjd. Uppdraget går att flyga när den är klar.' : `${landText} Uppdraget går inte att flyga så här.`);
+    if (now.above > CEILING) out.push(`${Math.round(now.above)} m över marken. Appen flyger högst ${CEILING} m.`);
+    if (now.top > CEILING) out.push(`${Math.round(now.top)} m över startplatsen. Appen flyger högst ${CEILING} m. Starta högre upp eller flyg lägre.`);
+  }
+  if (ground?.trees != null && ground.trees < 10) out.push(ground.trees < 0 ? 'Rutten går genom träd. Flyg högre.' : `Bara ${Math.round(ground.trees)} m till trädtopparna.${m.settings.follow ? ' Appen startar inte under 10 m.' : ''}`);
   if (ground) {
-    if (ground.least < (m.area ? 10 : 5)) out.push(ground.least < 0 ? 'Rutten går in i marken. Flyg högre.' : `Bara ${Math.round(ground.least)} m till marken som lägst. Träd och hus är inte inräknade.`);
+    if (ground.least < (m.area ? 10 : 5)) out.push(ground.least < 0 ? 'Rutten går in i marken. Flyg högre.' : `Bara ${Math.round(ground.least)} m till marken som lägst.`);
     if (ground.most > LEGAL) out.push(`Som mest ${Math.round(ground.most)} m över marken. Över ${LEGAL} m krävs tillstånd.`);
   } else if (now.top > LEGAL) out.push(`Över ${LEGAL} m krävs tillstånd.`);
   if (m.home) {
@@ -259,6 +278,9 @@ function details() {
   if (!now) { box.innerHTML = '<div><dt>Visas när rutten är klar</dt></div>'; return; }
   const from = m.home ?? now.path[0];
   const rows = [['Flygtid', minutes(now.time)], ['Flygsträcka', metres(now.length)], ['Längst bort från start', metres(farthest(now.path, from))], ['Högsta höjd', `${Math.round(now.top)} m`], ['Fart', `${comma(now.speed)} m/s`], ['Antal bilder', now.count]];
+  if (ground) rows.push(['Höjd över marken', `${Math.round(ground.least)}–${Math.round(ground.most)} m`]);
+  if (ground?.trees != null) rows.push(['Närmast ett träd', `${Math.round(ground.trees)} m`]);
+  if (now.follow) rows.push(['Hemflygning på', `${Math.round(now.follow.returnHeight)} m över start`]);
   if (m.area) rows.push(['Antal stråk', now.turns.length / 2], ['Mellan bilderna', `${comma(now.spacing)} m`], ['En bild täcker', `${now.frame.map(Math.round).join(' × ')} m`], ['Ytan', surface(size(m.area)).join(' ')]);
   if (now.gsd) rows.push(['Upplösning', `${comma(now.gsd, 2)} cm/pixel`]);
   rows.push(['Batterier', now.batteries]);
@@ -284,24 +306,88 @@ function facts() {
     ${notes.length ? `<ul class="warnings">${notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${now && ground ? profile() : ''}`;
 }
 
-let groundTimer; let groundRound = 0;
-function measureGround() {
-  clearTimeout(groundTimer);
-  const mine = ++groundRound;
-  if (!now) { ground = null; return; }
-  const path = now.path;
-  groundTimer = setTimeout(async () => {
-    const along = sample(path, 140);
-    try {
-      const h = await heights([m?.home ?? path[0], ...along]);
-      if (mine !== groundRound || !m) return;
-      const base = h.shift();
-      const gaps = along.map((p, i) => p[2] - (h[i] - base));
-      ground = { along, land: h.map((v) => v - base), least: Math.min(...gaps), most: Math.max(...gaps) };
-    } catch { if (mine === groundRound) ground = null; }
-    if (mine === groundRound && m) { facts(); measure(); }
-  }, ground ? 120 : 0);
+const WAIT = 'Hämtar höjder…'; const FROM = 'Räknat från ruttens början';
+let landTimer; let landRound = 0;
+/** Sätter in höjderna i uppdraget om det ska följa marken och de räcker till. */
+function useLand() {
+  if (!m.area) return;
+  delete m.terrain;
+  if (!m.settings.follow) { m.v = 1; return; }
+  m.v = 3;
+  if (land && lands.covers(land, reach()) && (m.settings.follow === 'ground' || land.canopy)) { const { missing, ...keep } = land; m.terrain = keep; }
 }
+const reach = () => [...points(m), ...(m.home ? [m.home] : [])];
+/** Hämtar höjderna runt uppdraget när de saknas eller inte räcker, och ritar sedan om. */
+function measureGround() {
+  clearTimeout(landTimer);
+  if (!now && !(m.settings.follow && ready(m))) { ground = null; return; }
+  if (land && lands.covers(land, reach())) { cross(); return; }
+  const mine = ++landRound; const owner = id;
+  if (landText !== WAIT) { landText = WAIT; landNote(); }
+  landTimer = setTimeout(async () => {
+    let got = null; let why = '';
+    try { got = await lands.fetchAround(reach()); why = got.missing ? `Trädhöjd saknas: ${got.missing}` : ''; } catch (e) { why = e.message; }
+    if (mine !== landRound || owner !== id || !m) return;
+    land = got; landText = why;
+    if (got && m.settings.follow) { const old = JSON.stringify(m.terrain); useLand(); if (JSON.stringify(m.terrain) !== old) store_(); }
+    if (got) { refresh(false); landNote(); } else { landNote(); await crossWithout(mine); }
+  }, 350);
+}
+/** Genomskärningen ur rutnätet: [meter, flyghöjd, mark, trädtopp], allt över startplatsen. */
+function cross() {
+  if (!now) { ground = null; return; }
+  if (now.follow) {
+    const f = now.follow;
+    ground = { rows: f.profile, least: f.least, most: f.most, trees: land.canopy?.some((v) => v > 0) ? f.trees : null };
+  } else {
+    const along = sample(now.path, 400); const from = lands.at(land, m.home ?? now.path[0])?.soil ?? 0;
+    const rows = []; let [least, most, trees] = [Infinity, -Infinity, land.canopy ? Infinity : null];
+    for (const p of along) {
+      const h = lands.at(land, p); if (!h) continue;
+      const gap = p[2] - (h.soil - from);
+      least = Math.min(least, gap); most = Math.max(most, gap); if (h.tree > 0) trees = Math.min(trees, gap - h.tree);
+      rows.push([p[3], p[2], h.soil - from, h.soil - from + (h.tree ?? 0)]);
+    }
+    ground = rows.length > 1 ? { rows, least, most, trees: Number.isFinite(trees) ? trees : null } : null;
+  }
+  facts(); measure(); showLand();
+}
+/** Är ytan för stor för rutnätet hämtas bara marken under rutten. */
+async function crossWithout(mine) {
+  ground = null;
+  if (now) {
+    try {
+      const along = sample(now.path, 140); const h = await heights([m.home ?? now.path[0], ...along], 14);
+      if (mine !== landRound || !m) return;
+      const from = h.shift(); const gaps = along.map((p, i) => p[2] - (h[i] - from));
+      ground = { rows: along.map((p, i) => [p[3], p[2], h[i] - from, h[i] - from]), least: Math.min(...gaps), most: Math.max(...gaps), trees: null };
+    } catch { /* Utan höjder: rutten visas ändå. */ }
+  }
+  facts(); measure(); showLand();
+}
+
+let shown = memory.get(SHOWN) || '';
+let drawn = null;
+/** Höjdkurvor eller träd på kartan. Ritas bara om när något har ändrats. */
+function showLand() {
+  const key = screen === 'edit' && land && shown ? shown : '';
+  if (drawn?.key === key && drawn.land === land) return;
+  drawn = { key, land };
+  const lines = key === 'soil' ? lands.contours(land) : null;
+  view.drawLand(lines?.lines, key === 'trees' && land.canopy ? lands.treeImage(land) : null);
+  drawn.step = lines?.step;
+  landNote();
+}
+function landNote() {
+  const box = $('landnote'); if (!box) return;
+  box.innerHTML = landText ? esc(landText) : !land ? '' : shown === 'soil' ? `${comma(drawn?.step ?? 1).replace(',0', '')} m mellan kurvorna. Lantmäteriets laserdata.`
+    : shown === 'trees' ? `<span class="ramp"><span>0 m</span><i></i><span>${lands.TALL} m</span></span>Skogsstyrelsen, ur laserdata.` : '';
+}
+view.map.on('mousemove', (e) => {
+  const spot = $('under'); if (!spot || !land) return;
+  const h = lands.at(land, [e.latlng.lat, e.latlng.lng]);
+  spot.textContent = !h ? (m?.home ? '' : FROM) : `Här: marken ${Math.round(h.soil)} m över havet${h.tree >= 1 ? `, träd ${Math.round(h.tree)} m` : ''}`;
+});
 /** Jämnt fördelade punkter längs rutten: [lat, lon, höjd, meter från början]. */
 function sample(path, n) {
   const total = length(path); const out = []; let gone = 0; let next = 0; const gap = total / (n - 1) || 1;
@@ -313,13 +399,16 @@ function sample(path, n) {
   return out.length ? out : [[...path[0], 0]];
 }
 function profile() {
-  const { along, land } = ground; const W = 1000; const H = 76;
-  const lo = Math.min(0, ...land); const hi = (Math.max(...along.map((p) => p[2]), ...land) - lo) * 1.15 + lo + 1;
-  const x = (i) => (i / Math.max(1, along.length - 1) * W).toFixed(1); const y = (v) => (H - (v - lo) / (hi - lo) * H).toFixed(1);
-  const fly = along.map((p, i) => `${x(i)},${y(p[2])}`).join(' '); const soil = land.map((v, i) => `${x(i)},${y(v)}`).join(' ');
-  return `<div class="profile"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Flyghöjd och mark längs rutten">
-    <polygon points="0,${H} ${soil} ${W},${H}" fill="rgb(255 255 255 / .22)" stroke="none"/><polyline points="${fly}" vector-effect="non-scaling-stroke"/></svg>
-    <p class="muted"><span>Över marken ${Math.round(ground.least)}–${Math.round(ground.most)} m</span><span>Marken skiljer ${Math.round(Math.max(...land) - Math.min(...land))} m</span>${m.home ? '' : '<span>Räknat från ruttens början</span>'}</p></div>`;
+  const { rows } = ground; const W = 1000; const H = 76;
+  let [lo, hi] = [0, 0]; for (const p of rows) { lo = Math.min(lo, p[2]); hi = Math.max(hi, p[1], p[3]); }
+  hi = (hi - lo) * 1.15 + lo + 1;
+  const far = rows.at(-1)[0] || 1; const thin = rows.filter((_, i) => i % Math.ceil(rows.length / 700) === 0);
+  const line = (k) => thin.map((p) => `${(p[0] / far * W).toFixed(1)},${(H - (p[k] - lo) / (hi - lo) * H).toFixed(1)}`).join(' ');
+  const fill = (k, color) => `<polygon points="0,${H} ${line(k)} ${W},${H}" fill="${color}" stroke="none"/>`;
+  const soils = rows.map((p) => p[2]);
+  return `<div class="profile"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Flyghöjd, mark och träd längs rutten">
+    ${ground.trees === null ? '' : fill(3, 'rgb(120 170 90 / .55)')}${fill(2, ground.trees === null ? 'rgb(255 255 255 / .22)' : 'rgb(70 76 72)')}<polyline points="${line(1)}" vector-effect="non-scaling-stroke"/></svg>
+    <p class="muted"><span>Över marken ${Math.round(ground.least)}–${Math.round(ground.most)} m</span>${ground.trees === null ? '' : `<span>Närmast träd ${Math.round(ground.trees)} m</span>`}<span>Marken skiljer ${Math.round(Math.max(...soils) - Math.min(...soils))} m</span><span id="under">${m.home ? '' : FROM}</span></p></div>`;
 }
 
 // ---------- Det man gör på kartan ----------
@@ -361,6 +450,8 @@ view.map.doubleClickZoom.disable();
 
 /** Ändrar ett värde i uppdraget. Namnen börjar med p. för vald punkt och o. för varven runt ett hus. */
 function change(key, value) {
+  if (key === 'shown') { shown = value; memory.set(SHOWN, value); return; }
+  if (key === 'follow') { if (value) m.settings.follow = value; else delete m.settings.follow; m.v = value ? 3 : 1; useLand(); return; }
   if (key.startsWith('o.')) { m.orbit[key.slice(2)] = value; if (m.orbit.center) m.waypoints = orbit(m.orbit); } 
   else if (key.startsWith('p.')) m.waypoints[state.selected][key.slice(2)] = value;
   else m.settings[key] = value;
@@ -388,7 +479,7 @@ const does = {
   save: () => {
     if (!now) { toast('Rita klart uppdraget först.'); return; }
     const box = $('ask');
-    box.innerHTML = `<h2>Spara som fil</h2><div class="kinds"><button data-do="save-kmz"><b>KMZ</b><span class="muted">För Gridview Pilot, Gridview Hub och Google Earth</span></button><button data-do="save-csv"><b>CSV</b><span class="muted">För Litchi, med alla punkter i rutten</span></button></div><form method="dialog" class="words"><button class="word">Avbryt</button></form>`;
+    box.innerHTML = `<h2>Spara som fil</h2><div class="kinds"><button data-do="save-kmz"><b>KMZ</b><span class="muted">För Gridview Pilot, Gridview Hub och Google Earth</span></button>${m.settings.follow ? '' : '<button data-do="save-csv"><b>CSV</b><span class="muted">För Litchi, med alla punkter i rutten</span></button>'}</div><form method="dialog" class="words"><button class="word">Avbryt</button></form>`;
     box.onclose = null; box.showModal();
   },
   'save-kmz': () => { files.save(files.toKmz(m), `${m.name}.kmz`); $('ask').close(); },
@@ -545,9 +636,9 @@ store.listen((what) => {
   if (what !== null && what !== id) return;
   const r = store.get(id);
   if (!r) { if (past.length > 1 || what === id) { const gone = what === id; if (gone) { openList(); toast('Uppdraget togs bort på en annan enhet.'); } } return; }
-  if (JSON.stringify(r.data) === snapshot()) return;
+  if (bare(r.data) === snapshot()) return;
   // Ändrat i appen eller i en annan flik: visa det nya, och låt det gå att ångra.
-  m = structuredClone(r.data); state.selected = null; state.drawing = false; past.push(snapshot()); future = [];
+  m = structuredClone(r.data); useLand(); state.selected = null; state.drawing = false; past.push(snapshot()); future = [];
   refresh(); renderPanel();
 });
 addEventListener('popstate', route);

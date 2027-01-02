@@ -133,6 +133,9 @@ details[open] > summary svg { rotate: -90deg; }
 #details dt { color: var(--muted); }
 #details dd { margin: 0; }
 
+.ramp { display: flex; align-items: center; gap: 10px; }
+.ramp i { flex: 1; max-width: 180px; height: 8px; background: linear-gradient(90deg, rgb(20 110 120 / .35), rgb(137 158 86 / .6), rgb(255 207 51 / .86)); }
+
 /* Siffrorna längst ner */
 #facts { position: fixed; z-index: 900; left: 0; right: 0; bottom: 0; padding: 70px 30px 26px calc(var(--side) + 50px); pointer-events: none;
   background: linear-gradient(transparent, rgb(var(--shade) / .6) 38%, rgb(var(--shade) / .9)); text-shadow: 0 1px 6px rgb(0 0 0 / .55); }

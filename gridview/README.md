@@ -9,5 +9,6 @@ Här planeras drönaruppdragen som appen Gridview Pilot flyger. Ren HTML, CSS oc
 - `js/store.js` sparar i webbläsaren och synkar. `js/cloud.js` är inloggningen och databasen, samma Firebase som Olles lista.
   Uppdragen ligger i `gridview/{uid}/missions/{id}` som `{data: JSON-text, updated, deleted}`. Den senaste ändringen vinner.
   Reglerna står i `olleslista/firebase/firestore.rules`.
-- `js/terrain.js` hämtar markens höjd. Den är ungefärlig, och träd och hus ingår inte.
+- `js/terrain.js` hämtar markens höjd (Lantmäteriet via Mapterhorn) och trädens (Skogsstyrelsen). Appen använder samma fil, så den får inte bero på sidan.
+  `js/land.js` gör höjdkurvor, trädbild och uppslag av höjderna. Uppdrag som följer marken har höjderna sparade i sig (version 3).
 - Flygbilden kommer från Esri, platssökningen från OpenStreetMap (Nominatim).

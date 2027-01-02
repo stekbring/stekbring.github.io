@@ -6,12 +6,15 @@ import { dist } from './geo.js';
 export const farthest = (path, from) => Math.max(...path.map((p) => dist(from, p)));
 const WIDTH = 2 * 0.697 / 4000;   // bildens bredd per bildpunkt och meter: 82,1 graders bildvinkel, 4000 punkter
 
-/** Ger {path, photos, count, length, time, batteries, gsd, turns, spacing} eller {error}. */
+/** Ger {path, photos, follow, count, length, time, batteries, gsd, turns, spacing} eller {error}. */
 export function plan(m) {
   let r;
-  try { r = planMission(m); } catch (e) { console.error(e); return { error: 'Rutten gick inte att räkna ut.' }; }
+  // Medan höjderna hämtas visas linjerna på en och samma höjd.
+  const waiting = m.v === 3 && !m.terrain;
+  const { follow, ...flat } = m.settings;
+  try { r = planMission(waiting ? { ...m, v: 1, settings: flat } : m); } catch (e) { console.error(e); return { error: 'Rutten gick inte att räkna ut.' }; }
   if (r.error) return { error: r.error };
-  const out = { count: r.photos, length: r.distance, time: r.seconds, batteries: r.batteries, speed: r.speed, top: r.top, gsd: m.area ? r.cm : null, spacing: 0 };
+  const out = { count: r.photos, length: r.distance, time: r.seconds, batteries: r.batteries, speed: r.speed, top: r.top, above: r.aboveGround, follow: r.follow ?? null, waiting, gsd: m.area ? r.cm : null, spacing: 0 };
   if (m.type === 'route') {
     out.path = m.waypoints.map((p) => [p.lat, p.lon, p.alt]);
     out.photos = m.waypoints.filter((p) => p.photo).map((p) => [p.lat, p.lon]);
