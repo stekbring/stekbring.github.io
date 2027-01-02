@@ -1,0 +1,11 @@
+{
+  "version": "0.1.1",
+  "notes": "Privata uppdateringar",
+  "size": 148982240,
+  "sha256": "9f5c77059d8c9ad57b997532b1669a71186cf13e8def86074ba8ba1303304bbd",
+  "parts": [
+    "gridview-pilot-0.1.1.bin.00",
+    "gridview-pilot-0.1.1.bin.01",
+    "gridview-pilot-0.1.1.bin.02"
+  ]
+}
